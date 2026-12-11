@@ -1,0 +1,32 @@
+# ===========================================================================
+# .gitignore da raiz — o que NUNCA vai para o repositório
+# ---------------------------------------------------------------------------
+# frontend/ e backend/ têm o próprio .gitignore (node_modules, dist, target...).
+# Este aqui cobre o que vale para o projeto inteiro.
+# ===========================================================================
+
+# --- Segredos e configuração local (senhas, chaves, tokens) -----------------
+.env
+.env.*
+!.env.example
+*.local
+
+# --- Sistema operacional ----------------------------------------------------
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# --- Editores e IDEs --------------------------------------------------------
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# --- Logs -------------------------------------------------------------------
+logs/
+*.log
+
+# --- Node (qualquer pasta com package.json) ---------------------------------
+node_modules/

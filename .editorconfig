@@ -1,0 +1,27 @@
+# ===========================================================================
+# .editorconfig — o mesmo estilo de arquivo em qualquer editor (VS Code,
+# IntelliJ...). https://editorconfig.org
+# ===========================================================================
+root = true
+
+# Padrão para tudo
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Java e XML (pom.xml): tabulação, igual ao código gerado pelo Spring Initializr
+[*.{java,xml}]
+indent_style = tab
+indent_size = 4
+
+# Scripts do Windows
+[*.{cmd,bat,ps1}]
+end_of_line = crlf
+
+# Markdown: dois espaços no fim da linha = quebra de linha
+[*.md]
+trim_trailing_whitespace = false
