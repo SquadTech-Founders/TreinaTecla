@@ -1,0 +1,63 @@
+# ===========================================================================
+# docker-compose.yml — banco de dados de DESENVOLVIMENTO do TreinaTecla
+# ---------------------------------------------------------------------------
+# Sobe um MySQL 8.4 LTS num container, sem instalar MySQL no Windows.
+# Rode os comandos na raiz do repositório (a pasta deste arquivo):
+#
+#   docker compose up -d --wait   liga o banco e espera ele ficar pronto
+#   docker compose ps             mostra se está rodando ("healthy" = pronto)
+#   docker compose stop           desliga (os dados continuam guardados)
+#   docker compose down -v        APAGA o banco inteiro (o volume vai junto)
+#
+# As tabelas NÃO são criadas aqui. Quem cria é o Flyway, quando a API sobe
+# (backend/src/main/resources/db/migration).
+#
+# Como ler YAML (o Docker Compose só aceita esse formato):
+#   chave: valor         uma configuração
+#   recuo de 2 espaços   "está dentro de" (é a hierarquia; nunca use Tab)
+#   - item               um item de lista
+#   # texto              comentário
+# ===========================================================================
+
+# Nome do projeto no Docker. O volume vira "treinatecla_mysql-dados",
+# não importa o nome da pasta onde o repositório foi clonado.
+name: treinatecla
+
+services:
+  mysql:
+    # Linha 8.4 LTS, sempre na última correção (mesma ideia do JDK, DEC-053).
+    # Os testes do backend usam a mesma imagem (TestcontainersConfiguration.java).
+    image: mysql:8.4
+
+    environment:
+      MYSQL_DATABASE: treinatecla   # banco criado na primeira vez que sobe
+      MYSQL_USER: treinatecla       # usuário da API: manda só nesse banco
+      MYSQL_PASSWORD: treinatecla
+      MYSQL_ROOT_PASSWORD: root     # administrador, para usar no Workbench
+    # Senhas de DESENVOLVIMENTO: só valem neste computador. Em produção (H31)
+    # a API recebe usuário e senha por variável de ambiente, nunca pelo Git.
+
+    ports:
+      # "computador:container". No computador é a 3307 para não brigar com um
+      # MySQL instalado no Windows (que usa a 3306). O 127.0.0.1 faz só este
+      # computador enxergar o banco (ninguém da rede Wi-Fi conecta).
+      - "127.0.0.1:3307:3306"
+
+    volumes:
+      # Os dados ficam no volume, fora do container: parar, reiniciar ou
+      # recriar o container não apaga nada. Só "docker compose down -v" apaga.
+      - mysql-dados:/var/lib/mysql
+
+    healthcheck:
+      # "O banco já aceita conexão?" É isso que o --wait do "up" espera.
+      # Usa 127.0.0.1 (rede) de propósito: na primeira subida, o MySQL roda um
+      # servidor provisório, sem rede, enquanto cria o banco e o usuário.
+      # ($$ é o jeito de escrever $ aqui dentro: a variável é lida no container.)
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER --password=$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  mysql-dados:
