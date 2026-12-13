@@ -5,7 +5,8 @@ Somente português do Brasil. Somente computador e notebook com teclado físico 
 
 Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o grupo responsável pelo TreinaTecla.
 
-**Situação:** em desenvolvimento · Marco **M0 — Fundação** · histórias **H01** (repositório) e **H02** (banco de dados) concluídas.
+**Situação:** em desenvolvimento · Marco **M0 — Fundação** · histórias **H01** (repositório),
+**H02** (banco de dados) e **H02b** (primeiro endpoint: `GET /api/etapas`) concluídas.
 
 ---
 
@@ -14,7 +15,9 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 ```
 TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
+│  └─ src/api/          Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
+│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
 ├─ docker-compose.yml   Banco MySQL 8.4 de desenvolvimento, rodando no Docker
 ├─ .editorconfig        Mesmo estilo de arquivo em qualquer editor
@@ -25,6 +28,32 @@ TreinaTecla/
 Arquitetura: **monólito modular** com API REST. O motor de digitação roda 100% no
 navegador, sem nenhuma requisição HTTP por tecla. O servidor só recebe a sessão
 quando ela termina.
+
+### Camadas do backend
+
+O backend é dividido em módulos (`curso` hoje; `conta` e `treino` depois). Dentro
+de cada módulo, uma pasta por camada. O caminho de uma requisição, usando o
+`GET /api/etapas` como exemplo:
+
+```
+navegador ──► controller ──► service ──► repository ──► MySQL
+              EtapaController  EtapaService  EtapaRepository   (tabela etapa)
+                   ▲                │
+                   └── dto ◄─ mapper ◄── entity
+                      EtapaDto  EtapaMapper  Etapa
+```
+
+| Camada | O que faz |
+|---|---|
+| `controller` | Só HTTP: recebe o pedido, chama o service e devolve a resposta |
+| `service` | Regras de negócio e transação com o banco |
+| `repository` | Consultas ao banco (Spring Data JPA cria a consulta pelo nome do método) |
+| `entity` | A tabela vista como classe Java (JPA/Hibernate) |
+| `dto` | O formato do JSON que a API devolve: é o contrato com o frontend |
+| `mapper` | Converte entity em dto (funções puras, testadas sem banco) |
+
+O Hibernate **não cria nem altera tabela** (`ddl-auto=validate`): ao subir, ele só
+confere se as entidades batem com o banco. Quem manda na estrutura é o Flyway.
 
 ## Versões (confirmadas em 10/12/2026)
 
@@ -39,7 +68,7 @@ quando ela termina.
 | Vitest | 4.1 | Travado pelo create-vue 3.24.0. O 5 fica para depois |
 | ESLint / Oxlint / Prettier | 10 / 1.82 / 3.9 | |
 | Java (JDK) | 21 LTS | Eclipse Temurin 21.0.13.1 ou mais novo |
-| Spring Boot | 4.2.0 | Escolhe as versões de Flyway (12.11), driver do MySQL e Testcontainers (2.0) |
+| Spring Boot | 4.2.0 | Escolhe as versões de Flyway (12.11), Hibernate (7.4), driver do MySQL e Testcontainers (2.0) |
 | Maven | via Maven Wrapper | Não precisa instalar: o `mvnw` baixa a versão certa |
 | MySQL | 8.4 LTS | Imagem `mysql:8.4` no Docker (sempre a última correção da linha 8.4) |
 | Docker Desktop | atual | Obrigatório para o banco e para os testes do backend |
@@ -102,6 +131,9 @@ Para conferir se a API está de pé e falando com o banco, abra
 http://localhost:8080/actuator/health. A resposta deve ter `"status":"UP"` e,
 dentro de `components`, o `"db"` também `UP`.
 
+Para ver o primeiro endpoint, abra http://localhost:8080/api/etapas: a resposta
+é a lista dos 5 módulos do curso em JSON (veja [API](#api)).
+
 > No Git Bash ou no Linux, use `./mvnw spring-boot:run`.
 
 ### 3. Frontend · http://localhost:5173
@@ -112,7 +144,48 @@ npm install      # só na primeira vez (ou quando o package.json mudar)
 npm run dev
 ```
 
+A página mostra os 5 módulos do curso, buscados no backend. Se aparecer
+"Opa, a API não respondeu", o banco ou o backend não estão rodando.
+
+O frontend chama a API por um endereço relativo (`/api/...`). No `npm run dev`,
+o Vite repassa tudo o que começa com `/api` para o backend na porta 8080
+(`server.proxy` no `frontend/vite.config.ts`). Para o navegador, frontend e API
+estão no mesmo endereço, então o backend não precisa liberar CORS.
+
 Para parar o backend ou o frontend: `Ctrl + C` no terminal.
+
+## API
+
+| Método e rota | O que devolve |
+|---|---|
+| `GET /api/etapas` | Os módulos do curso, na ordem, com os parâmetros de cada um |
+
+Exemplo (um item da lista):
+
+```json
+{
+  "id": "asdf",
+  "modulo": 1,
+  "nome": "Módulo 1 · ASDF (mão esquerda)",
+  "teclasNovas": ["a", "s", "d", "f", " "],
+  "foco": "novas",
+  "metaPpm": 0.0,
+  "precisaoMin": 0.96,
+  "sessoesNecessarias": 2,
+  "diasNecessarios": 1,
+  "revisar": false,
+  "semAjuda": false
+}
+```
+
+- `teclasNovas`: uma tecla por item; `" "` é o espaço. Lista vazia = módulo sem tecla nova.
+- `foco`: o que conta como conteúdo novo no teste (`novas`, `alternancia` ou `tudo`).
+- `metaPpm`: `0` = velocidade não é eliminatória. `precisaoMin`: `0.96` = 96%.
+- `sessoesNecessarias` e `diasNecessarios`: quantos testes aprovados, em quantos dias diferentes.
+
+O contrato completo (os 5 módulos) fica em
+`backend/src/test/resources/contratos/etapas.json`, e um teste confere a resposta
+da API contra ele.
 
 ## Banco de dados
 
@@ -163,7 +236,18 @@ npm run lint       # Oxlint + ESLint
 
 # Backend (dentro de backend/) — precisa do Docker Desktop aberto
 .\mvnw.cmd test
+
+# Só uma classe de teste (o teste do mapper nem precisa do Docker)
+.\mvnw.cmd test "-Dtest=EtapaMapperTests"
 ```
+
+| Onde | Teste | O que confere |
+|---|---|---|
+| Backend | `MigracoesTests` | V1 e V2 aplicadas, teclas, módulos, `c` ≠ `ç`, RN01 pela máscara de bits |
+| Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
+| Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
+| Frontend | `App.spec.ts` | Nome, assinatura e a lista de módulos na página |
+| Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
 
 Os testes do backend **não usam o banco do docker-compose**. Cada execução
 sobe um MySQL 8.4 descartável com o **Testcontainers**, roda as migrações nele,
@@ -175,6 +259,8 @@ desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
 
 | Sintoma | Causa e solução |
 |---|---|
+| Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e recarregue a página. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
 | `Communications link failure` ao subir o backend | O banco está desligado. Rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |

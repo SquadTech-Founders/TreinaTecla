@@ -1,0 +1,67 @@
+[
+  {
+    "id": "asdf",
+    "modulo": 1,
+    "nome": "Módulo 1 · ASDF (mão esquerda)",
+    "teclasNovas": ["a", "s", "d", "f", " "],
+    "foco": "novas",
+    "metaPpm": 0.0,
+    "precisaoMin": 0.96,
+    "sessoesNecessarias": 2,
+    "diasNecessarios": 1,
+    "revisar": false,
+    "semAjuda": false
+  },
+  {
+    "id": "jklc",
+    "modulo": 2,
+    "nome": "Módulo 2 · JKLÇ (mão direita)",
+    "teclasNovas": ["j", "k", "l", "ç"],
+    "foco": "novas",
+    "metaPpm": 0.0,
+    "precisaoMin": 0.96,
+    "sessoesNecessarias": 2,
+    "diasNecessarios": 1,
+    "revisar": false,
+    "semAjuda": false
+  },
+  {
+    "id": "integracao",
+    "modulo": 3,
+    "nome": "Módulo 3 · Integração das duas mãos",
+    "teclasNovas": [],
+    "foco": "alternancia",
+    "metaPpm": 0.0,
+    "precisaoMin": 0.96,
+    "sessoesNecessarias": 2,
+    "diasNecessarios": 2,
+    "revisar": false,
+    "semAjuda": false
+  },
+  {
+    "id": "gh",
+    "modulo": 4,
+    "nome": "Módulo 4 · G e H (indicadores)",
+    "teclasNovas": ["g", "h"],
+    "foco": "novas",
+    "metaPpm": 0.0,
+    "precisaoMin": 0.96,
+    "sessoesNecessarias": 2,
+    "diasNecessarios": 1,
+    "revisar": false,
+    "semAjuda": false
+  },
+  {
+    "id": "linha_central",
+    "modulo": 5,
+    "nome": "Módulo 5 · Linha central: consolidação",
+    "teclasNovas": [],
+    "foco": "tudo",
+    "metaPpm": 15.0,
+    "precisaoMin": 0.97,
+    "sessoesNecessarias": 3,
+    "diasNecessarios": 3,
+    "revisar": true,
+    "semAjuda": true
+  }
+]

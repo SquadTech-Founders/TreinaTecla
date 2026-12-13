@@ -67,6 +67,16 @@
 			<artifactId>mysql-connector-j</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!--
+			JPA (H02b): o Spring Data JPA, com o Hibernate, lê as tabelas como
+			classes Java (as entidades) e cria os repositories. O Hibernate só
+			CONFERE a estrutura (ddl-auto=validate): quem cria e muda tabela é
+			o Flyway.
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
 
 		<!-- Testes ............................................................ -->
 		<dependency>

@@ -17,11 +17,17 @@ import org.testcontainers.mysql.MySQLContainer;
  * usuário e senha) no lugar do que está no application.properties. O Flyway
  * roda a V1 e a V2 nele, igualzinho ao banco do docker-compose.
  *
- * Para usar num teste: @Import(TestcontainersConfiguration.class).
- * Todos os testes com a mesma configuração dividem o mesmo container.
+ * Para usar num teste: @SpringBootTest + @Import(TestcontainersConfiguration.class).
+ * Os testes configurados só com essas duas anotações dividem o mesmo contexto
+ * do Spring e, por isso, o mesmo container: o MySQL sobe uma vez só. Uma
+ * anotação de configuração a mais (ex.: @AutoConfigureMockMvc) cria outro
+ * contexto e sobe outro container.
+ *
+ * É public porque os testes de cada módulo (curso, conta, treino) ficam em
+ * pacotes próprios e também usam esta configuração.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
 	/** Mesma imagem do docker-compose.yml. Mudou lá, muda aqui. */
 	private static final String IMAGEM_MYSQL = "mysql:8.4";
