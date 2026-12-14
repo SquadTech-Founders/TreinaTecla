@@ -1,320 +1,48 @@
-# TreinaTecla
+# Frontend · TreinaTecla
 
-Aprenda a digitar com os dez dedos, do zero à automatização.
-Somente português do Brasil. Somente computador e notebook com teclado físico ABNT2.
+Vue 3 (Composition API, `<script setup>`) + TypeScript + Vite + Pinia + Vue Router.
+Testes com Vitest. Lint com ESLint + Oxlint. Formatação com Prettier.
 
-Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o grupo responsável pelo TreinaTecla.
+Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --eslint --prettier --bare`.
 
-**Situação:** em desenvolvimento · Marco **M0 — Fundação** · histórias **H01** (repositório),
-**H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`) e **H03** (layout
-base, rotas e tema claro/escuro) concluídas.
+## Comandos
 
----
-
-## Como o projeto está organizado
-
-```
-TreinaTecla/
-├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
-│  └─ src/
-│     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
-│     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
-│     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema)
-│     ├─ views/         Uma tela por rota (Início, Jornada, Em construção, Não encontrada)
-│     ├─ router/        As rotas do app
-│     └─ stores/        Estado compartilhado (Pinia): por enquanto, o tema
-├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
-│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
-├─ docker-compose.yml   Banco MySQL 8.4 de desenvolvimento, rodando no Docker
-├─ .editorconfig        Mesmo estilo de arquivo em qualquer editor
-├─ .gitattributes       Fins de linha (LF) e binários
-└─ .gitignore           O que nunca vai para o repositório
-```
-
-Arquitetura: **monólito modular** com API REST. O motor de digitação roda 100% no
-navegador, sem nenhuma requisição HTTP por tecla. O servidor só recebe a sessão
-quando ela termina.
-
-### Camadas do backend
-
-O backend é dividido em módulos (`curso` hoje; `conta` e `treino` depois). Dentro
-de cada módulo, uma pasta por camada. O caminho de uma requisição, usando o
-`GET /api/etapas` como exemplo:
-
-```
-navegador ──► controller ──► service ──► repository ──► MySQL
-              EtapaController  EtapaService  EtapaRepository   (tabela etapa)
-                   ▲                │
-                   └── dto ◄─ mapper ◄── entity
-                      EtapaDto  EtapaMapper  Etapa
-```
-
-| Camada | O que faz |
+| Comando | O que faz |
 |---|---|
-| `controller` | Só HTTP: recebe o pedido, chama o service e devolve a resposta |
-| `service` | Regras de negócio e transação com o banco |
-| `repository` | Consultas ao banco (Spring Data JPA cria a consulta pelo nome do método) |
-| `entity` | A tabela vista como classe Java (JPA/Hibernate) |
-| `dto` | O formato do JSON que a API devolve: é o contrato com o frontend |
-| `mapper` | Converte entity em dto (funções puras, testadas sem banco) |
+| `npm install` | Instala as dependências (só na primeira vez ou quando o `package.json` mudar) |
+| `npm run dev` | Sobe o servidor de desenvolvimento em http://localhost:5173 |
+| `npx vitest run` | Roda os testes uma vez |
+| `npm run test:unit` | Roda os testes em modo observação (aperte `q` para sair) |
+| `npm run build` | Checa os tipos (vue-tsc) e gera a versão de produção em `dist/` |
+| `npm run lint` | Procura problemas no código (Oxlint + ESLint) e corrige o que der |
+| `npm run format` | Formata o código de `src/` com o Prettier |
 
-O Hibernate **não cria nem altera tabela** (`ddl-auto=validate`): ao subir, ele só
-confere se as entidades batem com o banco. Quem manda na estrutura é o Flyway.
+## Pastas de `src/`
 
-## Versões (confirmadas em 10/12/2026)
+| Pasta | O que tem |
+|---|---|
+| `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
+| `api/` | Funções que chamam o backend |
+| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
+| `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
+| `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) |
+| `views/` | Uma tela por rota |
+| `router/` | As rotas (`index.ts`) |
+| `stores/` | Estado compartilhado com Pinia (`tema.ts`) |
 
-| Ferramenta | Versão | Observação |
+Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
+
+## Rotas
+
+| Endereço | Tela | Cabeçalho |
 |---|---|---|
-| Node.js | 24 LTS | Mínimo aceito pelo frontend: 22.18 ou 24.12 |
-| npm | o que vem com o Node | |
-| Vue | 3.5 | A 3.6 ainda está em release candidate |
-| Vite | 8 | |
-| Vue Router / Pinia | 5 / 4 | |
-| TypeScript | 6.0 | Travado pelo create-vue 3.24.0 (compatível com o vue-tsc). O 7 fica para depois |
-| Vitest | 4.1 | Travado pelo create-vue 3.24.0. O 5 fica para depois |
-| ESLint / Oxlint / Prettier | 10 / 1.82 / 3.9 | |
-| Java (JDK) | 21 LTS | Eclipse Temurin 21.0.13.1 ou mais novo |
-| Spring Boot | 4.2.0 | Escolhe as versões de Flyway (12.11), Hibernate (7.4), driver do MySQL e Testcontainers (2.0) |
-| Maven | via Maven Wrapper | Não precisa instalar: o `mvnw` baixa a versão certa |
-| MySQL | 8.4 LTS | Imagem `mysql:8.4` no Docker (sempre a última correção da linha 8.4) |
-| Docker Desktop | atual | Obrigatório para o banco e para os testes do backend |
+| `/` | Página inicial | público, com "Entrar" |
+| `/jornada` | Jornada provisória (módulos vindos da API) | com o menu do app |
+| `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
+| `/entrar`, `/sobre`, `/privacidade` | Em construção | público |
+| qualquer outro | Página não encontrada | público |
 
-## Pré-requisitos (Windows)
+Quando a história de uma tela chegar, troque o `component` da rota dela em
+`router/index.ts` (hoje `EmConstrucaoView`) pela tela de verdade.
 
-- Git
-- Node.js 24 LTS
-- JDK 21 (Eclipse Temurin) com `JAVA_HOME` apontando para ele
-- Docker Desktop **aberto** (o ícone da baleia na bandeja precisa estar parado, sem animação)
-
-Confira no terminal:
-
-```powershell
-git --version
-node -v            # v24.x
-java -version      # 21.0.x
-docker --version   # se der erro, o Docker Desktop não está instalado ou aberto
-```
-
-## Como rodar
-
-São três partes: banco, backend e frontend. Use um terminal para cada uma
-das duas últimas.
-
-### 1. Banco de dados (MySQL 8.4 no Docker)
-
-Na **raiz** do repositório:
-
-```powershell
-docker compose up -d --wait
-```
-
-- `-d` deixa o banco rodando em segundo plano (o terminal fica livre).
-- `--wait` só devolve o terminal quando o banco está pronto para conexões.
-- Na primeira vez demora mais: o Docker baixa a imagem do MySQL.
-
-O banco continua ligado até você desligar o Docker Desktop ou rodar
-`docker compose stop`. Não precisa repetir o comando toda hora.
-
-### 2. Backend · http://localhost:8080
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-Ao subir, o **Flyway cria as tabelas sozinho**. Na primeira vez, o log mostra
-algo como:
-
-```
-Migrating schema `treinatecla` to version "1 - estrutura"
-Migrating schema `treinatecla` to version "2 - dados iniciais"
-Successfully applied 2 migrations to schema `treinatecla`, now at version v2
-```
-
-Nas próximas vezes aparece `Schema `treinatecla` is up to date. No migration necessary.`
-
-Para conferir se a API está de pé e falando com o banco, abra
-http://localhost:8080/actuator/health. A resposta deve ter `"status":"UP"` e,
-dentro de `components`, o `"db"` também `UP`.
-
-Para ver o primeiro endpoint, abra http://localhost:8080/api/etapas: a resposta
-é a lista dos 5 módulos do curso em JSON (veja [API](#api)).
-
-> No Git Bash ou no Linux, use `./mvnw spring-boot:run`.
-
-### 3. Frontend · http://localhost:5173
-
-```powershell
-cd frontend
-npm install      # só na primeira vez (ou quando o package.json mudar)
-npm run dev
-```
-
-Abre a página inicial. O botão **Bora começar** leva para a **Jornada**
-(http://localhost:5173/jornada), que mostra os 5 módulos do curso buscados no
-backend. Se aparecer "Opa, a API não respondeu", o banco ou o backend não
-estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
-
-> Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
-> antes do `npm run dev`. Na H03 entraram as fontes do app (`@fontsource/...`).
-> Se o `npm run dev` já estava aberto, pare (`Ctrl + C`) e suba de novo depois do
-> `npm install`: o Vite que já estava rodando não enxerga pacote novo.
-
-O frontend chama a API por um endereço relativo (`/api/...`). No `npm run dev`,
-o Vite repassa tudo o que começa com `/api` para o backend na porta 8080
-(`server.proxy` no `frontend/vite.config.ts`). Para o navegador, frontend e API
-estão no mesmo endereço, então o backend não precisa liberar CORS.
-
-Para parar o backend ou o frontend: `Ctrl + C` no terminal.
-
-## Identidade visual e tema
-
-Toda a identidade visual provisória (cores dos temas escuro e claro, cores dos
-dedos, fontes e raios de borda) fica em **um arquivo só**:
-`frontend/src/assets/identidade.css`. Para trocar a cara do app, mexa só nele.
-
-- Os componentes nunca escrevem cor nem fonte direto: usam as variáveis, como
-  `var(--roxo)` e `var(--fonte-titulo)`.
-- O teste `identidade.spec.ts` garante isso: ele falha se aparecer cor ou fonte
-  escrita em outro arquivo, se um componente usar uma variável que não existe,
-  ou se o tema claro e o escuro não tiverem as mesmas variáveis.
-- As fontes (Chakra Petch e JetBrains Mono) vêm de pacotes npm (`@fontsource`) e
-  são servidas pelo próprio app: o navegador do aluno não chama o Google Fonts.
-- O tema escolhido no botão **Tema claro / Tema escuro** fica salvo no
-  `localStorage` do navegador (chave `treinatecla.tema`) e vira o atributo
-  `data-tema` da tag `<html>`. Na primeira visita, vale o escuro.
-
-## API
-
-| Método e rota | O que devolve |
-|---|---|
-| `GET /api/etapas` | Os módulos do curso, na ordem, com os parâmetros de cada um |
-
-Exemplo (um item da lista):
-
-```json
-{
-  "id": "asdf",
-  "modulo": 1,
-  "nome": "Módulo 1 · ASDF (mão esquerda)",
-  "teclasNovas": ["a", "s", "d", "f", " "],
-  "foco": "novas",
-  "metaPpm": 0.0,
-  "precisaoMin": 0.96,
-  "sessoesNecessarias": 2,
-  "diasNecessarios": 1,
-  "revisar": false,
-  "semAjuda": false
-}
-```
-
-- `teclasNovas`: uma tecla por item; `" "` é o espaço. Lista vazia = módulo sem tecla nova.
-- `foco`: o que conta como conteúdo novo no teste (`novas`, `alternancia` ou `tudo`).
-- `metaPpm`: `0` = velocidade não é eliminatória. `precisaoMin`: `0.96` = 96%.
-- `sessoesNecessarias` e `diasNecessarios`: quantos testes aprovados, em quantos dias diferentes.
-
-O contrato completo (os 5 módulos) fica em
-`backend/src/test/resources/contratos/etapas.json`, e um teste confere a resposta
-da API contra ele.
-
-## Banco de dados
-
-| O quê | Valor |
-|---|---|
-| Servidor | `127.0.0.1`, porta **3307** (no container, o MySQL usa a 3306) |
-| Banco | `treinatecla` |
-| Usuário da API | `treinatecla` / senha `treinatecla` |
-| Administrador | `root` / senha `root` |
-
-São senhas **só de desenvolvimento**, válidas apenas no seu computador (o banco
-só aceita conexão do próprio PC). Em produção, usuário e senha chegam por
-variável de ambiente (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
-`SPRING_DATASOURCE_PASSWORD`), sem mudar código.
-
-**MySQL Workbench:** nova conexão com Hostname `127.0.0.1`, Port `3307`,
-Username `treinatecla` e a senha acima.
-
-**Quais migrações já rodaram?** No Workbench (ou no terminal, abaixo):
-
-```sql
-SELECT installed_rank, version, description, success FROM flyway_schema_history;
-```
-
-Comandos úteis (na raiz do repositório):
-
-```powershell
-docker compose ps        # está rodando? "healthy" = pronto
-docker compose logs -f   # log do MySQL (Ctrl + C para sair)
-docker compose stop      # desliga o banco (os dados continuam no volume)
-docker compose down -v   # APAGA o banco inteiro; o Flyway recria tudo na próxima subida da API
-
-# Terminal do MySQL dentro do container (pede a senha: treinatecla)
-docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb4 treinatecla
-```
-
-**Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
-estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V3__descricao.sql`).
-
-## Como testar
-
-```powershell
-# Frontend (dentro de frontend/)
-npx vitest run     # testes unitários
-npm run build      # checagem de tipos + build de produção
-npm run lint       # Oxlint + ESLint
-
-# Backend (dentro de backend/) — precisa do Docker Desktop aberto
-.\mvnw.cmd test
-
-# Só uma classe de teste (o teste do mapper nem precisa do Docker)
-.\mvnw.cmd test "-Dtest=EtapaMapperTests"
-```
-
-| Onde | Teste | O que confere |
-|---|---|---|
-| Backend | `MigracoesTests` | V1 e V2 aplicadas, teclas, módulos, `c` ≠ `ç`, RN01 pela máscara de bits |
-| Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
-| Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
-| Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
-| Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
-| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada |
-| Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
-| Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
-| Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
-| Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
-
-Os testes do backend **não usam o banco do docker-compose**. Cada execução
-sobe um MySQL 8.4 descartável com o **Testcontainers**, roda as migrações nele,
-confere o resultado e joga o container fora. Por isso o seu banco de
-desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
-(download da imagem).
-
-## Problemas comuns
-
-| Sintoma | Causa e solução |
-|---|---|
-| Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
-| Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
-| `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
-| `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
-| `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
-| Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |
-| `ç` ou acento aparecem estranhos (`Ã§`) no terminal do MySQL | Faltou `--default-character-set=utf8mb4` no comando. O dado no banco está certo. |
-
-## Padrão de commits
-
-[Conventional Commits](https://www.conventionalcommits.org/pt-br/) em português:
-
-```
-tipo(escopo): descrição no imperativo
-```
-
-Exemplos: `feat(motor): adiciona estados de domínio por tecla` ·
-`fix(treino): corrige captura do ç` · `docs: atualiza README` · `chore: atualiza dependências`.
-
-## Licença
-
-Ainda sem licença de código aberto: todos os direitos reservados.
+Instruções completas do projeto: veja o `README.md` na raiz do repositório.

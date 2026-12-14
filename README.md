@@ -158,6 +158,8 @@ estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em 
 
 > Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
 > antes do `npm run dev`. Na H03 entraram as fontes do app (`@fontsource/...`).
+> Se o `npm run dev` já estava aberto, pare (`Ctrl + C`) e suba de novo depois do
+> `npm install`: o Vite que já estava rodando não enxerga pacote novo.
 
 O frontend chama a API por um endereço relativo (`/api/...`). No `npm run dev`,
 o Vite repassa tudo o que começa com `/api` para o backend na porta 8080
@@ -294,9 +296,9 @@ desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
 | Sintoma | Causa e solução |
 |---|---|
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
-| `Failed to resolve import "@fontsource/..."` no `npm run dev` ou nos testes | Faltou instalar as dependências novas. Rode `npm install` dentro de `frontend/`. |
+| Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
 | `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
-| `Communications link failure` ao subir o backend | O banco está desligado. Rode `docker compose up -d --wait` na raiz. |
+| `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |

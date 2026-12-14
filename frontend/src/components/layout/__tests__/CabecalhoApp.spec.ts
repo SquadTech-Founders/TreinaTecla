@@ -4,11 +4,26 @@ import { montarNaRota } from '@/__tests__/montar'
 import CabecalhoApp from '../CabecalhoApp.vue'
 
 describe('CabecalhoApp', () => {
-  it('sempre mostra o TreinaTecla, a SquadTech Founders e o botão de tema', async () => {
+  it('sempre mostra o TreinaTecla e o botão de tema', async () => {
     const { wrapper } = await montarNaRota(CabecalhoApp, '/')
     expect(wrapper.text()).toContain('TreinaTecla')
-    expect(wrapper.text()).toContain('SquadTech Founders')
     expect(wrapper.text()).toContain('Tema claro')
+  })
+
+  it('nas telas públicas: logo e nome da SquadTech Founders ao lado do logo', async () => {
+    for (const caminho of ['/', '/entrar']) {
+      const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
+      expect(wrapper.get('.squadtech').text()).toBe('SquadTech Founders')
+      expect(wrapper.find('.squadtech img').exists()).toBe(true)
+      expect(wrapper.find('.link-logo .assinatura').exists()).toBe(false)
+    }
+  })
+
+  it('nas telas do app: só "SquadTech Founders" pequeno embaixo do nome', async () => {
+    const { wrapper } = await montarNaRota(CabecalhoApp, '/jornada')
+    expect(wrapper.get('.link-logo .assinatura').text()).toBe('SquadTech Founders')
+    expect(wrapper.find('.squadtech').exists()).toBe(false)
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 
   it('na página inicial: sem menu e com o "Entrar"', async () => {
@@ -37,11 +52,17 @@ describe('CabecalhoApp', () => {
     expect(menu.get('[aria-current="page"]').text()).toBe('Jogos')
   })
 
-  it('nas telas do app: atalho para Configurações e logo levando pra Jornada', async () => {
+  it('nas telas do app: atalho para Configurações', async () => {
     const { wrapper } = await montarNaRota(CabecalhoApp, '/progresso')
     expect(wrapper.get('a[aria-label="Configurações e perfil"]').attributes('href')).toBe(
       '/configuracoes',
     )
-    expect(wrapper.get('a[href="/jornada"]').text()).toContain('TreinaTecla')
+  })
+
+  it('o logo sempre volta para a página inicial, em qualquer tela', async () => {
+    for (const caminho of ['/', '/jornada', '/progresso', '/sobre']) {
+      const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
+      expect(wrapper.get('a.link-logo').attributes('href')).toBe('/')
+    }
   })
 })
