@@ -34,6 +34,8 @@ coverage
 
 # Vitest
 __screenshots__/
+# Relatório dos testes em XML (JUnit) que o CI gera (.github/workflows/ci.yml)
+/relatorios/
 
 # Vite
 *.timestamp-*-*.mjs
