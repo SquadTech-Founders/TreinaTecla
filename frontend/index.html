@@ -6,6 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="TreinaTecla: aprenda a digitar com os dez dedos, do zero à automatização.">
     <title>TreinaTecla</title>
+    <script>
+      // Liga o tema salvo ANTES de a página aparecer, para não piscar o tema
+      // errado enquanto o app carrega. A chave e os valores são os mesmos da
+      // store src/stores/tema.ts. Sem nada salvo, vale o escuro do CSS.
+      try {
+        var temaSalvo = localStorage.getItem('treinatecla.tema')
+        if (temaSalvo === 'escuro' || temaSalvo === 'claro') {
+          document.documentElement.dataset.tema = temaSalvo
+        }
+      } catch (erro) {
+        // localStorage bloqueado: segue no tema padrão
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

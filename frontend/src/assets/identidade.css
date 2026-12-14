@@ -1,0 +1,126 @@
+/*
+ * IDENTIDADE VISUAL DO TREINATECLA (provisória)
+ * ===========================================================================
+ * Este é o ÚNICO arquivo com cores, fontes e raios de borda do app.
+ * Quer trocar a cara do TreinaTecla? Mexa só aqui.
+ *
+ * Os componentes nunca escrevem uma cor ou fonte direto: usam as variáveis
+ * daqui, como var(--roxo) e var(--fonte-titulo). O teste
+ * src/__tests__/identidade.spec.ts falha se alguém escrever cor ou fonte em
+ * outro arquivo, ou usar uma variável que não existe aqui.
+ *
+ * O tema vem do atributo data-tema da tag <html> ("escuro" ou "claro"), que a
+ * store src/stores/tema.ts liga e desliga. Sem atributo, vale o escuro.
+ *
+ * Origem: mockups aprovados (DEC-026 cores, DEC-028 dedos, DEC-029 fontes).
+ * Logos: o do TreinaTecla é desenhado com estas cores
+ * (components/layout/LogoTreinaTecla.vue); o da SquadTech é a imagem
+ * assets/squadtech.png.
+ */
+
+/* Fontes servidas pelo próprio app (pacotes @fontsource, licença OFL): o
+   navegador do aluno não precisa chamar o Google Fonts. Só o subconjunto
+   "latin", que já tem todas as letras do português (ç, ã, é...). */
+@import '@fontsource/chakra-petch/latin-600.css';
+@import '@fontsource/chakra-petch/latin-700.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
+
+/* ---------------------------------------------------------------------------
+ * Iguais nos dois temas
+ * ------------------------------------------------------------------------ */
+:root {
+  /* Fontes (DEC-029) */
+  --fonte-titulo: 'Chakra Petch', Arial, sans-serif;
+  --fonte-digitacao: 'JetBrains Mono', monospace;
+  --fonte-texto: Arial, Helvetica, sans-serif;
+
+  /* Raios de borda */
+  --raio-p: 8px; /* teclinhas e código */
+  --raio-m: 12px; /* botões */
+  --raio-g: 16px; /* painéis e cartões */
+
+  /* Texto e desenhos em cima do roxo (botão principal, logo) */
+  --texto-no-roxo: #fff;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tema escuro: o padrão (cores do GeoRural)
+ * ------------------------------------------------------------------------ */
+:root,
+[data-tema='escuro'] {
+  color-scheme: dark; /* barras de rolagem e campos nativos no escuro */
+
+  /* Base */
+  --fundo: #000;
+  --painel: #0a0a0f; /* cabeçalho, cartões, caixas */
+  --painel2: #1a1a22; /* botão de tema, teclinhas, código */
+  --texto: #fff;
+  --texto2: #9ca3af; /* texto secundário */
+  --borda: #2a2a35;
+  --borda2: #1a1a22;
+
+  /* Marca */
+  --roxo: #b829f7;
+  --roxo-hover: #a020e0; /* botão roxo com o mouse em cima */
+  --roxo-sombra: #7a16ad; /* lado de baixo da tecla do logo (efeito 3D) */
+  --roxo-fundo: rgba(184, 41, 247, 0.14); /* item do menu ativo, selos */
+  --roxo-borda: rgba(184, 41, 247, 0.45);
+
+  /* Situações: vermelho é erro de digitação; amarelo é aviso */
+  --erro: #f87171;
+  --erro-fundo: rgba(248, 113, 113, 0.1);
+  --sucesso: #4ade80;
+  --sucesso-fundo: rgba(74, 222, 128, 0.1);
+  --aviso: #facc15;
+  --aviso-fundo: #1a1608;
+  --info: #56b4e9;
+  --laranja: #f5a524;
+
+  /* Dedos (DEC-028): uma cor por tipo de dedo, igual nas duas mãos */
+  --dedo-mindinho: #f5a524;
+  --dedo-anelar: #56b4e9;
+  --dedo-medio: #34d399;
+  --dedo-indicador: #f0e442;
+  --dedo-polegar: #9ca3af;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tema claro: as mesmas variáveis, com outros valores
+ * ------------------------------------------------------------------------ */
+[data-tema='claro'] {
+  color-scheme: light;
+
+  /* Base */
+  --fundo: #f5f6fa;
+  --painel: #fff;
+  --painel2: #f0edf5;
+  --texto: #24202d;
+  --texto2: #686273;
+  --borda: #ded8e7;
+  --borda2: #ece8f1;
+
+  /* Marca */
+  --roxo: #8520bd;
+  --roxo-hover: #6c1a9a;
+  --roxo-sombra: #58157d;
+  --roxo-fundo: #f1e6f9;
+  --roxo-borda: #d7b5ec;
+
+  /* Situações */
+  --erro: #b42335;
+  --erro-fundo: #fff0f1;
+  --sucesso: #18733c;
+  --sucesso-fundo: #edf8f0;
+  --aviso: #8a5b00;
+  --aviso-fundo: #fff8e6;
+  --info: #0369a1;
+  --laranja: #c2410c;
+
+  /* Dedos */
+  --dedo-mindinho: #c2410c;
+  --dedo-anelar: #0369a1;
+  --dedo-medio: #047857;
+  --dedo-indicador: #a16207;
+  --dedo-polegar: #686273;
+}

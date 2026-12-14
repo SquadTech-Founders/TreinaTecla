@@ -1,0 +1,43 @@
+/*
+ * Estilos globais: valem para a página toda.
+ * Só usam as variáveis de identidade.css (nada de cor ou fonte escrita aqui).
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte-texto);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+}
+
+a {
+  color: var(--roxo);
+}
+
+/* Contorno de foco visível em tudo o que dá para usar pelo teclado (Tab) */
+:focus-visible {
+  outline: 2px solid var(--roxo);
+  outline-offset: 2px;
+}
+
+/* Some da tela, mas o leitor de tela lê (acessibilidade) */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

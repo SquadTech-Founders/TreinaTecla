@@ -1,28 +1,38 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { mount } from '@vue/test-utils'
+import { montarNaRota } from './montar'
 import App from '../App.vue'
 import ListaModulos from '../components/ListaModulos.vue'
 
-// Este teste só confere a moldura da página. A ListaModulos (que chama a API)
-// vira um "dublê" vazio (stub) aqui; ela tem os testes dela.
-function montarApp() {
-  return mount(App, { global: { stubs: { ListaModulos: true } } })
-}
+// Este teste confere a moldura (cabeçalho, tela da rota e rodapé). A
+// ListaModulos (que chama a API) vira um "dublê" vazio (stub); ela tem os testes dela.
+const stubs = { ListaModulos: true }
 
 describe('App', () => {
-  it('monta e mostra o nome do app', () => {
-    const wrapper = montarApp()
-    expect(wrapper.find('h1').text()).toBe('TreinaTecla')
+  it('monta a moldura: cabeçalho, conteúdo e rodapé', async () => {
+    const { wrapper } = await montarNaRota(App, '/', { stubs })
+    expect(wrapper.find('header').exists()).toBe(true)
+    expect(wrapper.find('main').exists()).toBe(true)
+    expect(wrapper.get('footer').text()).toContain('um produto SquadTech Founders')
   })
 
-  it('mostra que é um produto SquadTech Founders', () => {
-    const wrapper = montarApp()
-    expect(wrapper.text()).toContain('um produto SquadTech Founders')
+  it('no endereço / mostra a página inicial', async () => {
+    const { wrapper } = await montarNaRota(App, '/', { stubs })
+    expect(wrapper.get('main h1').text()).toContain('Aprenda a digitar com os dez dedos')
   })
 
-  it('mostra a lista de módulos', () => {
-    const wrapper = montarApp()
+  it('em /jornada mostra a lista de módulos, com o menu do app', async () => {
+    const { wrapper } = await montarNaRota(App, '/jornada', { stubs })
+    expect(wrapper.get('main h1').text()).toBe('Jornada')
     expect(wrapper.findComponent(ListaModulos).exists()).toBe(true)
+    expect(wrapper.find('nav[aria-label="Menu principal"]').exists()).toBe(true)
+  })
+
+  it('troca de tela pelo menu, sem recarregar a página', async () => {
+    const { wrapper, router } = await montarNaRota(App, '/jornada', { stubs })
+    await wrapper.get('a[href="/missoes"]').trigger('click')
+    // A tela nova é baixada sob demanda: espera a navegação terminar
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('missoes'))
+    expect(wrapper.get('main h1').text()).toBe('Missões')
   })
 })

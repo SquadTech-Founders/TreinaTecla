@@ -6,7 +6,8 @@ Somente português do Brasil. Somente computador e notebook com teclado físico 
 Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o grupo responsável pelo TreinaTecla.
 
 **Situação:** em desenvolvimento · Marco **M0 — Fundação** · histórias **H01** (repositório),
-**H02** (banco de dados) e **H02b** (primeiro endpoint: `GET /api/etapas`) concluídas.
+**H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`) e **H03** (layout
+base, rotas e tema claro/escuro) concluídas.
 
 ---
 
@@ -15,7 +16,13 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 ```
 TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
-│  └─ src/api/          Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
+│  └─ src/
+│     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
+│     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
+│     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema)
+│     ├─ views/         Uma tela por rota (Início, Jornada, Em construção, Não encontrada)
+│     ├─ router/        As rotas do app
+│     └─ stores/        Estado compartilhado (Pinia): por enquanto, o tema
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
@@ -144,8 +151,13 @@ npm install      # só na primeira vez (ou quando o package.json mudar)
 npm run dev
 ```
 
-A página mostra os 5 módulos do curso, buscados no backend. Se aparecer
-"Opa, a API não respondeu", o banco ou o backend não estão rodando.
+Abre a página inicial. O botão **Bora começar** leva para a **Jornada**
+(http://localhost:5173/jornada), que mostra os 5 módulos do curso buscados no
+backend. Se aparecer "Opa, a API não respondeu", o banco ou o backend não
+estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
+
+> Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
+> antes do `npm run dev`. Na H03 entraram as fontes do app (`@fontsource/...`).
 
 O frontend chama a API por um endereço relativo (`/api/...`). No `npm run dev`,
 o Vite repassa tudo o que começa com `/api` para o backend na porta 8080
@@ -153,6 +165,23 @@ o Vite repassa tudo o que começa com `/api` para o backend na porta 8080
 estão no mesmo endereço, então o backend não precisa liberar CORS.
 
 Para parar o backend ou o frontend: `Ctrl + C` no terminal.
+
+## Identidade visual e tema
+
+Toda a identidade visual provisória (cores dos temas escuro e claro, cores dos
+dedos, fontes e raios de borda) fica em **um arquivo só**:
+`frontend/src/assets/identidade.css`. Para trocar a cara do app, mexa só nele.
+
+- Os componentes nunca escrevem cor nem fonte direto: usam as variáveis, como
+  `var(--roxo)` e `var(--fonte-titulo)`.
+- O teste `identidade.spec.ts` garante isso: ele falha se aparecer cor ou fonte
+  escrita em outro arquivo, se um componente usar uma variável que não existe,
+  ou se o tema claro e o escuro não tiverem as mesmas variáveis.
+- As fontes (Chakra Petch e JetBrains Mono) vêm de pacotes npm (`@fontsource`) e
+  são servidas pelo próprio app: o navegador do aluno não chama o Google Fonts.
+- O tema escolhido no botão **Tema claro / Tema escuro** fica salvo no
+  `localStorage` do navegador (chave `treinatecla.tema`) e vira o atributo
+  `data-tema` da tag `<html>`. Na primeira visita, vale o escuro.
 
 ## API
 
@@ -246,7 +275,12 @@ npm run lint       # Oxlint + ESLint
 | Backend | `MigracoesTests` | V1 e V2 aplicadas, teclas, módulos, `c` ≠ `ç`, RN01 pela máscara de bits |
 | Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
-| Frontend | `App.spec.ts` | Nome, assinatura e a lista de módulos na página |
+| Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
+| Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
+| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada |
+| Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
+| Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
+| Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
 
 Os testes do backend **não usam o banco do docker-compose**. Cada execução
@@ -259,7 +293,8 @@ desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
 
 | Sintoma | Causa e solução |
 |---|---|
-| Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e recarregue a página. |
+| Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
+| `Failed to resolve import "@fontsource/..."` no `npm run dev` ou nos testes | Faltou instalar as dependências novas. Rode `npm install` dentro de `frontend/`. |
 | `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
 | `Communications link failure` ao subir o backend | O banco está desligado. Rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |

@@ -5,6 +5,8 @@
 import { onMounted, ref } from 'vue'
 
 import { listarEtapas, type Etapa, type Foco } from '@/api/etapas'
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CaixaAviso from '@/components/base/CaixaAviso.vue'
 
 // Textos (tom descontraído: DEC-027 e DEC-031). Os emoji estão escritos como
 // código (\u...) para o arquivo ter só caracteres comuns.
@@ -83,8 +85,8 @@ function regraDoModulo(etapa: Etapa): string {
     <p v-if="situacao === 'carregando'" class="aviso" role="status">{{ TEXTOS.carregando }}</p>
 
     <!-- Mesmo estilo de aviso da tela "Opa, cadê o teclado?" dos mockups (DEC-072) -->
-    <div v-else-if="situacao === 'erro'" class="erro" role="alert">
-      <span class="erro-icone" aria-hidden="true">
+    <CaixaAviso v-else-if="situacao === 'erro'" :titulo="TEXTOS.erroTitulo" role="alert">
+      <template #icone>
         <!-- Tomada desligada, cortada por um risco -->
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <path d="M9 2v4M15 2v4" stroke-linecap="round" />
@@ -92,14 +94,11 @@ function regraDoModulo(etapa: Etapa): string {
           <path d="M12 16v6" stroke-linecap="round" />
           <path d="M3 3l18 18" stroke-linecap="round" />
         </svg>
-      </span>
-      <div class="erro-conteudo">
-        <p class="erro-titulo">{{ TEXTOS.erroTitulo }}</p>
-        <p class="erro-dica">
-          {{ TEXTOS.dicaAntes }}<code>{{ TEXTOS.comandoBanco }}</code
-          >{{ TEXTOS.dicaDepois }}
-        </p>
-        <button type="button" class="botao" @click="carregar">
+      </template>
+      {{ TEXTOS.dicaAntes }}<code>{{ TEXTOS.comandoBanco }}</code
+      >{{ TEXTOS.dicaDepois }}
+      <template #acoes>
+        <BotaoAcao @click="carregar">
           <!-- Seta girando: buscar de novo -->
           <svg
             viewBox="0 0 24 24"
@@ -112,9 +111,9 @@ function regraDoModulo(etapa: Etapa): string {
             <path d="M20 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           {{ TEXTOS.tentarDeNovo }}
-        </button>
-      </div>
-    </div>
+        </BotaoAcao>
+      </template>
+    </CaixaAviso>
 
     <ol v-else class="lista">
       <li v-for="etapa in etapas" :key="etapa.id" class="modulo">
@@ -134,7 +133,7 @@ function regraDoModulo(etapa: Etapa): string {
 </template>
 
 <style scoped>
-/* Cores do tema escuro (DEC-026) escritas direto: o tema com variáveis CSS chega na H03 */
+/* Cores e fontes vêm das variáveis de assets/identidade.css (escuro e claro) */
 .modulos {
   display: flex;
   flex-direction: column;
@@ -143,12 +142,11 @@ function regraDoModulo(etapa: Etapa): string {
 
 h2 {
   margin: 0;
-  font-family: 'Chakra Petch', Arial, sans-serif;
   font-size: 22px;
 }
 
 .selo {
-  color: #9ca3af;
+  color: var(--texto2);
   font-size: 15px;
   font-weight: normal;
 }
@@ -158,96 +156,17 @@ p {
 }
 
 .aviso {
-  color: #9ca3af;
-}
-
-.erro {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 18px 20px;
-  border: 1px solid #2a2a35;
-  border-radius: 16px;
-  background: #0a0a0f;
-}
-
-/* Quadrado de aviso: amarelo (--aviso dos mockups), como na tela sem teclado */
-.erro-icone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: #1a1608;
-  color: #facc15;
-}
-
-.erro-icone svg {
-  width: 30px;
-  height: 30px;
-}
-
-.erro-conteudo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.erro-titulo {
-  font-family: 'Chakra Petch', Arial, sans-serif;
-  font-size: 19px;
-  font-weight: 700;
-}
-
-.erro-dica {
-  color: #9ca3af;
-  font-size: 14px;
-  line-height: 1.6;
+  color: var(--texto2);
 }
 
 code {
   padding: 2px 6px;
-  border: 1px solid #2a2a35;
+  border: 1px solid var(--borda);
   border-radius: 6px;
-  background: #1a1a22;
-  color: #fff;
-  font-family: 'JetBrains Mono', monospace;
+  background: var(--painel2);
+  color: var(--texto);
+  font-family: var(--fonte-digitacao);
   font-size: 13px;
-}
-
-.botao {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 12px;
-  background: #b829f7;
-  color: #fff;
-  font-family: Arial, sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.botao:hover {
-  background: #a020e0;
-}
-
-.botao:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.botao svg {
-  width: 18px;
-  height: 18px;
 }
 
 .lista {
@@ -264,9 +183,9 @@ code {
   align-items: flex-start;
   gap: 16px;
   padding: 16px 20px;
-  border: 1px solid #2a2a35;
-  border-radius: 16px;
-  background: #0a0a0f;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
 }
 
 .numero {
@@ -276,10 +195,10 @@ code {
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-  background: #b829f7;
-  color: #fff;
-  font-family: 'Chakra Petch', Arial, sans-serif;
+  border-radius: var(--raio-m);
+  background: var(--roxo);
+  color: var(--texto-no-roxo);
+  font-family: var(--fonte-titulo);
   font-size: 18px;
   font-weight: 700;
 }
@@ -304,28 +223,18 @@ code {
 
 kbd {
   padding: 5px 10px;
-  border: 1px solid #2a2a35;
-  border-radius: 8px;
-  background: #1a1a22;
-  color: #fff;
-  font-family: 'JetBrains Mono', monospace;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-p);
+  background: var(--painel2);
+  color: var(--texto);
+  font-family: var(--fonte-digitacao);
   font-size: 14px;
   font-weight: 700;
 }
 
 .sem-tecla,
 .regra {
-  color: #9ca3af;
+  color: var(--texto2);
   font-size: 14px;
-}
-
-/* Some da tela, mas o leitor de tela lê (acessibilidade) */
-.so-leitor {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 </style>
