@@ -341,7 +341,7 @@ a cada PR e a cada commit que chega na `main`.
 | Job | O que roda | Fica vermelho quando |
 |---|---|---|
 | **Frontend** | `npm ci`, testes (Vitest), `npm run build`, Oxlint e ESLint **sem** `--fix`, Prettier em modo conferência | Teste quebrado, erro de tipo, problema de lint (aviso também conta) ou arquivo fora do padrão do Prettier |
-| **Backend** | `./mvnw verify`: compila, roda os testes num MySQL 8.4 descartável (Testcontainers) e gera o `.jar` | Erro de compilação ou teste quebrado |
+| **Backend** | Baixa o Maven do wrapper (até 5 tentativas) e roda `./mvnw verify`: compila, roda os testes num MySQL 8.4 descartável (Testcontainers) e gera o `.jar` | Erro de compilação, teste quebrado ou o Maven Central recusou o download do Maven 5 vezes seguidas |
 | **Resultado dos testes** | Junta os relatórios dos dois lados e publica no PR | Nenhum relatório encontrado (os dois lados quebraram antes dos testes) |
 
 ### Onde ver o resultado
@@ -396,6 +396,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | CI: passo **Formatação (Prettier)** vermelho | Rode `npm run format` em `frontend/` e faça o commit dos arquivos que mudaram. |
 | PR mostra **Testes do frontend** (ou do backend) com `0 ran` | Aquele lado quebrou antes dos testes (no `npm ci` ou na compilação, por exemplo). Abra o job vermelho na aba Checks e veja o primeiro passo que falhou. |
 | Botão de merge bloqueado (`Required statuses must pass`) | Algum check obrigatório está vermelho ou ainda rodando. Espere ou corrija e faça push de novo. |
+| CI: job **Backend** vermelho com `wget: Failed to fetch .../apache-maven-...` | O Maven Central recusou o download do Maven (ele limita os acessos vindos das máquinas do GitHub). O CI já tenta 5 vezes; se mesmo assim falhar, espere uns minutos e clique em **Re-run failed jobs** na execução vermelha. Não é erro no código. |
 | CI: `The action mikepenz/action-junit-report ... is not allowed` | A organização só aceita actions do GitHub. Em **Settings → Actions → General** da organização, permita actions de terceiros (ou só essa). |
 
 ## Padrão de commits

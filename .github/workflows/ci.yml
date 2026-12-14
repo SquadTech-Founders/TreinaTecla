@@ -120,8 +120,31 @@ jobs:
         with:
           distribution: temurin
           java-version: 21 # DEC-053: a última versão da linha 21 LTS
-          # Guarda as dependências do Maven entre execuções
+          # Guarda entre execuções o próprio Maven (baixado pelo wrapper) e as
+          # dependências. Só salva quando o job termina verde.
           cache: maven
+
+      - name: Baixa o Maven do wrapper (até 5 tentativas)
+        # O ./mvnw baixa o Maven do Maven Central numa tentativa só. Às vezes o
+        # Maven Central recusa downloads das máquinas do GitHub (limite de
+        # acessos, HTTP 429) e o job morria aqui, antes de qualquer teste.
+        # Agora: tenta de novo, esperando 20, 40, 60 e 80 segundos (DEC-089).
+        # Com o Maven no cache, o "--version" só confere e passa na hora.
+        run: |
+          for tentativa in 1 2 3 4 5; do
+            if [ "$tentativa" -gt 1 ]; then
+              espera=$(( (tentativa - 1) * 20 ))
+              echo "::warning::O download do Maven falhou. Tentativa $tentativa de 5 daqui a $espera segundos."
+              sleep "$espera"
+              # Daqui em diante, o wrapper mostra o erro do download (ex.: HTTP 429)
+              export MVNW_VERBOSE=true
+            fi
+            if ./mvnw -B --version; then
+              exit 0
+            fi
+          done
+          echo "::error::O Maven Central recusou o download do Maven 5 vezes. Espere uns minutos e use Re-run failed jobs."
+          exit 1
 
       - name: Build e testes (Maven Wrapper)
         # verify = compila, roda os testes e gera o .jar.
