@@ -1,13 +1,16 @@
 # TreinaTecla
 
+[![CI](https://github.com/SquadTech-Founders/TreinaTecla/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SquadTech-Founders/TreinaTecla/actions/workflows/ci.yml)
+
 Aprenda a digitar com os dez dedos, do zero à automatização.
 Somente português do Brasil. Somente computador e notebook com teclado físico ABNT2.
 
 Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o grupo responsável pelo TreinaTecla.
 
-**Situação:** em desenvolvimento · Marco **M0 — Fundação** · histórias **H01** (repositório),
-**H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`) e **H03** (layout
-base, rotas e tema claro/escuro) concluídas.
+**Situação:** em desenvolvimento · Marco **M0 — Fundação** concluído: histórias **H01**
+(repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
+**H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
+Próximo: **M1 — Primeira demo**.
 
 ---
 
@@ -26,6 +29,7 @@ TreinaTecla/
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
+├─ .github/workflows/   ci.yml: o CI (build e testes do frontend e do backend a cada PR)
 ├─ docker-compose.yml   Banco MySQL 8.4 de desenvolvimento, rodando no Docker
 ├─ .editorconfig        Mesmo estilo de arquivo em qualquer editor
 ├─ .gitattributes       Fins de linha (LF) e binários
@@ -79,6 +83,7 @@ confere se as entidades batem com o banco. Quem manda na estrutura é o Flyway.
 | Maven | via Maven Wrapper | Não precisa instalar: o `mvnw` baixa a versão certa |
 | MySQL | 8.4 LTS | Imagem `mysql:8.4` no Docker (sempre a última correção da linha 8.4) |
 | Docker Desktop | atual | Obrigatório para o banco e para os testes do backend |
+| CI (GitHub Actions) | Ubuntu 26.04 | Com Node 24 e Java 21 (Temurin), os mesmos do PC. Definido em `.github/workflows/ci.yml` |
 
 ## Pré-requisitos (Windows)
 
@@ -270,7 +275,12 @@ npm run lint       # Oxlint + ESLint
 
 # Só uma classe de teste (o teste do mapper nem precisa do Docker)
 .\mvnw.cmd test "-Dtest=EtapaMapperTests"
+
+# Igual ao CI: testes + o .jar
+.\mvnw.cmd verify
 ```
+
+O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
@@ -291,6 +301,84 @@ confere o resultado e joga o container fora. Por isso o seu banco de
 desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
 (download da imagem).
 
+## Branch, PR e CI
+
+A `main` é protegida: ninguém faz commit direto nela. Cada história vai numa
+branch própria, vira um **Pull Request (PR)** e só entra na `main` com o CI verde.
+
+### O passo a passo de cada história
+
+```powershell
+# 1. Parte da main atualizada
+git switch main
+git pull
+
+# 2. Cria a branch da história: h + número + assunto curto
+git switch -c h05-motor
+
+# 3. Cola os arquivos, roda os testes no PC e faz o commit
+git add -A
+git commit -m "feat(motor): porta o motor de progressão para TypeScript (H05)"
+
+# 4. Manda a branch para o GitHub
+git push -u origin h05-motor
+```
+
+5. No GitHub, clique em **Compare & pull request**. O título do PR segue o
+   [padrão de commits](#padrão-de-commits), porque é ele que vira o commit na `main`.
+6. Espere o CI (alguns minutos). Tudo verde → **Squash and merge** → **Delete branch**.
+7. De volta ao PC: `git switch main` e `git pull`.
+
+Precisa mudar algo depois de abrir o PR? Novo commit e `git push` na mesma branch:
+o CI roda de novo e o comentário com os testes é atualizado. No **Squash and merge**,
+todos os commits da branch viram um só na `main`.
+
+### O que o CI confere
+
+O CI fica em `.github/workflows/ci.yml` e roda numa máquina Linux zerada do GitHub
+a cada PR e a cada commit que chega na `main`.
+
+| Job | O que roda | Fica vermelho quando |
+|---|---|---|
+| **Frontend** | `npm ci`, testes (Vitest), `npm run build`, Oxlint e ESLint **sem** `--fix`, Prettier em modo conferência | Teste quebrado, erro de tipo, problema de lint (aviso também conta) ou arquivo fora do padrão do Prettier |
+| **Backend** | `./mvnw verify`: compila, roda os testes num MySQL 8.4 descartável (Testcontainers) e gera o `.jar` | Erro de compilação ou teste quebrado |
+| **Resultado dos testes** | Junta os relatórios dos dois lados e publica no PR | Nenhum relatório encontrado (os dois lados quebraram antes dos testes) |
+
+### Onde ver o resultado
+
+- **No PR, na lista de checks:** `CI / Frontend` e `CI / Backend` (verde ou vermelho) e os
+  checks **Testes do frontend** e **Testes do backend**, com a contagem
+  (ex.: `51 tests run, 51 passed, 0 skipped, 0 failed`).
+- **No PR, no comentário do `github-actions`:** a tabela com os testes de cada lado
+  e, se algo falhou, o nome do teste. O mesmo comentário é atualizado a cada push.
+- **Na aba Files changed do PR:** o teste que falhou aparece marcado na linha do código.
+- **Na aba Actions do repositório:** o log completo de cada passo.
+
+### Rodar no PC o que o CI confere
+
+Com as dependências instaladas (`npm install`):
+
+```powershell
+# Frontend (dentro de frontend/)
+npx vitest run
+npm run build
+npx oxlint . --deny-warnings
+npx eslint . --max-warnings 0
+npx prettier --check --experimental-cli src/
+
+# Backend (dentro de backend/, com o Docker Desktop aberto)
+.\mvnw.cmd verify
+```
+
+### Proteção da `main`
+
+Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção da main"):
+
+- mudança na `main` só por PR (sem aprovação obrigatória: por enquanto, o projeto tem um dono só);
+- os checks `Frontend` e `Backend` precisam estar verdes para o merge;
+- só **Squash and merge**: um commit por história na `main`;
+- ninguém apaga a `main` nem reescreve o histórico dela (force push).
+
 ## Problemas comuns
 
 | Sintoma | Causa e solução |
@@ -303,6 +391,12 @@ desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |
 | `ç` ou acento aparecem estranhos (`Ã§`) no terminal do MySQL | Faltou `--default-character-set=utf8mb4` no comando. O dado no banco está certo. |
+| `push declined due to repository rule violations` (ou `GH013`) ao dar `git push` na `main` | A `main` é protegida. Crie uma branch (`git switch -c h05-...`), faça o push dela e abra um PR. |
+| CI: passo **Lint** vermelho, mas no PC passa | No PC, o `npm run lint` corrige sozinho e a correção não foi para o commit. Rode `npm run lint` em `frontend/`, confira o `git status` e faça o commit. |
+| CI: passo **Formatação (Prettier)** vermelho | Rode `npm run format` em `frontend/` e faça o commit dos arquivos que mudaram. |
+| PR mostra **Testes do frontend** (ou do backend) com `0 ran` | Aquele lado quebrou antes dos testes (no `npm ci` ou na compilação, por exemplo). Abra o job vermelho na aba Checks e veja o primeiro passo que falhou. |
+| Botão de merge bloqueado (`Required statuses must pass`) | Algum check obrigatório está vermelho ou ainda rodando. Espere ou corrija e faça push de novo. |
+| CI: `The action mikepenz/action-junit-report ... is not allowed` | A organização só aceita actions do GitHub. Em **Settings → Actions → General** da organização, permita actions de terceiros (ou só essa). |
 
 ## Padrão de commits
 
@@ -313,7 +407,11 @@ tipo(escopo): descrição no imperativo
 ```
 
 Exemplos: `feat(motor): adiciona estados de domínio por tecla` ·
-`fix(treino): corrige captura do ç` · `docs: atualiza README` · `chore: atualiza dependências`.
+`fix(treino): corrige captura do ç` · `docs: atualiza README` · `chore: atualiza dependências` ·
+`ci: adiciona build e testes no GitHub Actions`.
+
+Como o PR entra na `main` por **Squash and merge**, o **título do PR** vira o commit:
+escreva o título no mesmo padrão.
 
 ## Licença
 

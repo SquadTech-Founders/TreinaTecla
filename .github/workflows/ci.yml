@@ -1,0 +1,198 @@
+# ===========================================================================
+# CI — integração contínua do TreinaTecla (H04)
+# ---------------------------------------------------------------------------
+# A cada PR (e a cada commit que chega na main), o GitHub pega uma máquina
+# Linux zerada e roda o build e os testes do frontend e do backend. O PR
+# mostra o resultado: um check por lado com a contagem dos testes, o teste
+# que falhou marcado na linha do código e um comentário com a tabela.
+#
+# Arquivo em YAML porque o GitHub Actions só aceita esse formato.
+# Regrinhas do YAML que aparecem aqui:
+#   chave: valor      -> uma configuração
+#   - item            -> um item de lista (cada passo de um job é um item)
+#   recuo (espaços)   -> o que está mais para dentro pertence ao de cima
+#   |                 -> o texto continua nas linhas de baixo
+#   ${{ ... }}        -> expressão que o GitHub calcula na hora de rodar
+#
+# Toda action vem travada pelo hash do commit (os 40 caracteres depois do @),
+# e o comentário ao lado diz a versão. Uma tag como "v7" pode ser movida por
+# quem controla o repositório da action; o hash, não (DEC-087).
+# ===========================================================================
+
+name: CI
+
+# Quando roda
+on:
+  # Todo PR aberto ou atualizado (push novo na branch do PR)
+  pull_request:
+  # Todo commit que chega na main (o merge de um PR): mantém o selo do README
+  push:
+    branches: [main]
+
+# O que o token automático do GitHub pode fazer: por padrão, só ler o código.
+# Só o job "Resultado dos testes" ganha permissão para escrever (lá embaixo).
+permissions:
+  contents: read
+
+# Push novo no mesmo PR cancela a execução antiga, que já ficou velha.
+# Na main nada é cancelado: cada merge recebe o resultado dele.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Frontend: testes, build, lint e formatação
+  # -------------------------------------------------------------------------
+  frontend:
+    name: Frontend
+    # Versão do Ubuntu fixa: o sistema só muda quando a gente decidir
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        # Todos os comandos "run" deste job rodam dentro de frontend/
+        working-directory: frontend
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Não deixa o token guardado na máquina depois do download
+          persist-credentials: false
+
+      - name: Instala o Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # DEC-053: a última versão da linha 24 LTS
+          # Guarda os pacotes baixados entre execuções (o npm ci fica mais rápido)
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instala as dependências (exatamente as do package-lock.json)
+        run: npm ci
+
+      - name: Testes (Vitest)
+        # default: o resumo de sempre no log
+        # junit: o mesmo resultado num XML, que o job "Resultado dos testes" lê
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=relatorios/junit-frontend.xml
+
+      - name: Guarda o relatório dos testes
+        # Roda mesmo se algum teste falhou: é justamente quando o relatório importa
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-frontend
+          path: frontend/relatorios/junit-frontend.xml
+          retention-days: 7
+
+      - name: Build (checagem de tipos + versão de produção)
+        run: npm run build
+
+      - name: Lint (sem corrigir nada e sem aceitar aviso)
+        # No PC, "npm run lint" corrige sozinho (--fix). Aqui o CI só aponta:
+        # se ele consertasse, o erro passaria escondido e continuaria no repositório.
+        run: |
+          npx oxlint . --deny-warnings
+          npx eslint . --max-warnings 0
+
+      - name: Formatação (Prettier)
+        # Falhou? Rode "npm run format" no PC e faça o commit do resultado
+        run: npx prettier --check --experimental-cli src/
+
+  # -------------------------------------------------------------------------
+  # Backend: compila, testa num MySQL 8.4 de verdade e gera o .jar
+  # -------------------------------------------------------------------------
+  backend:
+    name: Backend
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instala o Java 21 (Eclipse Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21 # DEC-053: a última versão da linha 21 LTS
+          # Guarda as dependências do Maven entre execuções
+          cache: maven
+
+      - name: Build e testes (Maven Wrapper)
+        # verify = compila, roda os testes e gera o .jar.
+        # Os testes sobem um MySQL 8.4 descartável pelo Testcontainers: a
+        # máquina do GitHub já vem com Docker (DEC-062).
+        # -B: modo sem perguntas, próprio para CI. -ntp: não enche o log com
+        # o progresso de cada download.
+        run: ./mvnw -B -ntp verify
+
+      - name: Guarda o relatório dos testes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-backend
+          # O Maven (Surefire) grava um XML por classe de teste
+          path: backend/target/surefire-reports/TEST-*.xml
+          retention-days: 7
+
+  # -------------------------------------------------------------------------
+  # Resultado dos testes: junta os relatórios e publica no PR
+  # -------------------------------------------------------------------------
+  # Job separado de propósito: é o único com permissão de escrever no PR, e
+  # ele não roda npm nem Maven (nenhum pacote de terceiro com esse acesso).
+  resultado:
+    name: Resultado dos testes
+    # Espera os dois lados terminarem...
+    needs: [frontend, backend]
+    # ...e roda mesmo se algum falhou (só não roda se a execução foi cancelada)
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write # criar os checks "Testes do frontend" e "Testes do backend"
+      pull-requests: write # escrever o comentário com a tabela no PR
+    steps:
+      - name: Baixa o código
+        # Para a anotação do teste que falhou cair no arquivo e na linha certos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pega os relatórios dos dois jobs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit-*
+          # Tudo na mesma pasta, ache um relatório ou os dois
+          merge-multiple: true
+          path: relatorios
+
+      - name: Publica o resultado no PR
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        with:
+          # Uma linha por lado; a 1ª linha de report_paths vira o 1º check_name
+          report_paths: |
+            relatorios/junit-frontend.xml
+            relatorios/TEST-*.xml
+          check_name: |
+            Testes do frontend
+            Testes do backend
+          # O Vitest escreve o caminho a partir de frontend/ ("src/..."); o
+          # GitHub precisa dele a partir da raiz do repositório ("frontend/src/...")
+          transformers: '[{"searchValue":"^src/","replaceValue":"frontend/src/"}]'
+          # Lista os testes que falharam, com o tempo de cada lado.
+          # verbose_summary: false tira o aviso "No test annotations available"
+          # que apareceria na tabela quando tudo passa.
+          detailed_summary: true
+          verbose_summary: false
+          include_time_in_summary: true
+          # Comentário com a tabela: só existe em PR (na main não tem onde comentar).
+          # A cada push, o mesmo comentário é atualizado, em vez de criar outro.
+          comment: ${{ github.event_name == 'pull_request' }}
+          # Nenhum relatório encontrado = algo quebrou antes dos testes: falha
+          require_tests: true
