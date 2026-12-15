@@ -9,12 +9,21 @@
 //
 // Ordem em que as coisas acontecem numa sessão:
 //   1. gerarExercicio / gerarTeste   monta o texto (treino puxa as teclas fracas)
-//   2. a área de treino captura os eventos (H06)
+//   2. digitarCaractere              a cada tecla: cursor, erro e o evento (modo travado)
 //   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
 //   5. mapaDeCalor / nivelDeAjuda    o que mostrar na tela
 
 export { CONFIG_PADRAO, type ConfigMotor } from './config'
+export {
+  digitarCaractere,
+  iniciarDigitacao,
+  pausarDigitacao,
+  terminouDigitacao,
+  tipoDoErro,
+  type Digitacao,
+  type TipoErro,
+} from './digitacao'
 export { analisarSessao } from './analise'
 export { aplicarObservacoes } from './metricas'
 export { classificarTecla, mapaDeCalor } from './dominio'

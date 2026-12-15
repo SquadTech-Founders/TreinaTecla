@@ -18,4 +18,6 @@ app.use(router)
 // Liga o tema salvo (ou o padrão) antes de a tela aparecer
 useTemaStore(pinia)
 
-app.mount('#app')
+// Espera a primeira tela carregar: assim o cabeçalho certo (público, app ou treino)
+// já aparece de cara, sem piscar outro antes
+router.isReady().then(() => app.mount('#app'))

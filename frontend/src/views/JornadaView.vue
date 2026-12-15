@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Jornada provisória: por enquanto, só a lista de módulos vinda da API (H02b).
+// Jornada provisória: a lista de módulos vinda da API (H02b) e o atalho para
+// experimentar o treino (H06).
 // A Jornada de verdade, com o progresso do aluno e as revisões, chega na H12.
 import ListaModulos from '@/components/ListaModulos.vue'
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
 </script>
 
 <template>
@@ -9,10 +11,11 @@ import ListaModulos from '@/components/ListaModulos.vue'
     <div class="titulo">
       <h1>Jornada</h1>
       <p>
-        Por enquanto, a Jornada mostra só os módulos do curso. O seu progresso aparece aqui quando o
-        treino ficar pronto.
+        Por enquanto, a Jornada mostra só os módulos do curso. O seu progresso aparece aqui nas
+        próximas versões, mas o treino do Módulo 1 já dá pra experimentar.
       </p>
     </div>
+    <BotaoAcao :to="{ name: 'treino' }" class="treinar">Experimentar o treino</BotaoAcao>
     <ListaModulos />
   </div>
 </template>
@@ -31,6 +34,11 @@ import ListaModulos from '@/components/ListaModulos.vue'
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* O botão do tamanho do texto, não da largura toda */
+.treinar {
+  align-self: flex-start;
 }
 
 h1 {

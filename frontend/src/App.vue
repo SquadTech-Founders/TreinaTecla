@@ -1,14 +1,17 @@
 <script setup lang="ts">
 // Moldura de todas as telas: cabeçalho, a tela da rota atual e o rodapé.
-import { RouterView } from 'vue-router'
+// A tela de treino é a exceção: ela traz o próprio cabeçalho (CabecalhoTreino).
+import { RouterView, useRoute } from 'vue-router'
 
 import CabecalhoApp from '@/components/layout/CabecalhoApp.vue'
 import RodapeApp from '@/components/layout/RodapeApp.vue'
+
+const route = useRoute()
 </script>
 
 <template>
   <div class="pagina">
-    <CabecalhoApp />
+    <CabecalhoApp v-if="route.meta.area !== 'treino'" />
     <main class="conteudo">
       <RouterView />
     </main>

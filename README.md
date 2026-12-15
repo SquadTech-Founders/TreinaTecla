@@ -10,7 +10,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 **Situação:** em desenvolvimento · Marco **M0 — Fundação** concluído: histórias **H01**
 (repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
-Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript) pronta.
+Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript) e a
+**H06** (área de treino) prontas.
 
 ---
 
@@ -23,8 +24,10 @@ TreinaTecla/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
-│     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema)
-│     ├─ views/         Uma tela por rota (Início, Jornada, Em construção, Não encontrada)
+│     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
+│     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
+│     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada)
+│     ├─ views/         Uma tela por rota (Início, Jornada, Treino, Em construção, Não encontrada)
 │     ├─ router/        As rotas do app
 │     └─ stores/        Estado compartilhado (Pinia): por enquanto, o tema
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
@@ -78,6 +81,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `index.ts` | A porta de entrada: o resto do app importa só daqui (`@/motor`) |
 | `config.ts` | Todos os parâmetros [H] (metas, pesos, intervalos), num lugar só |
 | `tipos.ts` | Os tipos: evento de teclado, estado do aluno, resultados, conteúdo |
+| `digitacao.ts` | Modo travado, tecla por tecla: cursor, erro, pausa e o evento de cada tecla |
 | `analise.ts` | Eventos de teclado de uma sessão → precisão, PPM, travadas, histórico por tecla |
 | `metricas.ts` | Média móvel de cada tecla e bigrama (a "foto atual") |
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
@@ -95,7 +99,7 @@ const ctx = { etapas, config: CONFIG_PADRAO } // etapas = resposta do GET /api/e
 let estado = criarEstado()
 
 const teste = gerarTeste(ctx, estado, palavras) // teste.texto = o que o aluno digita
-// ...a área de treino captura os eventos de teclado (H06)...
+// ...a AreaTreino captura os eventos de teclado (veja "Área de treino", abaixo)...
 const { estado: novo, resultado } = registrarSessao(ctx, estado, eventos, diaDoAluno(ctx))
 estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
 ```
@@ -107,6 +111,33 @@ estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
 - **Os achados da simulação viraram testes:** um aluno fictício (`__tests__/simulacao.ts`)
   faz o curso com 12 sementes diferentes, e os testes conferem que a linha central sai
   em cerca de 4 semanas e que o J e o K não travam o aluno no módulo 2.
+
+### Área de treino (`/treino`)
+
+É onde o aluno digita. Três peças, cada uma com um trabalho só:
+
+```
+teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino ──► registrarSessao
+            (qual caractere        (modo travado:     (mostra o       (motor: médias
+             e quando)              anda ou espera)    texto e o erro)  e resultado)
+```
+
+- **Captura:** um `<textarea>` invisível com foco. O `keydown` diz **quando** a tecla
+  desceu; o `input` diz **qual** caractere saiu, já pronto. É isso que faz o Ç, o Shift e
+  os acentos funcionarem: no ABNT2, `´` e depois `a` chegam como um `á` só.
+- **Evento:** cada tecla vira `{ esperado, digitado, t }`, com `t` em milissegundos. É o
+  formato que o motor analisa. Backspace, Enter, colar e tecla segurada não viram evento.
+- **Modo travado:** errou, a letra fica vermelha, treme e a tela diz qual tecla saiu. O
+  cursor só anda com a tecla certa, e o erro continua contado.
+- **Maiúscula e minúscula:** `A` no lugar de `a` é erro, e a tela explica (Caps Lock
+  ligado, Shift a mais ou Shift faltando).
+- **Pausa:** perdeu o foco (clicou fora, trocou de aba ou de janela, apertou Tab), pausa
+  e para de escutar o teclado. Só volta com um clique. A pausa fica fora das médias.
+- **Privacidade:** os ouvintes de teclado só existem com a área em foco, e nada é enviado
+  para o servidor.
+
+Por enquanto a tela mostra só exercício motor do módulo 1: as palavras reais chegam com
+o vocabulário (H10), e o progresso some ao sair da tela até existir o modo convidado (H17).
 
 ## Versões (confirmadas em 10/12/2026)
 
@@ -200,8 +231,9 @@ npm run dev
 
 Abre a página inicial. O botão **Bora começar** leva para a **Jornada**
 (http://localhost:5173/jornada), que mostra os 5 módulos do curso buscados no
-backend. Se aparecer "Opa, a API não respondeu", o banco ou o backend não
-estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
+backend. Nela, **Experimentar o treino** abre a área de treino
+(http://localhost:5173/treino). Se aparecer "Opa, a API não respondeu", o banco ou
+o backend não estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
 
 > Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
 > antes do `npm run dev`. Na H03 entraram as fontes do app (`@fontsource/...`).
@@ -310,6 +342,7 @@ estrutura ou um dado inicial? Crie uma migração nova em
 # Frontend (dentro de frontend/)
 npx vitest run     # testes unitários
 npx vitest run src/motor   # só os testes do motor
+npx vitest run treino      # só os testes da área e da tela de treino
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
@@ -337,6 +370,10 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
+| Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, foco e pausa |
+| Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), tecla segurada, nada capturado sem foco |
+| Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
+| Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
 | Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3 |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção |
@@ -436,6 +473,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Sintoma | Causa e solução |
 |---|---|
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
+| `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
 | `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
