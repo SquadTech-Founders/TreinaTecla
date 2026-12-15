@@ -1,0 +1,213 @@
+// Sessão, teste, avanço e revisões (doc 02, seções 7 e 8).
+//
+// Treino e teste atualizam as médias das teclas, mas só o TESTE aprova
+// (DEC-010). O aluno avança quando junta X testes aprovados em Y dias
+// diferentes (RN15). O módulo com revisão entra na escada 1-3-7-14-30-60 dias
+// e depois na manutenção a cada 90 dias.
+
+import { analisarSessao } from './analise'
+import { classificarTecla } from './dominio'
+import { etapaNoIndice, registroDaEtapa, teclasAte } from './estado'
+import { aplicarObservacoes } from './metricas'
+import { somarDias } from './util'
+import type { ConfigMotor } from './config'
+import type {
+  ContextoMotor,
+  DadosSessao,
+  Dia,
+  EstadoAluno,
+  Evento,
+  Motivo,
+  ResultadoRevisao,
+  ResultadoSessao,
+  RevisaoPendente,
+  TipoSessao,
+} from './tipos'
+
+export interface OpcoesSessao {
+  /** Padrão: 'teste'. */
+  tipo?: TipoSessao
+  /** O aluno pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
+  usouAjuda?: boolean
+}
+
+/** O que faltou para o teste valer. Lista vazia = aprovado. */
+export function motivosParaNaoQualificar(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  dados: DadosSessao,
+  indiceEtapa: number,
+  { usouAjuda = false }: { usouAjuda?: boolean } = {},
+): Motivo[] {
+  const c = ctx.config
+  const etapa = etapaNoIndice(ctx, indiceEtapa)
+  const motivos: Motivo[] = []
+
+  if (dados.caracteres < c.MIN_CARACTERES_TESTE) {
+    motivos.push({
+      tipo: 'teste_curto',
+      caracteres: dados.caracteres,
+      minimo: c.MIN_CARACTERES_TESTE,
+    })
+  }
+  if (dados.precisao < etapa.precisaoMin) {
+    motivos.push({ tipo: 'precisao', precisao: dados.precisao, meta: etapa.precisaoMin })
+  }
+  // metaPpm 0 = velocidade não é eliminatória (RN09)
+  if (etapa.metaPpm > 0 && dados.ppm < etapa.metaPpm) {
+    motivos.push({ tipo: 'velocidade', ppm: dados.ppm, meta: etapa.metaPpm })
+  }
+  if (dados.taxaHesitacao > c.MAX_HESITACAO) {
+    motivos.push({ tipo: 'travadas', taxa: dados.taxaHesitacao, maximo: c.MAX_HESITACAO })
+  }
+  if (etapa.semAjuda && usouAjuda) motivos.push({ tipo: 'usou_ajuda' }) // RN17
+
+  // RN14: cada tecla avaliada precisa estar boa, não só a média
+  const instaveis = teclasAte(ctx, indiceEtapa).filter(
+    (tecla) => (estado.unidades[tecla]?.precisao ?? 0) < c.PRECISAO_POR_TECLA,
+  )
+  if (instaveis.length) motivos.push({ tipo: 'teclas_instaveis', teclas: instaveis })
+  return motivos
+}
+
+/**
+ * Registra uma sessão do módulo atual. Devolve o estado novo e o resultado;
+ * o estado que chegou não muda.
+ * @param dia o dia do aluno, 'AAAA-MM-DD' (use diaDoAluno)
+ */
+export function registrarSessao(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  eventos: readonly Evento[],
+  dia: Dia,
+  { tipo = 'teste', usouAjuda = false }: OpcoesSessao = {},
+): { estado: EstadoAluno; resultado: ResultadoSessao } {
+  const indice = estado.etapaAtual
+  const etapa = ctx.etapas[indice] // undefined = linha central já concluída
+  const { observacoes, ...dados } = analisarSessao(ctx, eventos)
+  const novo = aplicarObservacoes(ctx, estado, observacoes)
+
+  if (!etapa || tipo === 'treino') {
+    // Treino (ou curso concluído): só alimenta as médias das teclas
+    const resultado: ResultadoSessao = {
+      ...dados,
+      etapaId: etapa?.id ?? null,
+      tipo,
+      qualificou: false,
+      motivos: [],
+      avancou: false,
+      progresso: null,
+    }
+    return { estado: novo, resultado }
+  }
+
+  const motivos = motivosParaNaoQualificar(ctx, novo, dados, indice, { usouAjuda })
+  const qualificou = motivos.length === 0
+  const registro = registroDaEtapa(novo, etapa.id)
+  if (qualificou) registro.sessoesQualificadas.push(dia)
+
+  const testes = registro.sessoesQualificadas.length
+  const dias = new Set(registro.sessoesQualificadas).size
+
+  // RN15: X testes aprovados, espalhados em pelo menos Y dias diferentes
+  let avancou = false
+  if (testes >= etapa.sessoesNecessarias && dias >= etapa.diasNecessarios) {
+    registro.status = 'dominada'
+    registro.dominadaEm = dia
+    if (etapa.revisar)
+      registro.revisao = { nivel: 0, proxima: somarDias(dia, diasAteRevisao(ctx.config, 0)) }
+    novo.etapaAtual++
+    const proxima = ctx.etapas[novo.etapaAtual]
+    if (proxima) registroDaEtapa(novo, proxima.id)
+    avancou = true
+  }
+
+  const resultado: ResultadoSessao = {
+    ...dados,
+    etapaId: etapa.id,
+    tipo,
+    qualificou,
+    motivos,
+    avancou,
+    progresso: {
+      testes,
+      testesNecessarios: etapa.sessoesNecessarias,
+      dias,
+      diasNecessarios: etapa.diasNecessarios,
+    },
+  }
+  return { estado: novo, resultado }
+}
+
+/** Revisões vencidas até hoje. A jornada mostra estas antes do conteúdo novo (RN19). */
+export function revisoesPendentes(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  hoje: Dia,
+): RevisaoPendente[] {
+  return ctx.etapas.flatMap((etapa, indice) => {
+    const proxima = estado.etapas[etapa.id]?.revisao?.proxima
+    return proxima && proxima <= hoje ? [{ indice, etapaId: etapa.id, venceuEm: proxima }] : []
+  })
+}
+
+/**
+ * Registra a revisão de um módulo. Passou: sobe um degrau na escada. Não passou:
+ * volta ao degrau 0 (revisão amanhã). Devolve o estado novo e o resultado.
+ */
+export function registrarRevisao(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  indiceEtapa: number,
+  eventos: readonly Evento[],
+  hoje: Dia,
+): { estado: EstadoAluno; resultado: ResultadoRevisao } {
+  const c = ctx.config
+  const etapa = etapaNoIndice(ctx, indiceEtapa)
+  const { observacoes, ...dados } = analisarSessao(ctx, eventos)
+  const novo = aplicarObservacoes(ctx, estado, observacoes)
+  const revisao = novo.etapas[etapa.id]?.revisao // na cópia: dá para mexer
+  if (!revisao) throw new Error(`O módulo "${etapa.nome}" não tem revisão agendada.`)
+
+  const passou =
+    dados.caracteres >= c.MIN_CARACTERES_REVISAO &&
+    dados.precisao >= c.PRECISAO_REVISAO &&
+    dados.ppm >= etapa.metaPpm * c.FRACAO_META_REVISAO
+
+  revisao.nivel = passou ? revisao.nivel + 1 : 0
+  revisao.proxima = somarDias(hoje, diasAteRevisao(c, revisao.nivel))
+  atualizarConsolidacao(ctx, novo, hoje)
+
+  const resultado: ResultadoRevisao = {
+    ...dados,
+    etapaId: etapa.id,
+    passou,
+    nivel: revisao.nivel,
+    proxima: revisao.proxima,
+    emManutencao: revisao.nivel >= c.INTERVALOS_REVISAO.length,
+  }
+  return { estado: novo, resultado }
+}
+
+/** Dias até a próxima revisão para quem está no degrau `nivel`. Depois da escada: manutenção. */
+function diasAteRevisao(c: ConfigMotor, nivel: number): number {
+  return c.INTERVALOS_REVISAO[nivel] ?? c.MANUTENCAO_DIAS
+}
+
+/**
+ * Marca como consolidadas as teclas estáveis dos módulos que já chegaram ao degrau
+ * NIVEL_REVISAO_CONSOLIDA (passaram nas revisões de 1, 3 e 7 dias). Mexe no estado
+ * recebido: use só numa cópia.
+ */
+function atualizarConsolidacao(ctx: ContextoMotor, estado: EstadoAluno, hoje: Dia): void {
+  ctx.etapas.forEach((etapa, indice) => {
+    const nivel = estado.etapas[etapa.id]?.revisao?.nivel ?? 0
+    if (!etapa.revisar || nivel < ctx.config.NIVEL_REVISAO_CONSOLIDA) return
+    for (const tecla of teclasAte(ctx, indice)) {
+      const u = estado.unidades[tecla]
+      if (u && !u.consolidadaEm && classificarTecla(ctx, estado, tecla) === 'estavel') {
+        u.consolidadaEm = hoje
+      }
+    }
+  })
+}

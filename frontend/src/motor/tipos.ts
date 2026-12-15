@@ -1,0 +1,206 @@
+// Os tipos do motor de digitação.
+//
+// O motor é TypeScript puro: não conhece tela, rede nem Vue. Quem chama (a área
+// de treino e a store, nas próximas histórias) entrega os eventos de teclado,
+// recebe um estado NOVO e guarda esse estado. Tudo aqui é JSON simples, fácil de
+// salvar no localStorage (H17) e de mandar para a API (H19).
+
+import type { Etapa } from '@/api/etapas'
+import type { ConfigMotor } from './config'
+
+/** Uma tecla apertada no modo travado (doc 02, seção 4). */
+export interface Evento {
+  /** O caractere que o texto pedia. */
+  esperado: string
+  /** O caractere que a pessoa digitou. */
+  digitado: string
+  /** Momento da tecla, em milissegundos. */
+  t: number
+}
+
+/** Dia do aluno no formato AAAA-MM-DD. Texto nesse formato pode ser comparado com < e >. */
+export type Dia = string
+
+/** Gerador de números aleatórios entre 0 e 1: Math.random no app, um com semente nos testes. */
+export type Aleatorio = () => number
+
+/** O que as regras precisam além do estado do aluno. */
+export interface ContextoMotor {
+  /** Os módulos do curso, na ordem, exatamente como o GET /api/etapas devolve (DEC-066). */
+  etapas: readonly Etapa[]
+  /** Os parâmetros [H] (config.ts). */
+  config: ConfigMotor
+}
+
+// ---------------------------------------------------------------------------
+// Análise de uma sessão
+// ---------------------------------------------------------------------------
+
+/** Uma tentativa numa unidade: tecla ('f') ou bigrama ('fj'). */
+export interface Observacao {
+  unidade: string
+  acertou: boolean
+  /** Tempo desde a última tecla certa. null no erro, na primeira tecla e depois de uma pausa. */
+  intervalo: number | null
+}
+
+/** Como foi uma unidade numa sessão (vira uma linha de metrica_sessao_unidade). */
+export interface MetricaSessaoUnidade {
+  tentativas: number
+  erros: number
+  tempoMedioMs: number | null
+}
+
+/** O que uma sessão mediu (vai para a tela de resultado e para a tabela sessao). */
+export interface DadosSessao {
+  /** Caracteres concluídos. */
+  caracteres: number
+  /** Acertos de primeira. */
+  acertos: number
+  /** Alvos com erro (errar 3 vezes o mesmo alvo = 1 erro). */
+  erros: number
+  /** Acertos de primeira / tentativas. 0.97 = 97%. */
+  precisao: number
+  /** Palavras (5 caracteres) por minuto. */
+  ppm: number
+  /** Fração dos intervalos que foram travadas. 0.08 = 8%. */
+  taxaHesitacao: number
+  /** Duração ativa, com cada pausa contando no máximo PAUSA_MS. */
+  duracaoMs: number
+  porUnidade: Record<string, MetricaSessaoUnidade>
+}
+
+/** DadosSessao + cada tentativa observada (usadas para atualizar as médias de cada tecla). */
+export interface ResumoSessao extends DadosSessao {
+  observacoes: Observacao[]
+}
+
+// ---------------------------------------------------------------------------
+// Estado do aluno
+// ---------------------------------------------------------------------------
+
+/** A "foto atual" de uma tecla ou bigrama (espelho da tabela estado_unidade). */
+export interface MetricaUnidade {
+  tentativas: number
+  acertos: number
+  /** Média móvel exponencial da precisão (0 a 1). */
+  precisao: number
+  /** Média móvel exponencial do tempo. null até medir o primeiro intervalo. */
+  tempoMs: number | null
+  /** Dia em que a tecla virou consolidada. null = ainda não virou. */
+  consolidadaEm: Dia | null
+}
+
+/** Onde o módulo está na escada de revisões (doc 01, seção 10). */
+export interface Revisao {
+  /** Degrau: 0, 1, 2... Do tamanho da escada em diante = manutenção. */
+  nivel: number
+  proxima: Dia
+}
+
+/** O progresso do aluno num módulo. */
+export interface RegistroEtapa {
+  status: 'em_treino' | 'dominada'
+  /** Um dia por TESTE aprovado (o mesmo dia pode aparecer mais de uma vez). */
+  sessoesQualificadas: Dia[]
+  dominadaEm: Dia | null
+  /** Só nos módulos com revisão (revisar: true), depois de dominados. */
+  revisao: Revisao | null
+}
+
+/** Tudo o que o motor sabe do aluno. */
+export interface EstadoAluno {
+  /** Índice do módulo atual no catálogo. Igual ao número de módulos = linha central concluída. */
+  etapaAtual: number
+  /** 'f' → foto da tecla F; 'fj' → foto do bigrama FJ. */
+  unidades: Record<string, MetricaUnidade>
+  /** 'asdf' → progresso no módulo ASDF. */
+  etapas: Record<string, RegistroEtapa>
+}
+
+/** Estado de domínio de uma tecla: a cor dela no mapa de calor (doc 01, seção 8). */
+export type EstadoTecla =
+  'aquisicao' | 'desenvolvimento' | 'estavel' | 'consolidada' | 'recuperacao'
+
+/** 1 completa · 2 parcial · 3 sob demanda · 4 mínima · 5 independência (doc 01, seção 11). */
+export type NivelAjuda = 1 | 2 | 3 | 4 | 5
+
+// ---------------------------------------------------------------------------
+// Sessão, teste e revisão
+// ---------------------------------------------------------------------------
+
+export type TipoSessao = 'treino' | 'teste'
+
+/**
+ * O que faltou para um teste valer. O motor só diz O QUÊ faltou, com os números;
+ * a tela de resultado (H13) transforma em texto, no tom do app.
+ */
+export type Motivo =
+  | { tipo: 'teste_curto'; caracteres: number; minimo: number }
+  | { tipo: 'precisao'; precisao: number; meta: number }
+  | { tipo: 'velocidade'; ppm: number; meta: number }
+  | { tipo: 'travadas'; taxa: number; maximo: number }
+  | { tipo: 'usou_ajuda' }
+  | { tipo: 'teclas_instaveis'; teclas: string[] }
+
+/** Quanto falta para avançar de módulo (RN15). */
+export interface ProgressoEtapa {
+  /** Testes aprovados até agora neste módulo. */
+  testes: number
+  testesNecessarios: number
+  /** Em quantos dias diferentes. */
+  dias: number
+  diasNecessarios: number
+}
+
+export interface ResultadoSessao extends DadosSessao {
+  /** Módulo em que a sessão foi feita. null = linha central já concluída. */
+  etapaId: string | null
+  tipo: TipoSessao
+  /** Teste aprovado. Treino é sempre false (DEC-010). */
+  qualificou: boolean
+  /** Vazio = aprovado (ou treino). */
+  motivos: Motivo[]
+  /** Este teste fechou o módulo e o aluno passou para o próximo. */
+  avancou: boolean
+  /** Só no teste. */
+  progresso: ProgressoEtapa | null
+}
+
+export interface RevisaoPendente {
+  /** Índice do módulo no catálogo. */
+  indice: number
+  etapaId: string
+  venceuEm: Dia
+}
+
+export interface ResultadoRevisao extends DadosSessao {
+  etapaId: string
+  passou: boolean
+  /** Degrau depois desta revisão. */
+  nivel: number
+  proxima: Dia
+  /** Já passou da escada e está nas checagens de manutenção. */
+  emManutencao: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Conteúdo gerado (treino e teste)
+// ---------------------------------------------------------------------------
+
+/** De qual fatia do teste o item veio (60% novo, 25% revisão, 15% reforço). */
+export type GrupoTeste = 'novo' | 'revisao' | 'reforco' | 'motor'
+
+export interface ItemConteudo {
+  texto: string
+  /** 'palavra' = palavra real do vocabulário; 'motor' = sequência artificial (RN12). */
+  tipo: 'palavra' | 'motor'
+  /** Só no teste. */
+  grupo?: GrupoTeste
+}
+
+export interface Conteudo {
+  /** Os itens separados por espaço: o texto que a pessoa digita. */
+  texto: string
+  itens: ItemConteudo[]
+}

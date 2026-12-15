@@ -1,0 +1,95 @@
+// Parâmetros do motor (doc 02, seção 15).
+//
+// TODOS são hipóteses de projeto [H]: valores iniciais, não números comprovados
+// pela ciência. Ficam aqui, num lugar só, para serem calibrados com dados de
+// pessoas reais sem mexer nas regras (RN21). Os testes trocam alguns deles para
+// provar por que o valor atual foi escolhido (ex.: ALFA_PRECISAO 0,05 x 0,03).
+//
+// O que é de cada módulo (meta de PPM, precisão mínima, quantos testes em
+// quantos dias, revisão, sem ajuda) NÃO fica aqui: vem do banco, pelo
+// GET /api/etapas, e chega no motor pelo ContextoMotor.
+
+export const CONFIG_PADRAO = {
+  // --- Métricas por tecla (média móvel exponencial) -------------------------
+  // novo = antigo + ALFA x (observado - antigo)
+
+  /** 0,03 = "as últimas ~60 tentativas mandam": um erro isolado tira ~3 pontos (achado 2). */
+  ALFA_PRECISAO: 0.03,
+  ALFA_TEMPO: 0.1,
+  /** Tecla nunca vista começa aqui ("não sei ainda"): precisa de ~75 acertos seguidos até 95%. */
+  PRECISAO_INICIAL: 0.5,
+  /** Intervalo maior que isso é pausa: fica fora das médias e soma no máximo isso na duração. */
+  PAUSA_MS: 3000,
+  /** Intervalo maior que FATOR x mediana dos intervalos da sessão = travada (hesitação). */
+  FATOR_HESITACAO: 2,
+
+  // --- Teste de conclusão (só teste aprova) ---------------------------------
+  MIN_CARACTERES_TESTE: 150,
+  /** RN14: cada tecla avaliada precisa estar pelo menos aqui, não só a média. */
+  PRECISAO_POR_TECLA: 0.95,
+  /** Fração máxima de travadas no teste (0,08 = 8%). */
+  MAX_HESITACAO: 0.08,
+
+  // --- Estados de domínio por tecla (doc 01, seção 8) -----------------------
+  /** Piso de volume para sair de "aquisição" (não é meta!). */
+  MIN_TENTATIVAS_TECLA: 75,
+  /** Abaixo disso a tecla ainda está em aquisição. */
+  PRECISAO_AQUISICAO: 0.9,
+  /** Tecla FATOR vezes mais lenta que a mediana das letras = lenta. */
+  FATOR_LENTIDAO: 1.5,
+  /** Consolidada que cai abaixo disso volta para "em recuperação". */
+  PRECISAO_RECUPERACAO: 0.92,
+  /** Degrau da escada em que as teclas estáveis viram consolidadas (passou em 1, 3 e 7 dias). */
+  NIVEL_REVISAO_CONSOLIDA: 3,
+
+  // --- Revisões espaçadas (doc 01, seção 10) --------------------------------
+  /** A escada: dias até a próxima revisão em cada degrau. */
+  INTERVALOS_REVISAO: [1, 3, 7, 14, 30, 60] as readonly number[],
+  /** Depois da escada: checagem de manutenção a cada tantos dias. */
+  MANUTENCAO_DIAS: 90,
+  MIN_CARACTERES_REVISAO: 120,
+  PRECISAO_REVISAO: 0.95,
+  /** Na revisão basta esta fração da meta de PPM do módulo. */
+  FRACAO_META_REVISAO: 0.85,
+
+  // --- Geração de conteúdo (doc 02, seção 9) --------------------------------
+  /** Itens num treino ou teste quando quem chama não diz quantos. */
+  QTD_ITENS_PADRAO: 30,
+  /** peso da tecla = (1 + PESO_ERRO x erro) x max(1, lentidão) ^ EXPOENTE_LENTIDAO */
+  PESO_ERRO: 10,
+  EXPOENTE_LENTIDAO: 2,
+  /** Fatias do teste. O reforço fica com o que sobrar do arredondamento (dá 15%). */
+  COMPOSICAO_TESTE: { novo: 0.6, revisao: 0.25, reforco: 0.15 },
+  /** Quantas teclas mais fracas o reforço do teste mira. */
+  QTD_TECLAS_FRACAS: 2,
+  /** RN08: só evita as palavras do treino se sobrar pelo menos esta fração do teste. */
+  FRACAO_MIN_INEDITAS: 0.5,
+  /** Com menos palavras liberadas que isso, o treino é todo de exercício motor (RN12). */
+  MIN_PALAVRAS_REAIS: 8,
+  /** Tecla com menos palavras que isso ganha exercício motor focado nela (achado 3: J e K). */
+  MIN_PALAVRAS_POR_TECLA: 3,
+  /** Mínimo de itens motores para cada tecla sem vocabulário. */
+  MIN_MOTOR_POR_TECLA: 2,
+  /** Lista de palavras menor que isso não é repetida para completar a cota do teste. */
+  MIN_PALAVRAS_PARA_REPETIR: 3,
+  /** Bigrama só ganha peso próprio depois de tantas tentativas. */
+  MIN_TENTATIVAS_BIGRAMA: 10,
+  /** Tamanho de uma sequência motora (doc 02, seção 9.4). */
+  TAMANHO_MOTOR_MIN: 2,
+  TAMANHO_MOTOR_MAX: 5,
+  /** Numa sequência motora focada, a tecla-alvo é tantas vezes mais provável. */
+  PESO_TECLA_ALVO: 4,
+
+  // --- Ajuda visual (doc 01, seção 11) --------------------------------------
+  /** Precisão média das teclas do módulo abaixo disso: ajuda completa (nível 1). */
+  AJUDA_COMPLETA_ABAIXO: 0.85,
+  /** Abaixo disso: ajuda parcial (nível 2). */
+  AJUDA_PARCIAL_ABAIXO: 0.92,
+
+  // --- Dia do aluno ---------------------------------------------------------
+  /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
+  HORA_VIRADA_DIA: 4,
+}
+
+/** Os parâmetros que as regras usam. Para testar outro valor: { ...CONFIG_PADRAO, ALFA_PRECISAO: 0.05 }. */
+export type ConfigMotor = Readonly<typeof CONFIG_PADRAO>

@@ -21,6 +21,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 
 | Pasta | O que tem |
 |---|---|
+| `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
