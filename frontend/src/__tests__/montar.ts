@@ -10,7 +10,11 @@ import { criarRouter } from '@/router'
 export async function montarNaRota(
   componente: Component,
   caminho: string,
-  opcoes: { stubs?: Record<string, boolean> } = {},
+  opcoes: {
+    stubs?: Record<string, boolean>
+    /** Põe o componente no document, para os campos poderem receber foco. */
+    naPagina?: boolean
+  } = {},
 ) {
   const router = criarRouter(createMemoryHistory())
   await router.push(caminho)
@@ -18,6 +22,7 @@ export async function montarNaRota(
 
   const montagem: ComponentMountingOptions<Component> = {
     global: { plugins: [router, createPinia()], stubs: opcoes.stubs },
+    attachTo: opcoes.naPagina ? document.body : undefined,
   }
   const wrapper = mount(componente, montagem)
   return { wrapper, router }

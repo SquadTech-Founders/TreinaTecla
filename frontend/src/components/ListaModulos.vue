@@ -5,8 +5,7 @@
 import { onMounted, ref } from 'vue'
 
 import { listarEtapas, type Etapa, type Foco } from '@/api/etapas'
-import BotaoAcao from '@/components/base/BotaoAcao.vue'
-import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import AvisoApi from '@/components/AvisoApi.vue'
 
 // Textos (tom descontraído: DEC-027 e DEC-031). Os emoji estão escritos como
 // código (\u...) para o arquivo ter só caracteres comuns.
@@ -14,11 +13,6 @@ const TEXTOS = {
   titulo: 'Os módulos do curso',
   selo: 'direto da API \u2705',
   carregando: 'Buscando os módulos… \u23F3',
-  erroTitulo: 'Opa, a API não respondeu \u{1F605}',
-  dicaAntes: 'Confere se o banco (',
-  comandoBanco: 'docker compose up -d --wait',
-  dicaDepois: ') e o backend (porta 8080) estão rodando.',
-  tentarDeNovo: 'Tentar de novo',
 }
 
 /** Frase para o módulo sem tecla nova, de acordo com o foco dele. */
@@ -84,36 +78,7 @@ function regraDoModulo(etapa: Etapa): string {
 
     <p v-if="situacao === 'carregando'" class="aviso" role="status">{{ TEXTOS.carregando }}</p>
 
-    <!-- Mesmo estilo de aviso da tela "Opa, cadê o teclado?" dos mockups (DEC-072) -->
-    <CaixaAviso v-else-if="situacao === 'erro'" :titulo="TEXTOS.erroTitulo" role="alert">
-      <template #icone>
-        <!-- Tomada desligada, cortada por um risco -->
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M9 2v4M15 2v4" stroke-linecap="round" />
-          <path d="M6 6h12v4a6 6 0 0 1-12 0z" stroke-linejoin="round" />
-          <path d="M12 16v6" stroke-linecap="round" />
-          <path d="M3 3l18 18" stroke-linecap="round" />
-        </svg>
-      </template>
-      {{ TEXTOS.dicaAntes }}<code>{{ TEXTOS.comandoBanco }}</code
-      >{{ TEXTOS.dicaDepois }}
-      <template #acoes>
-        <BotaoAcao @click="carregar">
-          <!-- Seta girando: buscar de novo -->
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <path d="M20 12a8 8 0 1 1-2.34-5.66" stroke-linecap="round" />
-            <path d="M20 4v4h-4" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          {{ TEXTOS.tentarDeNovo }}
-        </BotaoAcao>
-      </template>
-    </CaixaAviso>
+    <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
 
     <ol v-else class="lista">
       <li v-for="etapa in etapas" :key="etapa.id" class="modulo">
@@ -157,16 +122,6 @@ p {
 
 .aviso {
   color: var(--texto2);
-}
-
-code {
-  padding: 2px 6px;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--painel2);
-  color: var(--texto);
-  font-family: var(--fonte-digitacao);
-  font-size: 13px;
 }
 
 .lista {

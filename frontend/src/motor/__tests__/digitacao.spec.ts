@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+
+import { analisarSessao } from '../analise'
+import {
+  digitarCaractere,
+  iniciarDigitacao,
+  pausarDigitacao,
+  terminouDigitacao,
+  tipoDoErro,
+  type Digitacao,
+} from '../digitacao'
+import { CTX } from './dados'
+
+/** Digita vários caracteres, um a cada 200 ms, a partir do instante dado. */
+function digitarTudo(digitacao: Digitacao, caracteres: string, inicio = 0): Digitacao {
+  return [...caracteres].reduce(
+    (atual, caractere, i) => digitarCaractere(CTX, atual, caractere, inicio + i * 200),
+    digitacao,
+  )
+}
+
+describe('digitação no modo travado', () => {
+  it('acertou: o cursor anda e sai um evento por tecla', () => {
+    const d = digitarTudo(iniciarDigitacao('as d'), 'as ')
+    expect(d.posicao).toBe(3)
+    expect(d.eventos).toEqual([
+      { esperado: 'a', digitado: 'a', t: 0 },
+      { esperado: 's', digitado: 's', t: 200 },
+      { esperado: ' ', digitado: ' ', t: 400 },
+    ])
+  })
+
+  it('errou: o cursor espera a tecla certa, e cada tentativa vira evento', () => {
+    const d = digitarTudo(iniciarDigitacao('as'), 'adf')
+    expect(d).toMatchObject({ posicao: 1, errado: 'f' })
+    expect(d.eventos.slice(1)).toEqual([
+      { esperado: 's', digitado: 'd', t: 200 },
+      { esperado: 's', digitado: 'f', t: 400 },
+    ])
+  })
+
+  it('corrigiu: o cursor anda, mas a posição continua marcada (RN07)', () => {
+    const d = digitarTudo(iniciarDigitacao('asd'), 'afs')
+    expect(d).toMatchObject({ posicao: 2, errado: null })
+    expect([...d.posicoesComErro]).toEqual([1])
+  })
+
+  it('termina no último caractere e ignora tecla a mais', () => {
+    const d = digitarTudo(iniciarDigitacao('as'), 'as')
+    expect(terminouDigitacao(d)).toBe(true)
+    expect(digitarCaractere(CTX, d, 'd', 900)).toBe(d)
+  })
+
+  it('não mexe na digitação que recebeu', () => {
+    const antes = iniciarDigitacao('as')
+    digitarCaractere(CTX, antes, 'x', 0)
+    expect(antes).toMatchObject({ posicao: 0, errado: null, eventos: [] })
+    expect(antes.posicoesComErro.size).toBe(0)
+  })
+
+  it('letra acentuada é um alvo só, mesmo se o texto vier com o acento separado', () => {
+    expect(iniciarDigitacao('na\u0303o').alvos).toEqual(['n', 'ã', 'o'])
+  })
+})
+
+describe('pausa', () => {
+  it('pausa curta não vira travada nem deixa a tecla seguinte lenta', () => {
+    let d = digitarTudo(iniciarDigitacao('asdfas'), 'asdf') // última tecla em 600 ms
+    d = pausarDigitacao(d)
+    d = digitarTudo(d, 'as', 2100) // voltou 1,5 s depois
+
+    const resumo = analisarSessao(CTX, d.eventos)
+    expect(resumo.taxaHesitacao).toBe(0)
+    expect(resumo.porUnidade.a?.tempoMedioMs).toBeNull() // o intervalo da pausa ficou de fora
+    expect(resumo.duracaoMs).toBe(600 + 3000 + 200) // a pausa conta 3 s, como no doc 02
+  })
+
+  it('depois da pausa, os intervalos voltam ao normal', () => {
+    let d = pausarDigitacao(digitarTudo(iniciarDigitacao('asdf'), 'a'))
+    d = digitarTudo(d, 'sdf', 500)
+    const [, s, letraD, f] = d.eventos.map((evento) => evento.t)
+    expect(letraD! - s!).toBe(200)
+    expect(f! - letraD!).toBe(200)
+  })
+
+  it('pausa longa já passa de 3 s sozinha: o relógio não é mexido', () => {
+    const d = pausarDigitacao(digitarTudo(iniciarDigitacao('as'), 'a'))
+    expect(digitarCaractere(CTX, d, 's', 60_000).eventos[1]?.t).toBe(60_000)
+  })
+
+  it('pausa antes da primeira tecla não muda nada', () => {
+    const d = pausarDigitacao(iniciarDigitacao('as'))
+    expect(digitarCaractere(CTX, d, 'a', 50).eventos).toEqual([
+      { esperado: 'a', digitado: 'a', t: 50 },
+    ])
+  })
+})
+
+describe('tipoDoErro', () => {
+  it('separa maiúscula/minúscula trocada de tecla errada', () => {
+    expect(tipoDoErro('a', 'A')).toBe('era_minuscula')
+    expect(tipoDoErro('A', 'a')).toBe('era_maiuscula')
+    expect(tipoDoErro('ç', 'Ç')).toBe('era_minuscula')
+    expect(tipoDoErro('a', 's')).toBe('tecla')
+    expect(tipoDoErro('a', 'S')).toBe('tecla')
+    expect(tipoDoErro('a', 'á')).toBe('tecla')
+  })
+
+  it('maiúscula no lugar de minúscula conta como erro', () => {
+    const d = digitarTudo(iniciarDigitacao('a'), 'Aa')
+    expect(analisarSessao(CTX, d.eventos)).toMatchObject({ erros: 1, acertos: 0, caracteres: 1 })
+  })
+})

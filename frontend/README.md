@@ -26,10 +26,13 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `api/` | Funções que chamam o backend |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
-| `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) |
+| `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` |
+| `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) e o `AvisoApi` |
+| `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) |
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) |
 | `stores/` | Estado compartilhado com Pinia (`tema.ts`) |
+| `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 
@@ -39,6 +42,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 |---|---|---|
 | `/` | Página inicial | público, com "Entrar" |
 | `/jornada` | Jornada provisória (módulos vindos da API) | com o menu do app |
+| `/treino` | Treino do módulo 1 (linha corrida, só exercício motor por enquanto) | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |
 | qualquer outro | Página não encontrada | público |

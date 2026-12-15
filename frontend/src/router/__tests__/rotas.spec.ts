@@ -23,6 +23,7 @@ describe('rotas', () => {
       '/progresso',
       '/missoes',
       '/configuracoes',
+      '/treino',
       '/:caminho(.*)*',
     ])
   })
@@ -45,6 +46,8 @@ describe('rotas', () => {
       'privacidade',
       'nao-encontrada',
     ])
+    // O treino traz o próprio cabeçalho
+    expect(daArea('treino')).toEqual(['treino'])
   })
 
   it('endereço que não existe cai na página não encontrada', async () => {

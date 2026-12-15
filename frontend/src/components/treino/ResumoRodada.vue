@@ -1,0 +1,103 @@
+<script setup lang="ts">
+// Resumo simples do fim da rodada (provisório). A tela de resultado completa,
+// com as teclas fracas e o próximo passo, é a H13.
+import { onMounted, useTemplateRef } from 'vue'
+
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
+import type { DadosSessao } from '@/motor'
+
+defineProps<{ dados: DadosSessao }>()
+const emit = defineEmits<{ maisUma: [] }>()
+
+// Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
+const TEXTOS = {
+  titulo: 'Fechou a rodada! \u{1F389}',
+  precisao: 'Precisão',
+  velocidade: 'Velocidade',
+  tempo: 'Tempo',
+  maisUma: 'Mais uma rodada',
+  voltar: 'Voltar pra Jornada',
+}
+
+// O texto sumiu da tela: leva o foco para o título. Não vai para o botão porque um
+// espaço apertado no embalo começaria outra rodada sem querer.
+const titulo = useTemplateRef('titulo')
+onMounted(() => titulo.value?.focus())
+</script>
+
+<template>
+  <section class="resumo" aria-labelledby="titulo-resumo">
+    <h2 id="titulo-resumo" ref="titulo" tabindex="-1">{{ TEXTOS.titulo }}</h2>
+    <dl class="numeros">
+      <div>
+        <dt>{{ TEXTOS.precisao }}</dt>
+        <dd>{{ formatarPrecisao(dados.precisao) }}</dd>
+      </div>
+      <div>
+        <dt>{{ TEXTOS.velocidade }}</dt>
+        <dd>{{ formatarPpm(dados.ppm) }}</dd>
+      </div>
+      <div>
+        <dt>{{ TEXTOS.tempo }}</dt>
+        <dd>{{ formatarTempo(dados.duracaoMs) }}</dd>
+      </div>
+    </dl>
+    <div class="botoes">
+      <BotaoAcao @click="emit('maisUma')">{{ TEXTOS.maisUma }}</BotaoAcao>
+      <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">{{ TEXTOS.voltar }}</BotaoAcao>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 32px;
+  border: 2px solid var(--borda);
+  border-radius: 18px;
+  background: var(--painel);
+}
+
+h2 {
+  margin: 0;
+  font-size: 28px;
+}
+
+h2:focus {
+  outline: none; /* o foco aqui é só para o leitor de tela */
+}
+
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.numeros div {
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+}
+
+dt {
+  color: var(--texto2);
+  font-size: 13px;
+}
+
+dd {
+  margin: 4px 0 0;
+  font-family: var(--fonte-titulo);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+</style>

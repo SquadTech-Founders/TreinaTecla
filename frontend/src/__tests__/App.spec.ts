@@ -6,7 +6,7 @@ import ListaModulos from '../components/ListaModulos.vue'
 
 // Este teste confere a moldura (cabeçalho, tela da rota e rodapé). A
 // ListaModulos (que chama a API) vira um "dublê" vazio (stub); ela tem os testes dela.
-const stubs = { ListaModulos: true }
+const stubs = { ListaModulos: true, TreinoView: true }
 
 describe('App', () => {
   it('monta a moldura: cabeçalho, conteúdo e rodapé', async () => {
@@ -26,6 +26,12 @@ describe('App', () => {
     expect(wrapper.get('main h1').text()).toBe('Jornada')
     expect(wrapper.findComponent(ListaModulos).exists()).toBe(true)
     expect(wrapper.find('nav[aria-label="Menu principal"]').exists()).toBe(true)
+  })
+
+  it('em /treino sai o cabeçalho do app: a tela traz o dela', async () => {
+    const { wrapper } = await montarNaRota(App, '/treino', { stubs })
+    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('footer').exists()).toBe(true)
   })
 
   it('troca de tela pelo menu, sem recarregar a página', async () => {

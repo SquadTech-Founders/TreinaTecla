@@ -10,13 +10,17 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Nome da tela. Vai no título da aba: "Jornada · TreinaTecla". */
     titulo: string
-    /** 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples. */
-    area: 'app' | 'publica'
+    /**
+     * 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples.
+     * 'treino': a tela traz o próprio cabeçalho, sem menu para não distrair.
+     */
+    area: 'app' | 'publica' | 'treino'
   }
 }
 
 // As outras telas só são baixadas quando a pessoa abre a rota (carregamento sob demanda)
 const JornadaView = () => import('@/views/JornadaView.vue')
+const TreinoView = () => import('@/views/TreinoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -83,6 +87,14 @@ export const rotas: RouteRecordRaw[] = [
     name: 'configuracoes',
     component: EmConstrucaoView,
     meta: { titulo: 'Configurações', area: 'app' },
+  },
+
+  // Treino
+  {
+    path: '/treino',
+    name: 'treino',
+    component: TreinoView,
+    meta: { titulo: 'Treino', area: 'treino' },
   },
 
   // Qualquer outro endereço
