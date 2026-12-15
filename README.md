@@ -10,7 +10,7 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 **Situação:** em desenvolvimento · Marco **M0 — Fundação** concluído: histórias **H01**
 (repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
-Próximo: **M1 — Primeira demo**.
+Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript) pronta.
 
 ---
 
@@ -20,6 +20,7 @@ Próximo: **M1 — Primeira demo**.
 TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
 │  └─ src/
+│     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema)
@@ -65,6 +66,47 @@ navegador ──► controller ──► service ──► repository ──► 
 
 O Hibernate **não cria nem altera tabela** (`ddl-auto=validate`): ao subir, ele só
 confere se as entidades batem com o banco. Quem manda na estrutura é o Flyway.
+
+### Motor de digitação (`frontend/src/motor/`)
+
+O coração do curso: analisa cada sessão, mantém a média de cada tecla, decide se
+o teste foi aprovado, cuida da escada de revisões e gera o treino e o teste. É
+TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
+
+| Arquivo | O que faz |
+|---|---|
+| `index.ts` | A porta de entrada: o resto do app importa só daqui (`@/motor`) |
+| `config.ts` | Todos os parâmetros [H] (metas, pesos, intervalos), num lugar só |
+| `tipos.ts` | Os tipos: evento de teclado, estado do aluno, resultados, conteúdo |
+| `analise.ts` | Eventos de teclado de uma sessão → precisão, PPM, travadas, histórico por tecla |
+| `metricas.ts` | Média móvel de cada tecla e bigrama (a "foto atual") |
+| `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
+| `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
+| `gerador.ts` | Treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço) |
+| `ajuda.ts` | Nível de ajuda visual (1 a 5) |
+| `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
+
+Como o resto do app usa o motor:
+
+```ts
+import { CONFIG_PADRAO, criarEstado, diaDoAluno, gerarTeste, registrarSessao } from '@/motor'
+
+const ctx = { etapas, config: CONFIG_PADRAO } // etapas = resposta do GET /api/etapas
+let estado = criarEstado()
+
+const teste = gerarTeste(ctx, estado, palavras) // teste.texto = o que o aluno digita
+// ...a área de treino captura os eventos de teclado (H06)...
+const { estado: novo, resultado } = registrarSessao(ctx, estado, eventos, diaDoAluno(ctx))
+estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
+```
+
+- **Funções puras:** devolvem um estado novo e nunca mexem no que receberam.
+- **Nenhum número de regra no código:** tudo o que é hipótese de projeto [H] fica no
+  `config.ts`; o que é de cada módulo (meta de PPM, precisão mínima, testes e dias)
+  vem do banco, pelo `GET /api/etapas`.
+- **Os achados da simulação viraram testes:** um aluno fictício (`__tests__/simulacao.ts`)
+  faz o curso com 12 sementes diferentes, e os testes conferem que a linha central sai
+  em cerca de 4 semanas e que o J e o K não travam o aluno no módulo 2.
 
 ## Versões (confirmadas em 10/12/2026)
 
@@ -267,6 +309,7 @@ estrutura ou um dado inicial? Crie uma migração nova em
 ```powershell
 # Frontend (dentro de frontend/)
 npx vitest run     # testes unitários
+npx vitest run src/motor   # só os testes do motor
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
@@ -294,6 +337,15 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
+| Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
+| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3 |
+| Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção |
+| Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor |
+| Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas; níveis de ajuda; dia do aluno |
+
+Os testes do motor leem o catálogo de módulos de
+`backend/src/test/resources/contratos/etapas.json`, o mesmo contrato que o backend
+confere no `GET /api/etapas`.
 
 Os testes do backend **não usam o banco do docker-compose**. Cada execução
 sobe um MySQL 8.4 descartável com o **Testcontainers**, roda as migrações nele,

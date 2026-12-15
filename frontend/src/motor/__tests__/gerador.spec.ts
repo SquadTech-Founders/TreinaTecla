@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest'
+
+import { CONFIG_PADRAO } from '../config'
+import { criarEstado, teclasAte } from '../estado'
+import { gerarExercicio, gerarTeste, notaDaPalavra, separarRepetidos } from '../gerador'
+import type { Conteudo, EstadoAluno, ItemConteudo } from '../tipos'
+import { comSemente, CTX, contextoCom, estadoTreinado, PALAVRAS_EXEMPLO, treinada } from './dados'
+
+const MODULOS = [0, 1, 2, 3, 4]
+
+/** Aluno começando o módulo do índice dado. */
+function noModulo(indice: number): EstadoAluno {
+  return { ...criarEstado(), etapaAtual: indice }
+}
+
+function contarGrupos(conteudo: Conteudo): Record<string, number> {
+  const contagem: Record<string, number> = {}
+  for (const item of conteudo.itens) {
+    const grupo = item.grupo ?? 'sem grupo'
+    contagem[grupo] = (contagem[grupo] ?? 0) + 1
+  }
+  return contagem
+}
+
+function temRepeticaoColada(itens: readonly ItemConteudo[]): boolean {
+  return itens.some((item, i) => i > 0 && item.texto === itens[i - 1]?.texto)
+}
+
+describe('regras de todo conteúdo gerado', () => {
+  it('RN01: treino e teste só usam teclas liberadas, em todos os módulos', () => {
+    const rng = comSemente(1)
+    for (const indice of MODULOS) {
+      const liberadas = new Set(teclasAte(CTX, indice))
+      const estado = noModulo(indice)
+      const treino = gerarExercicio(CTX, estado, PALAVRAS_EXEMPLO, { rng })
+      const teste = gerarTeste(CTX, estado, PALAVRAS_EXEMPLO, { rng })
+      for (const letra of treino.texto + teste.texto) expect(liberadas).toContain(letra)
+    }
+  })
+
+  it('RN12: item do tipo "palavra" é sempre do vocabulário; o resto sai como exercício motor', () => {
+    const rng = comSemente(2)
+    for (const indice of MODULOS) {
+      const estado = noModulo(indice)
+      const itens = [
+        ...gerarExercicio(CTX, estado, PALAVRAS_EXEMPLO, { rng }).itens,
+        ...gerarTeste(CTX, estado, PALAVRAS_EXEMPLO, { rng }).itens,
+      ]
+      for (const item of itens.filter((i) => i.tipo === 'palavra')) {
+        expect(PALAVRAS_EXEMPLO).toContain(item.texto)
+      }
+    }
+  })
+
+  it('o texto é a lista de itens separada por espaço', () => {
+    const conteudo = gerarExercicio(CTX, noModulo(0), PALAVRAS_EXEMPLO, { rng: comSemente(3) })
+    expect(conteudo.texto).toBe(conteudo.itens.map((i) => i.texto).join(' '))
+  })
+
+  it('nunca o mesmo item duas vezes seguidas, no treino e no teste (doc 01, seção 4)', () => {
+    const rng = comSemente(4)
+    for (let rodada = 0; rodada < 100; rodada++) {
+      for (const indice of MODULOS) {
+        for (const palavras of [PALAVRAS_EXEMPLO, []]) {
+          const estado = noModulo(indice)
+          expect(
+            temRepeticaoColada(
+              gerarExercicio(CTX, estado, palavras, { quantidade: 50, rng }).itens,
+            ),
+          ).toBe(false)
+          expect(temRepeticaoColada(gerarTeste(CTX, estado, palavras, { rng }).itens)).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('separarRepetidos desfaz repetição colada, inclusive no fim da lista', () => {
+    const itens = ['asa', 'fada', 'fada', 'sala', 'sala'].map((texto) => ({
+      texto,
+      tipo: 'palavra' as const,
+    }))
+    separarRepetidos(itens)
+    expect(temRepeticaoColada(itens)).toBe(false)
+    expect(itens.map((i) => i.texto).sort()).toEqual(['asa', 'fada', 'fada', 'sala', 'sala'])
+  })
+})
+
+describe('gerarExercicio (treino adaptativo)', () => {
+  it('com menos de 8 palavras liberadas, o treino é todo de exercício motor, de 2 a 5 letras', () => {
+    const { itens } = gerarExercicio(CTX, noModulo(0), [], { quantidade: 40, rng: comSemente(5) })
+    expect(itens).toHaveLength(40)
+    for (const item of itens) {
+      expect(item.tipo).toBe('motor')
+      expect(item.texto).toMatch(/^[asdf]{2,5}$/) // sem espaço dentro da sequência
+    }
+  })
+
+  it('padrão: QTD_ITENS_PADRAO itens', () => {
+    const { itens } = gerarExercicio(CTX, noModulo(4), PALAVRAS_EXEMPLO, { rng: comSemente(6) })
+    expect(itens).toHaveLength(CONFIG_PADRAO.QTD_ITENS_PADRAO)
+  })
+})
+
+// Achado 1 da simulação (doc 02, seção 11): com a MÉDIA dos pesos das letras,
+// o 'a' (única vogal da linha central, presente em quase toda palavra) diluía a
+// tecla fraca, e ela quase não aparecia. Regra: a palavra vale pelo ponto MAIS FRACO.
+describe('achado 1: a palavra vale pela tecla mais fraca, não pela média', () => {
+  it('a nota da palavra é o maior peso entre as letras e os bigramas dela', () => {
+    const pesos: Record<string, number> = { f: 1, a: 1, ç: 6 }
+    const nota = notaDaPalavra(
+      'faça',
+      (letra) => pesos[letra] ?? 1,
+      () => 1,
+    )
+    expect(nota).toBe(6) // com a média seria (1 + 1 + 6 + 1) / 4 = 2,25
+  })
+
+  it('com só o Ç fraco, ele aparece em mais de 30% das palavras do treino (com a média, ~16%)', () => {
+    // Módulo 4 (G e H): todas as teclas bem treinadas, menos o Ç (precisão 50%)
+    const estado = estadoTreinado(3)
+    estado.unidades['ç'] = treinada({ precisao: 0.5 })
+    const rng = comSemente(7)
+    let palavras = 0
+    let comCedilha = 0
+    const letras: Record<string, number> = {}
+    for (let i = 0; i < 200; i++) {
+      for (const item of gerarExercicio(CTX, estado, PALAVRAS_EXEMPLO, { quantidade: 50, rng })
+        .itens) {
+        if (item.tipo === 'palavra') {
+          palavras++
+          if (item.texto.includes('ç')) comCedilha++
+        }
+        for (const letra of item.texto) letras[letra] = (letras[letra] ?? 0) + 1
+      }
+    }
+    // Medido na H05: com o máximo, 39% das palavras têm Ç e o A aparece 5,8 vezes
+    // mais que o Ç; com a média, eram 15,8% e 12,9 vezes ("A recebia 12x mais treino").
+    expect(comCedilha / palavras).toBeGreaterThan(0.3)
+    expect((letras.a ?? 0) / (letras['ç'] ?? 1)).toBeLessThan(8)
+  })
+})
+
+// Achado 3 (parte do gerador): J e K quase não têm palavras na linha central.
+// A simulação mostra a consequência no tempo do aluno (simulacao.spec.ts).
+describe('achado 3: tecla sem vocabulário ganha exercício motor focado nela', () => {
+  const estadoNoJklc = () => estadoTreinado(1, ['a', 's', 'd', 'f', ' ']) // J, K, L e Ç novas
+
+  it('no módulo 2, J e K ganham exercício motor (pelo menos 2 por tecla), sempre com J ou K', () => {
+    const { itens } = gerarExercicio(CTX, estadoNoJklc(), PALAVRAS_EXEMPLO, {
+      quantidade: 50,
+      rng: comSemente(8),
+    })
+    const motores = itens.filter((i) => i.tipo === 'motor')
+    expect(motores.length).toBeGreaterThanOrEqual(4)
+    for (const item of motores) expect(item.texto).toMatch(/[jk]/)
+  })
+
+  it('sem a regra (MIN_PALAVRAS_POR_TECLA = 0), J e K nem aparecem no treino', () => {
+    const semRegra = contextoCom({ MIN_PALAVRAS_POR_TECLA: 0 })
+    const { texto } = gerarExercicio(semRegra, estadoNoJklc(), PALAVRAS_EXEMPLO, {
+      quantidade: 50,
+      rng: comSemente(8),
+    })
+    expect(texto).not.toMatch(/[jk]/)
+  })
+})
+
+describe('gerarTeste (teste de conclusão)', () => {
+  it('RN04 e RN05: 60% novo, 25% revisão e 15% reforço quando há vocabulário', () => {
+    // Módulo 4 (G e H), com G e H ainda não vistas: elas são as mais fracas
+    const estado = estadoTreinado(3, teclasAte(CTX, 2))
+    const teste = gerarTeste(CTX, estado, PALAVRAS_EXEMPLO, { rng: comSemente(9) })
+    expect(contarGrupos(teste)).toEqual({ novo: 18, revisao: 8, reforco: 4 })
+    for (const item of teste.itens.filter((i) => i.grupo === 'novo')) {
+      expect(item.texto).toMatch(/[gh]/) // novo = palavra com tecla nova
+    }
+    for (const item of teste.itens.filter((i) => i.grupo === 'revisao')) {
+      expect(item.texto).not.toMatch(/[gh]/) // revisão = só teclas de antes
+    }
+  })
+
+  it('no módulo de integração, "novo" é palavra que usa as duas mãos', () => {
+    const teste = gerarTeste(CTX, estadoTreinado(2), PALAVRAS_EXEMPLO, { rng: comSemente(10) })
+    const novos = teste.itens.filter((i) => i.grupo === 'novo')
+    expect(novos.length).toBeGreaterThan(0)
+    for (const item of novos) {
+      expect(item.texto).toMatch(/[asdf]/) // mão esquerda
+      expect(item.texto).toMatch(/[jklç]/) // mão direita
+    }
+  })
+
+  it('RN08: evita as palavras do treino quando sobra vocabulário, e não repete palavra', () => {
+    const evitar = PALAVRAS_EXEMPLO.slice(0, 10) // sobram 35 palavras para 30 itens
+    const teste = gerarTeste(CTX, estadoTreinado(4), PALAVRAS_EXEMPLO, {
+      evitar,
+      rng: comSemente(11),
+    })
+    const palavras = teste.itens.map((i) => i.texto)
+    expect(palavras.filter((p) => evitar.includes(p))).toEqual([])
+    expect(new Set(palavras).size).toBe(palavras.length)
+  })
+
+  it('com pouca palavra liberada, repete palavras reais em vez de virar exercício motor (DEC-097)', () => {
+    // Módulo 1: só 10 palavras do exemplo usam apenas A, S, D e F
+    const teste = gerarTeste(CTX, estadoTreinado(0), PALAVRAS_EXEMPLO, { rng: comSemente(12) })
+    expect(teste.itens).toHaveLength(30)
+    expect(teste.itens.every((i) => i.tipo === 'palavra')).toBe(true)
+    expect(new Set(teste.itens.map((i) => i.texto)).size).toBe(10)
+  })
+
+  it('RN13: sem vocabulário, o teste é de exercício motor nas 2 teclas mais fracas', () => {
+    const estado = estadoTreinado(0)
+    estado.unidades.f = treinada({ precisao: 0.6 })
+    estado.unidades.d = treinada({ precisao: 0.8 })
+    const teste = gerarTeste(CTX, estado, [], { rng: comSemente(13) })
+    for (const item of teste.itens) {
+      expect(item).toMatchObject({ tipo: 'motor', grupo: 'motor' })
+      expect(item.texto).toMatch(/[df]/)
+    }
+  })
+
+  it('o teste nunca nasce curto: tem pelo menos MIN_CARACTERES_TESTE caracteres (DEC-096)', () => {
+    const rng = comSemente(14)
+    for (let rodada = 0; rodada < 50; rodada++) {
+      for (const indice of MODULOS) {
+        const teste = gerarTeste(CTX, noModulo(indice), [], { rng })
+        expect([...teste.texto].length).toBeGreaterThanOrEqual(CONFIG_PADRAO.MIN_CARACTERES_TESTE)
+        expect(teste.itens.length).toBeGreaterThanOrEqual(CONFIG_PADRAO.QTD_ITENS_PADRAO)
+      }
+    }
+  })
+})

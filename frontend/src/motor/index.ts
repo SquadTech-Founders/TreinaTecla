@@ -1,0 +1,32 @@
+// Motor de digitação: a porta de entrada. O resto do app importa daqui
+// (import { registrarSessao } from '@/motor'), nunca dos arquivos de dentro.
+//
+// As regras são funções puras: recebem o contexto (catálogo de módulos +
+// parâmetros), o estado do aluno e os eventos, e devolvem um estado NOVO, sem
+// mexer no que receberam. O sorteio do conteúdo usa o gerador de números que
+// quem chama passar (Math.random no app, um com semente nos testes). Nada de
+// DOM, rede ou Vue aqui dentro (DEC-004: o motor roda 100% no navegador).
+//
+// Ordem em que as coisas acontecem numa sessão:
+//   1. gerarExercicio / gerarTeste   monta o texto (treino puxa as teclas fracas)
+//   2. a área de treino captura os eventos (H06)
+//   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
+//   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
+//   5. mapaDeCalor / nivelDeAjuda    o que mostrar na tela
+
+export { CONFIG_PADRAO, type ConfigMotor } from './config'
+export { analisarSessao } from './analise'
+export { aplicarObservacoes } from './metricas'
+export { classificarTecla, mapaDeCalor } from './dominio'
+export { criarEstado, teclasAte } from './estado'
+export {
+  motivosParaNaoQualificar,
+  registrarRevisao,
+  registrarSessao,
+  revisoesPendentes,
+  type OpcoesSessao,
+} from './progressao'
+export { gerarExercicio, gerarTeste, type OpcoesExercicio, type OpcoesTeste } from './gerador'
+export { nivelDeAjuda } from './ajuda'
+export { diaDoAluno, nomeTecla, somarDias } from './util'
+export type * from './tipos'
