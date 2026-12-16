@@ -103,7 +103,19 @@ describe('tipoDoErro', () => {
     expect(tipoDoErro('ç', 'Ç')).toBe('era_minuscula')
     expect(tipoDoErro('a', 's')).toBe('tecla')
     expect(tipoDoErro('a', 'S')).toBe('tecla')
-    expect(tipoDoErro('a', 'á')).toBe('tecla')
+  })
+
+  it('separa acento sobrando ou faltando de tecla errada', () => {
+    expect(tipoDoErro('a', 'ã')).toBe('sobrou_acento')
+    expect(tipoDoErro('a', 'Á')).toBe('sobrou_acento')
+    expect(tipoDoErro('á', 'a')).toBe('faltou_acento')
+    expect(tipoDoErro('á', 'ã')).toBe('tecla') // o acento errado é a tecla errada
+    expect(tipoDoErro('s', 'ã')).toBe('tecla')
+  })
+
+  it('ç e c são teclas diferentes: a cedilha não é acento', () => {
+    expect(tipoDoErro('ç', 'c')).toBe('tecla')
+    expect(tipoDoErro('c', 'ç')).toBe('tecla')
   })
 
   it('maiúscula no lugar de minúscula conta como erro', () => {

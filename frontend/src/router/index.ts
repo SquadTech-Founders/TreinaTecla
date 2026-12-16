@@ -4,6 +4,7 @@
 // Quando a história de uma tela chegar, é só trocar o "component" da rota dela.
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
+import { useTecladoStore } from '@/stores/teclado'
 import InicioView from '@/views/InicioView.vue'
 
 declare module 'vue-router' {
@@ -15,11 +16,14 @@ declare module 'vue-router' {
      * 'treino': a tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
+    /** Só abre depois da checagem do teclado; antes disso, desvia para ela. */
+    precisaTeclado?: boolean
   }
 }
 
 // As outras telas só são baixadas quando a pessoa abre a rota (carregamento sob demanda)
 const JornadaView = () => import('@/views/JornadaView.vue')
+const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
@@ -49,6 +53,12 @@ export const rotas: RouteRecordRaw[] = [
     name: 'privacidade',
     component: EmConstrucaoView,
     meta: { titulo: 'Privacidade', area: 'publica' },
+  },
+  {
+    path: '/checar-teclado',
+    name: 'checar-teclado',
+    component: ChecarTecladoView,
+    meta: { titulo: 'Checagem do teclado', area: 'publica' },
   },
 
   // App (com o menu principal)
@@ -94,7 +104,7 @@ export const rotas: RouteRecordRaw[] = [
     path: '/treino',
     name: 'treino',
     component: TreinoView,
-    meta: { titulo: 'Treino', area: 'treino' },
+    meta: { titulo: 'Treino', area: 'treino', precisaTeclado: true },
   },
 
   // Qualquer outro endereço
@@ -121,6 +131,13 @@ export function criarRouter(historico: RouterHistory = createWebHistory(import.m
     routes: rotas,
     // Tela nova sempre começa do topo
     scrollBehavior: () => ({ top: 0 }),
+  })
+
+  // A checagem do teclado acontece uma vez, antes do primeiro treino. O "depois" guarda
+  // o nome da rota pedida, para a checagem devolver a pessoa no lugar certo.
+  router.beforeEach((destino) => {
+    if (!destino.meta.precisaTeclado || useTecladoStore().layout) return true
+    return { name: 'checar-teclado', query: { depois: String(destino.name) } }
   })
 
   router.afterEach((destino) => {

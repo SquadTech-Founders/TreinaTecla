@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { teclar, type OpcoesTecla } from '@/__tests__/teclado'
+import { apertar, teclar, type OpcoesTecla } from '@/__tests__/teclado'
 import { analisarSessao, criarEstado, registrarSessao, type Conteudo, type Evento } from '@/motor'
 import { CTX } from '@/motor/__tests__/dados'
 import AreaTreino from '../AreaTreino.vue'
@@ -31,7 +31,7 @@ function montarArea(conteudo = CONTEUDO) {
     }
     await wrapper.vm.$nextTick()
   }
-  return { wrapper, digitar }
+  return { wrapper, campo, digitar }
 }
 
 describe('eventos no formato do motor (critério da H06)', () => {
@@ -142,6 +142,44 @@ describe('maiúscula e minúscula', () => {
     })
     await digitar('a')
     expect(wrapper.get('.aviso').text()).toContain('segura o Shift')
+  })
+})
+
+describe('acento', () => {
+  /** Um texto de uma letra só. */
+  const letra = (texto: string): Conteudo => ({ texto, itens: [{ texto, tipo: 'palavra' }] })
+
+  it('esbarrou no ~ (vizinho do ç): avisa na hora, antes de sair qualquer letra', async () => {
+    const { wrapper, campo, digitar } = montarArea(letra('ça'))
+    apertar(campo, 'Dead')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.aviso').text()).toBe(
+      'Isso aí é um acento: ele tá esperando a próxima letra.',
+    )
+    expect(wrapper.emitted('digitou')).toBeUndefined() // ainda não é erro
+
+    // Seguiu com o ç: sai "~ç". O ~ conta como erro e o ç anda
+    await digitar('~ç')
+    expect(wrapper.find('.aviso').exists()).toBe(false)
+    expect(wrapper.findAll('.teve-erro').map((feita) => feita.text())).toEqual(['ç'])
+  })
+
+  it('saiu ã no lugar de a: explica que sobrou o acento e conta como erro', async () => {
+    const { wrapper, digitar } = montarArea(letra('a'))
+    await digitar('ã')
+    expect(wrapper.get('.aviso').text()).toBe('Saiu com acento, mas aqui é A sem acento.')
+    const [eventos] = wrapper.emitted('digitou')![0] as [Evento[]]
+    expect(analisarSessao(CTX, eventos).erros).toBe(1)
+  })
+
+  it('quando a letra pede acento, o acento esperando não é problema', async () => {
+    const { wrapper, campo, digitar } = montarArea(letra('á'))
+    apertar(campo, 'Dead')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.aviso').exists()).toBe(false)
+
+    await digitar('a')
+    expect(wrapper.get('.aviso').text()).toBe('Faltou o acento: aqui é Á.')
   })
 })
 

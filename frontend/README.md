@@ -22,16 +22,18 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | Pasta | O que tem |
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
+| `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), acentos (`acentos.ts`) e a regra da checagem do layout (`checagem.ts`) |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` |
+| `components/teclado/` | O desenho do teclado: `TecladoVirtual` |
 | `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) e o `AvisoApi` |
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) |
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) |
-| `stores/` | Estado compartilhado com Pinia (`tema.ts`) |
+| `stores/` | Estado compartilhado com Pinia: `tema.ts` e `teclado.ts` (o layout descoberto na checagem) |
 | `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
@@ -41,6 +43,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | Endereço | Tela | Cabeçalho |
 |---|---|---|
 | `/` | Página inicial | público, com "Entrar" |
+| `/checar-teclado` | Checagem do teclado ABNT2 (antes do primeiro treino) | público |
 | `/jornada` | Jornada provisória (módulos vindos da API) | com o menu do app |
 | `/treino` | Treino do módulo 1 (linha corrida, só exercício motor por enquanto) | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |

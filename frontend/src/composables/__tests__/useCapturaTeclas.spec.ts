@@ -77,14 +77,15 @@ describe('teclas mortas', () => {
     ['´ + a', '´', 'á'],
     ['~ + a', '~', 'ã'],
     ['Shift+~ + e', '^', 'ê'],
-    ['´ + espaço', '´', '´'],
+    ['´ + ç', '´', '´ç'],
+    ['~ + ç', '~', '~ç'],
   ]
 
   it.each(COMPOSICOES)('%s no Windows: o caractere já chega pronto', (_, __, pronto) => {
     const { campo, digitados } = montarCaptura()
     apertar(campo, 'Dead', { t: 100 })
     teclar(campo, pronto, { t: 220 })
-    expect(digitados).toEqual([[pronto, 220]])
+    expect(digitados).toEqual([...pronto].map((caractere) => [caractere, 220]))
   })
 
   it.each(COMPOSICOES)('%s no Chrome do Linux: input e depois compositionend', (_, meio, fim) => {
@@ -96,7 +97,7 @@ describe('teclas mortas', () => {
     apertar(campo, 'Process', { t: 220 })
     entrar(campo, fim, composicao)
     campo.dispatchEvent(new CompositionEvent('compositionend', { data: fim }))
-    expect(digitados).toEqual([[fim, 220]])
+    expect(digitados).toEqual([...fim].map((caractere) => [caractere, 220]))
   })
 
   it.each(COMPOSICOES)('%s com o input depois do compositionend (Firefox)', (_, meio, fim) => {
@@ -107,18 +108,93 @@ describe('teclas mortas', () => {
     campo.value = fim
     campo.dispatchEvent(new CompositionEvent('compositionend', { data: fim }))
     campo.dispatchEvent(new InputEvent('input', { data: fim, inputType: 'insertCompositionText' }))
-    expect(digitados).toEqual([[fim, 220]]) // uma vez só
+    expect(digitados).toEqual([...fim].map((caractere) => [caractere, 220])) // uma vez só
   })
 
-  it('´ + s (não combinam): saem dois caracteres', () => {
-    const { campo, digitados } = montarCaptura()
-    apertar(campo, 'Dead', { t: 100 })
-    apertar(campo, 's', { t: 220 })
-    entrar(campo, '´s')
-    expect(digitados).toEqual([
+  /** A sequência medida no Chrome do Linux: o acento fica no campo até a próxima tecla. */
+  function comporNoLinux(campo: HTMLTextAreaElement, meio: string, fim: string, code = '') {
+    const composicao = { inputType: 'insertCompositionText', isComposing: true }
+    apertar(campo, 'Process', { t: 100 })
+    entrar(campo, meio, composicao)
+    apertar(campo, 'Process', { t: 220, code })
+    entrar(campo, fim, composicao)
+    campo.dispatchEvent(new CompositionEvent('compositionend', { data: fim }))
+  }
+
+  it('´ + s (não combinam): acento e letra, no Windows e no Linux (que junta os dois)', () => {
+    const windows = montarCaptura()
+    apertar(windows.campo, 'Dead', { t: 100 })
+    apertar(windows.campo, 's', { t: 220 })
+    entrar(windows.campo, '´s')
+    const linux = montarCaptura()
+    comporNoLinux(linux.campo, '´', '\u015B') // s com agudo
+
+    const esperado = [
       ['´', 220],
       ['s', 220],
-    ])
+    ]
+    expect(windows.digitados).toEqual(esperado)
+    expect(linux.digitados).toEqual(esperado)
+  })
+
+  it("´ + espaço: sai o acento sozinho, no Windows e no Linux (que entrega ')", () => {
+    const windows = montarCaptura()
+    apertar(windows.campo, 'Dead', { t: 100 })
+    apertar(windows.campo, ' ', { t: 220, code: 'Space' })
+    entrar(windows.campo, '´')
+    const linux = montarCaptura()
+    comporNoLinux(linux.campo, '´', "'", 'Space')
+
+    expect(windows.digitados).toEqual([['´', 220]])
+    expect(linux.digitados).toEqual([['´', 220]])
+  })
+
+  it('o apóstrofo, que tem tecla própria, continua apóstrofo', () => {
+    const { campo, digitados } = montarCaptura()
+    teclar(campo, "'", { t: 10, code: 'Backquote' })
+    expect(digitados).toEqual([["'", 10]])
+  })
+})
+
+// O acento apertado não mostra nada na tela: sem aviso, parece que o app travou
+describe('acento esperando a letra', () => {
+  it('avisa no Windows (tecla "Dead") e para quando a letra chega', () => {
+    const { campo, captura } = montarCaptura()
+    apertar(campo, 'Dead')
+    expect(captura.acentoEsperando.value).toBe(true)
+    teclar(campo, 'ã')
+    expect(captura.acentoEsperando.value).toBe(false)
+  })
+
+  it('avisa no Linux (composição) e para quando a letra chega', () => {
+    const { campo, captura } = montarCaptura()
+    const composicao = { inputType: 'insertCompositionText', isComposing: true }
+    apertar(campo, 'Process')
+    entrar(campo, '~', composicao)
+    expect(captura.acentoEsperando.value).toBe(true)
+    apertar(campo, 'Process')
+    entrar(campo, 'ã', composicao)
+    expect(captura.acentoEsperando.value).toBe(false)
+  })
+
+  it('Shift não solta o acento (´ e depois Shift+A faz Á); Backspace solta', () => {
+    const { campo, captura } = montarCaptura()
+    apertar(campo, 'Dead', { code: 'BracketLeft' })
+    apertar(campo, 'Shift', { code: 'ShiftLeft' })
+    expect(captura.acentoEsperando.value).toBe(true)
+    apertar(campo, 'Backspace', { code: 'Backspace' })
+    expect(captura.acentoEsperando.value).toBe(false)
+  })
+
+  it('perdeu o foco com o acento esperando: ninguém digitou nada, não conta', () => {
+    const { campo, captura, digitados } = montarCaptura()
+    apertar(campo, 'Process')
+    entrar(campo, '~', { inputType: 'insertCompositionText', isComposing: true })
+    // No Linux, o navegador solta o acento no campo antes do blur
+    campo.dispatchEvent(new CompositionEvent('compositionend', { data: '~' }))
+    captura.soltar()
+    expect(digitados).toEqual([])
+    expect(captura.acentoEsperando.value).toBe(false)
   })
 })
 

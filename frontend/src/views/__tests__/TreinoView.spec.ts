@@ -4,12 +4,14 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { montarNaRota } from '@/__tests__/montar'
 import { teclar } from '@/__tests__/teclado'
 import { ETAPAS } from '@/motor/__tests__/dados'
+import { CHAVE_TECLADO } from '@/stores/teclado'
 import TreinoView from '../TreinoView.vue'
 
 enableAutoUnmount(afterEach)
 
 /** A API de mentira devolve o contrato de verdade (os 5 módulos). */
 beforeEach(() => {
+  localStorage.setItem(CHAVE_TECLADO, 'abnt2') // já passou pela checagem do teclado
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async () => new Response(JSON.stringify(ETAPAS))),
