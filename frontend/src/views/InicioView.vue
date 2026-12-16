@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // Página inicial (tela 01 dos mockups): apresenta o curso e chama para começar.
 // A caixa de demonstração mostra a linha de digitação e as cores dos dedos; o
-// teclado virtual entra nela quando existir (H08). Por enquanto, "Bora começar"
-// leva para a Jornada; o onboarding (checagem do teclado) vem depois.
+// teclado virtual colorido entra nela na H08. "Bora começar" passa pela checagem do
+// teclado na primeira vez; depois, vai direto para a Jornada.
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { useTecladoStore } from '@/stores/teclado'
+
+const teclado = useTecladoStore()
 
 /** Legenda das cores dos dedos (DEC-028): a cor vem de identidade.css. */
 const DEDOS = [
@@ -26,7 +29,9 @@ const DEDOS = [
           teclado. E você só passa de módulo quando dominar de verdade — nada de avançar no chute.
         </p>
         <div class="botoes">
-          <BotaoAcao :to="{ name: 'jornada' }" grande>Bora começar — sem cadastro</BotaoAcao>
+          <BotaoAcao :to="{ name: teclado.layout ? 'jornada' : 'checar-teclado' }" grande>
+            Bora começar — sem cadastro
+          </BotaoAcao>
           <BotaoAcao :to="{ name: 'entrar' }" variante="secundario" grande>
             Já tenho conta
           </BotaoAcao>

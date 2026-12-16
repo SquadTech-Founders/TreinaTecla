@@ -3,6 +3,8 @@
 // mesma ordem, e o texto entra no campo do mesmo jeito.
 
 export interface OpcoesTecla {
+  /** A posição física (event.code), quando ela importa: 'Space', 'ShiftLeft', 'Semicolon'. */
+  code?: string
   /** O instante da tecla (event.timeStamp), em milissegundos. */
   t?: number
   /** Tecla segurada: o navegador repete o keydown sozinho. */
@@ -11,10 +13,18 @@ export interface OpcoesTecla {
 }
 
 export function apertar(campo: HTMLElement, key: string, opcoes: OpcoesTecla = {}) {
-  const { t = 0, repeat = false, capsLock = false } = opcoes
-  const evento = new KeyboardEvent('keydown', { key, repeat, modifierCapsLock: capsLock })
+  const { t = 0, code = '', repeat = false, capsLock = false } = opcoes
+  const evento = new KeyboardEvent('keydown', {
+    key,
+    code,
+    repeat,
+    modifierCapsLock: capsLock,
+    bubbles: true,
+    cancelable: true,
+  })
   Object.defineProperty(evento, 'timeStamp', { value: t })
   campo.dispatchEvent(evento)
+  return evento
 }
 
 /** O texto chega no campo: beforeinput (que pode cancelar) e depois input. */

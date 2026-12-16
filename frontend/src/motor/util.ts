@@ -60,6 +60,14 @@ export function somarDias(dia: Dia, n: number): Dia {
   return d.toISOString().slice(0, 10)
 }
 
+/** A letra sem o acento: 'ã' → 'a'. O 'ç' continua 'ç': ele é outra tecla, não um c com acento. */
+export function semAcento(letra: string): string {
+  return letra
+    .normalize('NFD')
+    .replace(/[\u0300-\u0303\u0308]/g, '')
+    .normalize('NFC')
+}
+
 /** Nome da tecla para mostrar na tela: 'f' → 'F', ' ' → 'espaço'. */
 export function nomeTecla(tecla: string): string {
   return tecla === ' ' ? 'espaço' : tecla.toUpperCase()

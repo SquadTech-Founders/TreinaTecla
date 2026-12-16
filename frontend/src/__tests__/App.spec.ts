@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { montarNaRota } from './montar'
 import App from '../App.vue'
 import ListaModulos from '../components/ListaModulos.vue'
+import { CHAVE_TECLADO } from '../stores/teclado'
 
 // Este teste confere a moldura (cabeçalho, tela da rota e rodapé). A
 // ListaModulos (que chama a API) vira um "dublê" vazio (stub); ela tem os testes dela.
@@ -29,6 +30,7 @@ describe('App', () => {
   })
 
   it('em /treino sai o cabeçalho do app: a tela traz o dela', async () => {
+    localStorage.setItem(CHAVE_TECLADO, 'abnt2')
     const { wrapper } = await montarNaRota(App, '/treino', { stubs })
     expect(wrapper.find('header').exists()).toBe(false)
     expect(wrapper.find('footer').exists()).toBe(true)

@@ -37,5 +37,5 @@ export {
 } from './progressao'
 export { gerarExercicio, gerarTeste, type OpcoesExercicio, type OpcoesTeste } from './gerador'
 export { nivelDeAjuda } from './ajuda'
-export { diaDoAluno, nomeTecla, somarDias } from './util'
+export { diaDoAluno, nomeTecla, semAcento, somarDias } from './util'
 export type * from './tipos'

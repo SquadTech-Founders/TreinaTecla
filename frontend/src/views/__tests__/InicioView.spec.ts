@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
+import { CHAVE_TECLADO } from '@/stores/teclado'
 import InicioView from '../InicioView.vue'
+
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('InicioView', () => {
   it('apresenta o curso', async () => {
@@ -16,10 +21,16 @@ describe('InicioView', () => {
     ])
   })
 
-  it('"Bora começar" leva pra Jornada e "Já tenho conta" pra Entrar', async () => {
+  it('na primeira vez, "Bora começar" leva pra checagem do teclado', async () => {
+    const { wrapper } = await montarNaRota(InicioView, '/')
+    expect(wrapper.get('a[href="/checar-teclado"]').text()).toBe('Bora começar — sem cadastro')
+    expect(wrapper.get('a[href="/entrar"]').text()).toBe('Já tenho conta')
+  })
+
+  it('com o teclado já conferido, "Bora começar" vai direto pra Jornada', async () => {
+    localStorage.setItem(CHAVE_TECLADO, 'abnt2')
     const { wrapper } = await montarNaRota(InicioView, '/')
     expect(wrapper.get('a[href="/jornada"]').text()).toBe('Bora começar — sem cadastro')
-    expect(wrapper.get('a[href="/entrar"]').text()).toBe('Já tenho conta')
   })
 
   it('mostra a legenda com as cores dos cinco dedos', async () => {

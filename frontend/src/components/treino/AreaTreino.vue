@@ -17,6 +17,7 @@ import {
   iniciarDigitacao,
   nomeTecla,
   pausarDigitacao,
+  semAcento,
   terminouDigitacao,
   tipoDoErro,
   type Conteudo,
@@ -49,6 +50,9 @@ const TEXTOS = {
   capsLock: 'O Caps Lock tá ligado. Aperta ele de novo pra desligar.',
   eraMinuscula: 'Aqui é letra minúscula: solta o Shift.',
   eraMaiuscula: 'Aqui é letra maiúscula: segura o Shift.',
+  acentoEsperando: 'Isso aí é um acento: ele tá esperando a próxima letra.',
+  sobrouAcento: (letra: string) => `Saiu com acento, mas aqui é ${letra} sem acento.`,
+  faltouAcento: (letra: string) => `Faltou o acento: aqui é ${letra}.`,
   // "Saiu S, mas aqui é D. O cursor espera."
   saiu: 'Saiu',
   masAquiE: ', mas aqui é',
@@ -60,15 +64,18 @@ const digitacao = shallowRef(iniciarDigitacao(props.conteudo.texto))
 const terminou = computed(() => terminouDigitacao(digitacao.value))
 
 const campo = useTemplateRef('campo')
-const { gravando, capsLock, focar, soltar } = useCapturaTeclas(campo, (caractere, t) => {
-  if (terminou.value) return
-  digitacao.value = digitarCaractere(props.ctx, digitacao.value, caractere, t)
-  emit('digitou', digitacao.value.eventos)
-  if (terminou.value) {
-    soltar()
-    emit('terminou', digitacao.value.eventos)
-  }
-})
+const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
+  campo,
+  (caractere, t) => {
+    if (terminou.value) return
+    digitacao.value = digitarCaractere(props.ctx, digitacao.value, caractere, t)
+    emit('digitou', digitacao.value.eventos)
+    if (terminou.value) {
+      soltar()
+      emit('terminou', digitacao.value.eventos)
+    }
+  },
+)
 
 watch(
   gravando,
@@ -135,12 +142,29 @@ const erro = computed(() => {
   }
 })
 
-/** Maiúscula no lugar de minúscula (ou o contrário): o dedo acertou, falta explicar o resto. */
-const avisoMaiuscula = computed(() => {
+/** Apertou um acento numa letra que não pede acento: nada aparece, e parece que travou. */
+const acentoSemQuerer = computed(() => {
+  const { alvos, posicao } = digitacao.value
+  const esperado = alvos[posicao] ?? ''
+  return acentoEsperando.value && esperado === semAcento(esperado)
+})
+
+/** O dedo acertou a letra, mas sobrou ou faltou Shift, Caps Lock ou acento: explica o quê. */
+const aviso = computed(() => {
+  if (acentoSemQuerer.value) return TEXTOS.acentoEsperando
   if (capsLock.value) return TEXTOS.capsLock
-  if (erro.value?.tipo === 'era_minuscula') return TEXTOS.eraMinuscula
-  if (erro.value?.tipo === 'era_maiuscula') return TEXTOS.eraMaiuscula
-  return null
+  switch (erro.value?.tipo) {
+    case 'era_minuscula':
+      return TEXTOS.eraMinuscula
+    case 'era_maiuscula':
+      return TEXTOS.eraMaiuscula
+    case 'sobrou_acento':
+      return TEXTOS.sobrouAcento(erro.value.era)
+    case 'faltou_acento':
+      return TEXTOS.faltouAcento(erro.value.era)
+    default:
+      return null
+  }
 })
 
 const comecou = computed(() => digitacao.value.eventos.length > 0)
@@ -192,7 +216,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
 
     <div class="pe">
       <p class="recado" role="status">
-        <span v-if="avisoMaiuscula" class="aviso">{{ avisoMaiuscula }}</span>
+        <span v-if="aviso" class="aviso">{{ aviso }}</span>
         <template v-else-if="erro">
           {{ TEXTOS.saiu }} <kbd class="saiu">{{ erro.saiu }}</kbd
           >{{ TEXTOS.masAquiE }} <kbd>{{ erro.era }}</kbd

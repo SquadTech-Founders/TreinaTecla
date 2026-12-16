@@ -4,6 +4,10 @@
 // A Jornada de verdade, com o progresso do aluno e as revisões, chega na H12.
 import ListaModulos from '@/components/ListaModulos.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import { useTecladoStore } from '@/stores/teclado'
+
+const teclado = useTecladoStore()
 </script>
 
 <template>
@@ -15,6 +19,21 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
         próximas versões, mas o treino do Módulo 1 já dá pra experimentar.
       </p>
     </div>
+    <!-- Quem seguiu sem ABNT2 continua sabendo disso, e tem como refazer a checagem -->
+    <CaixaAviso v-if="teclado.layout === 'outro'" titulo="Seu teclado ainda não tá em ABNT2">
+      <template #icone>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="2" y="6" width="20" height="12" rx="2" />
+          <path d="M6 10h1M10 10h1M14 10h1M17 10h1M7 14h10" stroke-linecap="round" />
+        </svg>
+      </template>
+      O Módulo 1 funciona assim mesmo, mas o Ç entra no Módulo 2.
+      <template #acoes>
+        <BotaoAcao :to="{ name: 'checar-teclado' }" variante="secundario">
+          Refazer a checagem
+        </BotaoAcao>
+      </template>
+    </CaixaAviso>
     <BotaoAcao :to="{ name: 'treino' }" class="treinar">Experimentar o treino</BotaoAcao>
     <ListaModulos />
   </div>

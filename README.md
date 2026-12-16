@@ -10,8 +10,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 **Situação:** em desenvolvimento · Marco **M0 — Fundação** concluído: histórias **H01**
 (repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
-Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript) e a
-**H06** (área de treino) prontas.
+Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
+**H06** (área de treino) e a **H07** (acentos e checagem do teclado ABNT2) prontas.
 
 ---
 
@@ -22,14 +22,16 @@ TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
+│     ├─ teclado/       O teclado ABNT2: desenho das teclas, acentos e a regra da checagem do layout
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
-│     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada)
-│     ├─ views/         Uma tela por rota (Início, Jornada, Treino, Em construção, Não encontrada)
-│     ├─ router/        As rotas do app
-│     └─ stores/        Estado compartilhado (Pinia): por enquanto, o tema
+│     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
+│     │                 teclado/ (desenho do teclado)
+│     ├─ views/         Uma tela por rota (Início, Checagem do teclado, Jornada, Treino...)
+│     ├─ router/        As rotas do app (e a checagem do teclado antes do primeiro treino)
+│     └─ stores/        Estado compartilhado (Pinia): o tema e o layout do teclado
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
@@ -131,12 +133,52 @@ teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino �
   cursor só anda com a tecla certa, e o erro continua contado.
 - **Maiúscula e minúscula:** `A` no lugar de `a` é erro, e a tela explica (Caps Lock
   ligado, Shift a mais ou Shift faltando).
+- **Acento sem querer:** o `~` é vizinho do `ç`. Sozinho ele não escreve nada, então a tela
+  avisa na hora que o acento está esperando a próxima letra. Saiu `ã` no lugar de `a`?
+  Conta como erro, e a tela diz que sobrou o acento.
+- **Acento igual em todo sistema:** quando o acento e a letra não combinam, o Windows
+  entrega `´s` e o Linux junta os dois num s acentuado; em `´` + espaço, o Windows entrega
+  `´` e o Linux, `'`. O `teclado/acentos.ts` e a captura deixam os dois iguais ao Windows.
 - **Pausa:** perdeu o foco (clicou fora, trocou de aba ou de janela, apertou Tab), pausa
   e para de escutar o teclado. Só volta com um clique. A pausa fica fora das médias.
 - **Privacidade:** os ouvintes de teclado só existem com a área em foco, e nada é enviado
   para o servidor.
 
-Por enquanto a tela mostra só exercício motor do módulo 1: as palavras reais chegam com
+### Checagem do teclado (`/checar-teclado`)
+
+Antes do primeiro treino, a pessoa aperta a tecla logo à direita do L:
+
+| O que saiu | O que acontece |
+|---|---|
+| `Ç` | ABNT2 confirmado |
+| `;` ou outra coisa | O app avisa, mostra como trocar o layout no Windows e no Linux e deixa continuar mesmo assim. A Jornada continua avisando |
+| Era outra tecla | A tela diz qual foi e pede de novo |
+
+- **Como descobre:** o navegador informa a **posição** da tecla (`event.code`, sempre
+  `Semicolon` para a vizinha do L) e o **caractere** que saiu (`event.key`). Posição certa +
+  `ç` = ABNT2. Funciona igual no Chrome, no Edge e no Firefox.
+- **Uma vez só:** o resultado fica no `localStorage` (chave `treinatecla.teclado`, valor
+  `abnt2` ou `outro`). Sem ele, o router desvia `/treino` para a checagem e depois devolve a
+  pessoa para o treino. Para refazer, abra http://localhost:5173/checar-teclado.
+- **Privacidade:** a tela só escuta o teclado com a caixa em foco, e guarda só o resultado.
+
+#### Conferir os acentos à mão
+
+Os testes automáticos imitam o Windows, o Linux e o Firefox, mas teclado de verdade só se
+confere com teclado de verdade. Em cada navegador, com o layout ABNT2, abra o treino e,
+com o cursor numa letra **que não seja A nem E**, aperte:
+
+| Aperte | O recado tem que ser |
+|---|---|
+| só `~` | Isso aí é um acento: ele tá esperando a próxima letra. |
+| `~` e depois `A` | Saiu Ã, mas aqui é ... |
+| `´` e depois `A` | Saiu Á, mas aqui é ... |
+| `Shift` + `~` e depois `E` | Saiu Ê, mas aqui é ... |
+| `Shift` + `´` e depois `A` | Saiu À, mas aqui é ... |
+| `´` e depois espaço | Saiu ´, mas aqui é ... |
+| `´` e depois a letra pedida | O cursor anda, e a letra fica com o risco de erro |
+
+Por enquanto a tela de treino mostra só exercício motor do módulo 1: as palavras reais chegam com
 o vocabulário (H10), e o progresso some ao sair da tela até existir o modo convidado (H17).
 
 ## Versões (confirmadas em 10/12/2026)
@@ -229,9 +271,9 @@ npm install      # só na primeira vez (ou quando o package.json mudar)
 npm run dev
 ```
 
-Abre a página inicial. O botão **Bora começar** leva para a **Jornada**
-(http://localhost:5173/jornada), que mostra os 5 módulos do curso buscados no
-backend. Nela, **Experimentar o treino** abre a área de treino
+Abre a página inicial. O botão **Bora começar** leva para a **checagem do teclado** na
+primeira vez e, depois dela, para a **Jornada** (http://localhost:5173/jornada), que
+mostra os 5 módulos do curso buscados no backend. Nela, **Experimentar o treino** abre a área de treino
 (http://localhost:5173/treino). Se aparecer "Opa, a API não respondeu", o banco ou
 o backend não estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
 
@@ -370,10 +412,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
-| Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, foco e pausa |
-| Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), tecla segurada, nada capturado sem foco |
+| Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
+| Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
-| Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, pausa curta fora das médias |
+| Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois |
+| Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
+| Teclado | `abnt2.spec.ts`, `TecladoVirtual.spec.ts` | O desenho tem as mesmas teclas da tabela `tecla` do banco; destaque |
+| Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; sem checagem, `/treino` desvia |
+| Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
 | Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3 |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção |
@@ -479,6 +525,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
+| A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |
 | `ç` ou acento aparecem estranhos (`Ã§`) no terminal do MySQL | Faltou `--default-character-set=utf8mb4` no comando. O dado no banco está certo. |
 | `push declined due to repository rule violations` (ou `GH013`) ao dar `git push` na `main` | A `main` é protegida. Crie uma branch (`git switch -c h05-...`), faça o push dela e abra um PR. |

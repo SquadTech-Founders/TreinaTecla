@@ -10,6 +10,7 @@
 // mesmas funções, com outro desenho por cima.
 
 import type { ContextoMotor, Evento } from './tipos'
+import { semAcento } from './util'
 
 /** Uma digitação em andamento. Nunca muda: cada tecla devolve uma nova. */
 export interface Digitacao {
@@ -96,14 +97,20 @@ export function digitarCaractere(
  * O tipo do erro, para a tela explicar o que houve:
  *   'era_minuscula'  pediu "a" e saiu "A"
  *   'era_maiuscula'  pediu "A" e saiu "a"
+ *   'sobrou_acento'  pediu "a" e saiu "ã"
+ *   'faltou_acento'  pediu "á" e saiu "a"
  *   'tecla'          saiu outra tecla
- * Nos dois primeiros o dedo foi na tecla certa; o problema foi o Shift ou o
- * Caps Lock. Os três contam como erro.
+ * Nos quatro primeiros o dedo foi na letra certa; o problema foi o Shift, o Caps
+ * Lock ou a tecla de acento. Todos contam como erro.
  */
-export type TipoErro = 'era_minuscula' | 'era_maiuscula' | 'tecla'
+export type TipoErro =
+  'era_minuscula' | 'era_maiuscula' | 'sobrou_acento' | 'faltou_acento' | 'tecla'
 
 export function tipoDoErro(esperado: string, digitado: string): TipoErro {
-  const minuscula = esperado.toLowerCase()
-  if (digitado.toLowerCase() !== minuscula) return 'tecla'
-  return esperado === minuscula ? 'era_minuscula' : 'era_maiuscula'
+  const pedida = esperado.toLowerCase()
+  const saiu = digitado.toLowerCase()
+  if (saiu === pedida) return esperado === pedida ? 'era_minuscula' : 'era_maiuscula'
+  if (semAcento(saiu) === pedida) return 'sobrou_acento'
+  if (saiu === semAcento(pedida)) return 'faltou_acento'
+  return 'tecla'
 }

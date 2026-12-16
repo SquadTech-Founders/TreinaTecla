@@ -1,0 +1,44 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { createPinia, setActivePinia } from 'pinia'
+import { CHAVE_TECLADO, useTecladoStore } from '../teclado'
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('store do teclado', () => {
+  it('na primeira visita, ainda não sabe o layout', () => {
+    expect(useTecladoStore().layout).toBeNull()
+  })
+
+  it('guarda o resultado, e ele volta na próxima visita', () => {
+    useTecladoStore().guardar('outro')
+    expect(localStorage.getItem(CHAVE_TECLADO)).toBe('outro')
+
+    setActivePinia(createPinia()) // abriu o app de novo
+    expect(useTecladoStore().layout).toBe('outro')
+  })
+
+  it('ignora um valor estranho salvo', () => {
+    localStorage.setItem(CHAVE_TECLADO, 'dvorak')
+    expect(useTecladoStore().layout).toBeNull()
+  })
+
+  it('sem localStorage, vale até fechar a aba', () => {
+    const bloqueado = () => {
+      throw new DOMException('localStorage bloqueado', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(bloqueado)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(bloqueado)
+
+    const teclado = useTecladoStore()
+    teclado.guardar('abnt2')
+    expect(teclado.layout).toBe('abnt2')
+  })
+})
