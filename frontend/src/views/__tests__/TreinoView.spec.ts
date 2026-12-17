@@ -11,6 +11,7 @@ enableAutoUnmount(afterEach)
 
 /** A API de mentira devolve o contrato de verdade (os 5 módulos). */
 beforeEach(() => {
+  localStorage.clear()
   localStorage.setItem(CHAVE_TECLADO, 'abnt2') // já passou pela checagem do teclado
   vi.stubGlobal(
     'fetch',
@@ -81,6 +82,51 @@ describe('TreinoView', () => {
     expect(wrapper.get('.barra').text()).toContain('Rodada 2')
     expect(texto()).not.toBe(primeiro)
     expect(wrapper.get('.gravacao').text()).toBe('Gravando teclas só nesta área')
+  })
+
+  it('abre na ajuda completa, só com as teclas do módulo 1 acesas no desenho', async () => {
+    const { wrapper } = await montarTreino()
+    expect(wrapper.get('.barra').text()).toContain('Ajuda: completa (nível 1)')
+    expect(wrapper.get('.dica').text()).toMatch(/^Próxima:/)
+    const acesas = wrapper.findAll('.colorida:not(.apagada)').map((tecla) => tecla.text())
+    expect(acesas).toEqual(['A', 'S', 'D', 'F', 'espaço'])
+  })
+
+  it('trocar as mãos de lugar no meio da rodada não pausa', async () => {
+    const { wrapper } = await montarTreino()
+    expect(wrapper.find('.entre-maos .mao').exists()).toBe(true)
+
+    const emCima = wrapper.findAll('.escolha button')[1]!
+    const clique = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    emCima.element.dispatchEvent(clique)
+    expect(clique.defaultPrevented).toBe(true) // é isso que segura o foco na área
+    await emCima.trigger('click')
+
+    expect(wrapper.findAll('.teclado .dedo')).toHaveLength(10)
+    expect(wrapper.get('.gravacao').text()).toBe('Gravando teclas só nesta área')
+  })
+
+  it('a ajuda diminui sozinha, e só entre uma rodada e outra', async () => {
+    const { wrapper, texto } = await montarTreino()
+    const nivel = () => /nível (\d)/.exec(wrapper.get('.barra').text())![1]!
+    const niveis = new Set<string>()
+    for (let rodada = 1; rodada <= 6; rodada++) {
+      const noComeco = nivel()
+      niveis.add(noComeco)
+      const campo = wrapper.get('textarea').element
+      const letras = [...texto()]
+      const ultima = letras.pop()!
+      letras.forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
+      await wrapper.vm.$nextTick()
+      expect(nivel()).toBe(noComeco) // falta uma tecla: ainda é a mesma ajuda
+
+      teclar(campo, ultima, { t: letras.length * 300 })
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('.barra').text()).not.toContain('Ajuda') // no resumo, o selo sai
+      await wrapper.get('.resumo button').trigger('click')
+    }
+    expect([...niveis]).toEqual(['1', '2', '3'])
+    expect(wrapper.find('.escolha').exists()).toBe(false) // sem mãos, não há o que escolher
   })
 
   it('API fora do ar: mostra o aviso e "Tentar de novo" monta o treino', async () => {

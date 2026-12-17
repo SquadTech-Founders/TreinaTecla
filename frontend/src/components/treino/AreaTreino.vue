@@ -6,11 +6,12 @@
 // Perdeu o foco, pausa; para voltar, é só clicar. Cada tecla vira um evento
 // { esperado, digitado, t }, o formato que o motor analisa (registrarSessao).
 //
-// O que NÃO é daqui: teclado virtual e dica do dedo (H08), números da sessão e
-// resultado (a tela que usa a área cuida disso, com os eventos que ela emite).
+// O que NÃO é daqui: o teclado, as mãos e a dica do dedo (AjudaVisual), os números da
+// sessão e o resultado (a tela que usa a área cuida disso, com os eventos que ela emite).
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import AjudaVisual from '@/components/teclado/AjudaVisual.vue'
 import { useCapturaTeclas } from '@/composables/useCapturaTeclas'
 import {
   digitarCaractere,
@@ -23,12 +24,17 @@ import {
   type Conteudo,
   type ContextoMotor,
   type Evento,
+  type NivelAjuda,
 } from '@/motor'
 
 const props = defineProps<{
   ctx: ContextoMotor
   /** O que digitar. Para trocar de texto, troque a :key do componente. */
   conteudo: Conteudo
+  /** Quanta ajuda visual mostrar (nivelDeAjuda do motor). */
+  ajuda: NivelAjuda
+  /** As teclas já ensinadas ('a', 's', ' '). */
+  liberadas: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -167,6 +173,7 @@ const aviso = computed(() => {
   }
 })
 
+const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 const comecou = computed(() => digitacao.value.eventos.length > 0)
 </script>
 
@@ -214,17 +221,26 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
       </div>
     </div>
 
-    <div class="pe">
-      <p class="recado" role="status">
-        <span v-if="aviso" class="aviso">{{ aviso }}</span>
-        <template v-else-if="erro">
-          {{ TEXTOS.saiu }} <kbd class="saiu">{{ erro.saiu }}</kbd
-          >{{ TEXTOS.masAquiE }} <kbd>{{ erro.era }}</kbd
-          >{{ TEXTOS.cursorEspera }}
-        </template>
-      </p>
-      <p v-if="temMotor" class="legenda">{{ TEXTOS.legendaMotor }}</p>
-    </div>
+    <AjudaVisual
+      :nivel="ajuda"
+      :proxima="proxima"
+      :liberadas="liberadas"
+      :tem-recado="aviso !== null || erro !== null"
+    >
+      <template #recado>
+        <p class="recado" role="status">
+          <span v-if="aviso" class="aviso">{{ aviso }}</span>
+          <template v-else-if="erro">
+            {{ TEXTOS.saiu }} <kbd class="saiu">{{ erro.saiu }}</kbd
+            >{{ TEXTOS.masAquiE }} <kbd>{{ erro.era }}</kbd
+            >{{ TEXTOS.cursorEspera }}
+          </template>
+        </p>
+      </template>
+      <template #legenda>
+        <p v-if="temMotor" class="legenda">{{ TEXTOS.legendaMotor }}</p>
+      </template>
+    </AjudaVisual>
   </section>
 </template>
 
@@ -370,20 +386,8 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   font-size: 14px;
 }
 
-.pe {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 34px; /* o aviso aparece sem empurrar a tela */
-}
-
-.pe p {
-  margin: 0;
-}
-
 .recado {
+  margin: 0;
   color: var(--texto2);
   font-size: 16px;
 }
@@ -409,7 +413,25 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
 }
 
 .legenda {
+  margin: 0;
   color: var(--texto2);
   font-size: 13px;
+}
+
+/* Tela baixa (notebook): texto, mãos e teclado precisam aparecer juntos */
+@media (max-height: 840px) {
+  .area {
+    gap: 12px;
+    padding: 18px 32px;
+  }
+
+  .quadro {
+    min-height: 130px;
+  }
+
+  .texto {
+    font-size: 28px;
+    line-height: 1.55;
+  }
 }
 </style>

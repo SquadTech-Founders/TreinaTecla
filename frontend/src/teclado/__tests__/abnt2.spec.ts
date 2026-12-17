@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { LINHAS_ABNT2 } from '../abnt2'
+import { codigoDoCaractere, LINHAS_ABNT2 } from '../abnt2'
 
 const teclas = LINHAS_ABNT2.flat()
 
@@ -36,5 +36,12 @@ describe('desenho do teclado ABNT2', () => {
     expect(new Set(teclas.map((tecla) => tecla.codigo)).size).toBe(teclas.length)
     const larguras = LINHAS_ABNT2.map((linha) => linha.reduce((soma, t) => soma + t.largura, 0))
     expect(larguras).toEqual([15, 15, 15, 15, 15])
+  })
+
+  it('acha a tecla de cada caractere do curso pelo código do banco', () => {
+    for (const [simbolo, codigo] of teclasDoBanco()) {
+      expect([simbolo, codigoDoCaractere(simbolo)]).toEqual([simbolo, codigo])
+    }
+    expect(codigoDoCaractere('ã')).toBeNull() // precisa de duas teclas: fica para o M7
   })
 })

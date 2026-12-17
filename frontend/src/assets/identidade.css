@@ -83,6 +83,11 @@
   --dedo-medio: #34d399;
   --dedo-indicador: #f0e442;
   --dedo-polegar: #9ca3af;
+
+  /* Teclas coloridas: quanto da cor do dedo entra em cada parte */
+  --tecla-fundo: 18%;
+  --tecla-borda: 60%;
+  --tecla-rotulo: 100%; /* a letra sai na cor do dedo */
 }
 
 /* ---------------------------------------------------------------------------
@@ -123,4 +128,9 @@
   --dedo-medio: #047857;
   --dedo-indicador: #a16207;
   --dedo-polegar: #686273;
+
+  /* Teclas coloridas */
+  --tecla-fundo: 13%;
+  --tecla-borda: 75%;
+  --tecla-rotulo: 0%; /* a letra sai na cor do texto: lê melhor no fundo claro */
 }
