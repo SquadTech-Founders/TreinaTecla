@@ -63,9 +63,11 @@ describe('identidade visual em um arquivo só', () => {
     const existentes = new Set(declaradas(identidade))
     const faltando: string[] = []
     for (const [arquivo, texto] of Object.entries(codigo)) {
+      // Medida calculada pelo próprio componente, no :style ('--fileiras': 2)
+      const daqui = new Set([...texto.matchAll(/'(--[\w-]+)':/g)].map((achado) => achado[1]))
       for (const achado of texto.matchAll(/var\((--[\w-]+)/g)) {
         const nome = achado[1] as string
-        if (!existentes.has(nome)) faltando.push(`${arquivo}: ${nome}`)
+        if (!existentes.has(nome) && !daqui.has(nome)) faltando.push(`${arquivo}: ${nome}`)
       }
     }
     expect(faltando).toEqual([])

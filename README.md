@@ -11,7 +11,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 (repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
 Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
-**H06** (área de treino) e a **H07** (acentos e checagem do teclado ABNT2) prontas.
+**H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2) e a **H08**
+(teclado colorido por dedo, mãos e ajuda visual) prontas.
 
 ---
 
@@ -22,16 +23,16 @@ TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
-│     ├─ teclado/       O teclado ABNT2: desenho das teclas, acentos e a regra da checagem do layout
+│     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos e a checagem do layout
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
-│     │                 teclado/ (desenho do teclado)
+│     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo)
 │     ├─ views/         Uma tela por rota (Início, Checagem do teclado, Jornada, Treino...)
 │     ├─ router/        As rotas do app (e a checagem do teclado antes do primeiro treino)
-│     └─ stores/        Estado compartilhado (Pinia): o tema e o layout do teclado
+│     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
@@ -143,6 +144,31 @@ teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino �
   e para de escutar o teclado. Só volta com um clique. A pausa fica fora das médias.
 - **Privacidade:** os ouvintes de teclado só existem com a área em foco, e nada é enviado
   para o servidor.
+
+### Ajuda visual (teclado, mãos e dica)
+
+Aparece dentro da área de treino e **vai sumindo** conforme o aluno acerta. Quem decide o
+nível é o motor (`nivelDeAjuda`), pela precisão média das teclas do módulo; quem desenha é
+o `AjudaVisual.vue`:
+
+| Nível | O que aparece | Quando |
+|---|---|---|
+| 1 · completa | Teclado colorido, mãos, próxima tecla acesa e a frase "Próxima: D · dedo médio da mão esquerda" | Média abaixo de 85% |
+| 2 · parcial | Só o teclado colorido, sem dizer qual é a próxima | Abaixo de 92% |
+| 3 · sob demanda | Sem teclado. **Mostrar o teclado** traz ele de volta até o fim da rodada | De 92% para cima, sem teste aprovado |
+| 4 e 5 | Só o texto | Com teste aprovado (chega na H12) |
+
+- **Só muda entre uma rodada e outra:** o teclado nunca some no meio da digitação.
+- **Dedo de cada tecla:** fica em `teclado/dedos.ts`, e um teste confere que é igual às
+  colunas `mao` e `dedo` da tabela `tecla` do banco. São 4 cores, iguais nas duas mãos, mais
+  o cinza do polegar. Tecla ainda não ensinada fica apagada.
+- **Posição das mãos:** o aluno escolhe no seletor **Mãos** (do lado da dica, em cima ou
+  embaixo do teclado). A escolha fica no `localStorage` (chave `treinatecla.maos`, valor
+  `lado`, `cima` ou `baixo`), e trocar não pausa o treino.
+- **Tela baixa:** com menos de 840 px de altura, texto e teclas encolhem, para caberem juntos
+  num notebook de 1366 x 768.
+
+Para ver os níveis 2 e 3, faça umas 3 ou 4 rodadas seguidas sem sair da tela.
 
 ### Checagem do teclado (`/checar-teclado`)
 
@@ -417,7 +443,10 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois |
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
-| Teclado | `abnt2.spec.ts`, `TecladoVirtual.spec.ts` | O desenho tem as mesmas teclas da tabela `tecla` do banco; destaque |
+| Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |
+| Teclado | `abnt2.spec.ts`, `dedos.spec.ts` | O desenho tem as mesmas teclas, e cada uma o mesmo dedo, da tabela `tecla` do banco |
+| Teclado | `TecladoVirtual.spec.ts`, `MaoDesenhada.spec.ts` | Cor por dedo, teclas apagadas, destaque, dedos por cima das teclas |
+| Teclado | `EscolhaMaos.spec.ts`, `maos.spec.ts` (store) | As três posições das mãos, e a escolha salva |
 | Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; sem checagem, `/treino` desvia |
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |

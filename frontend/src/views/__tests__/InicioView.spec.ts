@@ -33,6 +33,13 @@ describe('InicioView', () => {
     expect(wrapper.get('a[href="/jornada"]').text()).toBe('Bora começar — sem cadastro')
   })
 
+  it('a demonstração tem o teclado colorido, com o S como próxima tecla', async () => {
+    const { wrapper } = await montarNaRota(InicioView, '/')
+    expect(wrapper.get('.tecla.destaque').text()).toBe('S')
+    const acesas = wrapper.findAll('.colorida:not(.apagada)').map((tecla) => tecla.text())
+    expect(acesas.join('')).toBe('ASDFJKLÇespaço')
+  })
+
   it('mostra a legenda com as cores dos cinco dedos', async () => {
     const { wrapper } = await montarNaRota(InicioView, '/')
     expect(wrapper.findAll('.legenda li').map((dedo) => dedo.text())).toEqual([

@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { apertar, teclar, type OpcoesTecla } from '@/__tests__/teclado'
-import { analisarSessao, criarEstado, registrarSessao, type Conteudo, type Evento } from '@/motor'
+import {
+  analisarSessao,
+  criarEstado,
+  registrarSessao,
+  type Conteudo,
+  type Evento,
+  type NivelAjuda,
+} from '@/motor'
 import { CTX } from '@/motor/__tests__/dados'
 import AreaTreino from '../AreaTreino.vue'
 
@@ -16,9 +24,11 @@ const CONTEUDO: Conteudo = {
   ],
 }
 
-function montarArea(conteudo = CONTEUDO) {
+/** Sem ajuda visual (nível 5): estes testes são da digitação. A ajuda tem os dela. */
+function montarArea(conteudo = CONTEUDO, ajuda: NivelAjuda = 5) {
   const wrapper = mount(AreaTreino, {
-    props: { ctx: CTX, conteudo },
+    props: { ctx: CTX, conteudo, ajuda, liberadas: [...'asdf '] },
+    global: { plugins: [createPinia()] },
     attachTo: document.body, // sem estar na página, o campo não recebe foco
   })
   const campo = wrapper.get('textarea').element
@@ -116,6 +126,40 @@ describe('cursor e erro', () => {
     const { wrapper, digitar } = montarArea()
     await digitar('asaf')
     expect(wrapper.get('.recado').text()).toContain('aqui é espaço')
+  })
+})
+
+describe('ajuda visual', () => {
+  const dica = (wrapper: ReturnType<typeof montarArea>['wrapper']) =>
+    wrapper.get('.dica').text().replace(/\s+/g, ' ')
+
+  it('a cada tecla certa, a dica e a tecla acesa vão para a próxima', async () => {
+    const { wrapper, digitar } = montarArea(CONTEUDO, 1)
+    expect(dica(wrapper)).toBe('Próxima: A · dedo mindinho da mão esquerda')
+    await digitar('a')
+    expect(dica(wrapper)).toBe('Próxima: S · dedo anelar da mão esquerda')
+    expect(wrapper.findAll('.tecla.destaque').map((tecla) => tecla.text())).toEqual(['S'])
+  })
+
+  it('errou: o recado toma o lugar da dica, e a tecla certa continua acesa', async () => {
+    const { wrapper, digitar } = montarArea(CONTEUDO, 1)
+    await digitar('f')
+    expect(wrapper.find('.dica').exists()).toBe(false)
+    expect(wrapper.get('.recado').text()).toBe('Saiu F, mas aqui é A. O cursor espera.')
+    expect(wrapper.get('.tecla.destaque').text()).toBe('A')
+
+    await digitar('a')
+    expect(dica(wrapper)).toBe('Próxima: S · dedo anelar da mão esquerda')
+  })
+
+  it('pedir o teclado no nível 3 não pausa o treino', async () => {
+    const { wrapper, digitar } = montarArea(CONTEUDO, 3)
+    await digitar('a')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.find('.teclado').exists()).toBe(true)
+    expect(wrapper.emitted('gravando')).toEqual([[true]])
+    await digitar('s')
+    expect(wrapper.findAll('.feita')).toHaveLength(2)
   })
 })
 

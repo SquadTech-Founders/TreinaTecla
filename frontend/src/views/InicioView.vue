@@ -1,20 +1,25 @@
 <script setup lang="ts">
 // Página inicial (tela 01 dos mockups): apresenta o curso e chama para começar.
-// A caixa de demonstração mostra a linha de digitação e as cores dos dedos; o
-// teclado virtual colorido entra nela na H08. "Bora começar" passa pela checagem do
-// teclado na primeira vez; depois, vai direto para a Jornada.
+// A caixa de demonstração mostra a linha de digitação e o teclado com as cores dos
+// dedos. "Bora começar" passa pela checagem do teclado na primeira vez; depois, vai
+// direto para a Jornada.
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
 import { useTecladoStore } from '@/stores/teclado'
+import { COR_DO_DEDO } from '@/teclado/dedos'
 
 const teclado = useTecladoStore()
 
-/** Legenda das cores dos dedos (DEC-028): a cor vem de identidade.css. */
+/** A demonstração: as teclas da posição de descanso acesas, e o S como a próxima. */
+const LIBERADAS = [...'asdfjklç ']
+
+/** Legenda das cores dos dedos (DEC-028). */
 const DEDOS = [
-  { nome: 'Mindinho', cor: 'var(--dedo-mindinho)' },
-  { nome: 'Anelar', cor: 'var(--dedo-anelar)' },
-  { nome: 'Médio', cor: 'var(--dedo-medio)' },
-  { nome: 'Indicador', cor: 'var(--dedo-indicador)' },
-  { nome: 'Polegar', cor: 'var(--dedo-polegar)' },
+  { nome: 'Mindinho', cor: COR_DO_DEDO.mindinho },
+  { nome: 'Anelar', cor: COR_DO_DEDO.anelar },
+  { nome: 'Médio', cor: COR_DO_DEDO.medio },
+  { nome: 'Indicador', cor: COR_DO_DEDO.indicador },
+  { nome: 'Polegar', cor: COR_DO_DEDO.polegar },
 ]
 </script>
 
@@ -56,6 +61,14 @@ const DEDOS = [
           <span class="feito">asa fada </span><span class="atual">s</span
           ><span class="falta">ala falsa</span>
         </p>
+        <TecladoVirtual
+          cores
+          compacto
+          destaque="KeyS"
+          :liberadas="LIBERADAS"
+          descricao="Teclado ABNT2 com uma cor por dedo e a tecla S em destaque"
+          aria-hidden="true"
+        />
         <ul class="legenda" aria-hidden="true">
           <li v-for="dedo in DEDOS" :key="dedo.nome">
             <span class="cor" :style="{ background: dedo.cor }"></span>{{ dedo.nome }}

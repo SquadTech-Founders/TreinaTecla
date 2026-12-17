@@ -1,7 +1,9 @@
 // O desenho do teclado ABNT2, linha por linha, para o TecladoVirtual.
 //
 // Cada tecla é identificada pelo event.code, a posição física: é o mesmo código
-// da coluna "codigo" da tabela tecla do banco.
+// da coluna "codigo" da tabela tecla do banco. Qual dedo aperta cada uma está em dedos.ts.
+
+import { nomeTecla } from '@/motor'
 
 export interface TeclaDesenhada {
   /** event.code da tecla. */
@@ -70,3 +72,14 @@ export const LINHAS_ABNT2: readonly (readonly TeclaDesenhada[])[] = [
     tecla('ControlRight', 'Ctrl', 1.25),
   ],
 ]
+
+const TECLA_POR_ROTULO = new Map(LINHAS_ABNT2.flat().map((tecla) => [tecla.rotulo, tecla]))
+
+/**
+ * O event.code da tecla que escreve o caractere: 'ç' → 'Semicolon', ' ' → 'Space'.
+ * null se não houver. Só teclas sozinhas: quando o curso chegar no Shift e nos acentos
+ * (M7), um caractere vai pedir duas teclas.
+ */
+export function codigoDoCaractere(caractere: string): string | null {
+  return TECLA_POR_ROTULO.get(nomeTecla(caractere))?.codigo ?? null
+}

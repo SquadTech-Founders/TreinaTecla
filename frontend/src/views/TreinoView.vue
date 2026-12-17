@@ -5,13 +5,14 @@
 // registra a sessão: as teclas fracas desta rodada puxam a próxima. Treino nunca
 // aprova (DEC-010).
 //
-// Ainda falta, cada coisa na sua história: teclado virtual (H08), palavras reais
-// (H10), o caminho aula → treino → teste (H12) e salvar o progresso (H17). Por
-// isso todo mundo começa no módulo 1 e o estado do aluno some ao sair da tela.
+// Ainda falta, cada coisa na sua história: palavras reais (H10), o caminho
+// aula → treino → teste (H12) e salvar o progresso (H17). Por isso todo mundo
+// começa no módulo 1 e o estado do aluno some ao sair da tela.
 import { computed, onMounted, shallowRef, ref, useTemplateRef } from 'vue'
 
 import { listarEtapas } from '@/api/etapas'
 import AvisoApi from '@/components/AvisoApi.vue'
+import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
@@ -22,10 +23,13 @@ import {
   criarEstado,
   diaDoAluno,
   gerarExercicio,
+  nivelDeAjuda,
   registrarSessao,
+  teclasAte,
   type Conteudo,
   type ContextoMotor,
   type Evento,
+  type NivelAjuda,
   type ResultadoSessao,
 } from '@/motor'
 
@@ -40,8 +44,17 @@ const TEXTOS = {
   tituloPadrao: 'Treino',
   carregando: 'Montando o seu treino… \u23F3',
   formato: 'Formato: linha corrida',
+  ajuda: 'Ajuda:',
   explicacao:
     'Treino não aprova ninguém: ele te deixa afiado pro teste. Errou? O cursor espera a tecla certa, e o erro fica contado.',
+}
+
+const NOME_DA_AJUDA: Readonly<Record<NivelAjuda, string>> = {
+  1: 'completa (nível 1)',
+  2: 'parcial (nível 2)',
+  3: 'sob demanda (nível 3)',
+  4: 'mínima (nível 4)',
+  5: 'só o texto (nível 5)',
 }
 
 const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
@@ -62,6 +75,10 @@ const titulo = computed(() => {
   const etapa = ctx.value.etapas[estado.value.etapaAtual]
   return etapa ? `${etapa.nome} — ${TEXTOS.tituloPadrao}` : TEXTOS.tituloPadrao
 })
+
+// Só mudam no fim da rodada, junto com o estado: a ajuda nunca some no meio dela
+const ajuda = computed(() => nivelDeAjuda(ctx.value, estado.value))
+const liberadas = computed(() => teclasAte(ctx.value, estado.value.etapaAtual))
 
 /** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
 const aoVivo = computed(() => {
@@ -123,7 +140,11 @@ function terminarRodada(todos: readonly Evento[]) {
         <div class="barra">
           <span class="selo destaque">{{ TEXTOS.formato }}</span>
           <span class="selo">Rodada {{ rodada }}</span>
-          <span v-if="!resultado" class="ao-vivo">{{ aoVivo }}</span>
+          <template v-if="!resultado">
+            <span class="selo">{{ TEXTOS.ajuda }} {{ NOME_DA_AJUDA[ajuda] }}</span>
+            <EscolhaMaos v-if="ajuda === 1" />
+            <span class="ao-vivo">{{ aoVivo }}</span>
+          </template>
         </div>
 
         <ResumoRodada v-if="resultado" :dados="resultado" @mais-uma="novaRodada" />
@@ -133,6 +154,8 @@ function terminarRodada(todos: readonly Evento[]) {
           :key="rodada"
           :ctx="ctx"
           :conteudo="conteudo"
+          :ajuda="ajuda"
+          :liberadas="liberadas"
           @digitou="eventos = $event"
           @terminou="terminarRodada"
           @gravando="gravando = $event"
@@ -186,5 +209,13 @@ function terminarRodada(todos: readonly Evento[]) {
   color: var(--texto2);
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* Tela baixa (notebook): texto, mãos e teclado precisam aparecer juntos */
+@media (max-height: 840px) {
+  .treino {
+    gap: 12px;
+    padding: 14px 32px;
+  }
 }
 </style>
