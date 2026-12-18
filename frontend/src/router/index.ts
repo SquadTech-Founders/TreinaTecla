@@ -6,6 +6,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory
 
 import { useTecladoStore } from '@/stores/teclado'
 import InicioView from '@/views/InicioView.vue'
+import { rotaDepois } from './depois'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -16,14 +17,18 @@ declare module 'vue-router' {
      * 'treino': a tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
-    /** Só abre depois da checagem do teclado; antes disso, desvia para ela. */
-    precisaTeclado?: boolean
+    /**
+     * 'fisico': só abre com um teclado de verdade; no celular, desvia para o aviso.
+     * 'conferido': além disso, só abre depois da checagem do layout.
+     */
+    precisaTeclado?: 'fisico' | 'conferido'
   }
 }
 
 // As outras telas só são baixadas quando a pessoa abre a rota (carregamento sob demanda)
 const JornadaView = () => import('@/views/JornadaView.vue')
 const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
+const SemTecladoView = () => import('@/views/SemTecladoView.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
@@ -58,7 +63,13 @@ export const rotas: RouteRecordRaw[] = [
     path: '/checar-teclado',
     name: 'checar-teclado',
     component: ChecarTecladoView,
-    meta: { titulo: 'Checagem do teclado', area: 'publica' },
+    meta: { titulo: 'Checagem do teclado', area: 'publica', precisaTeclado: 'fisico' },
+  },
+  {
+    path: '/sem-teclado',
+    name: 'sem-teclado',
+    component: SemTecladoView,
+    meta: { titulo: 'Cadê o teclado?', area: 'publica' },
   },
 
   // App (com o menu principal)
@@ -104,7 +115,7 @@ export const rotas: RouteRecordRaw[] = [
     path: '/treino',
     name: 'treino',
     component: TreinoView,
-    meta: { titulo: 'Treino', area: 'treino', precisaTeclado: true },
+    meta: { titulo: 'Treino', area: 'treino', precisaTeclado: 'conferido' },
   },
 
   // Qualquer outro endereço
@@ -133,10 +144,21 @@ export function criarRouter(historico: RouterHistory = createWebHistory(import.m
     scrollBehavior: () => ({ top: 0 }),
   })
 
-  // A checagem do teclado acontece uma vez, antes do primeiro treino. O "depois" guarda
-  // o nome da rota pedida, para a checagem devolver a pessoa no lugar certo.
+  // O treino só abre com teclado físico (H09) e depois da checagem do layout, que acontece
+  // uma vez só (H07). O "depois" guarda a tela pedida, para devolver a pessoa no lugar certo.
   router.beforeEach((destino) => {
-    if (!destino.meta.precisaTeclado || useTecladoStore().layout) return true
+    const { precisaTeclado } = destino.meta
+    const noAviso = destino.name === 'sem-teclado'
+    if (!precisaTeclado && !noAviso) return true
+
+    const teclado = useTecladoStore()
+    if (!teclado.temTecladoFisico()) {
+      return noAviso || { name: 'sem-teclado', query: { depois: String(destino.name) } }
+    }
+    // O endereço do aviso aberto num computador: aqui tem teclado, então segue em frente
+    if (noAviso) return { name: rotaDepois(router, destino, 'inicio') }
+
+    if (precisaTeclado === 'fisico' || teclado.layout) return true
     return { name: 'checar-teclado', query: { depois: String(destino.name) } }
   })
 

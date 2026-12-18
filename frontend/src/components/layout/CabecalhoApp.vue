@@ -164,4 +164,35 @@ const telaDoApp = computed(() => route.meta.area === 'app')
   width: 20px;
   height: 20px;
 }
+
+/* Celular: logo e botões numa linha só, com a SquadTech Founders pequena embaixo do
+   nome (como nas telas do app), e o menu na linha de baixo */
+@media (max-width: 640px) {
+  .cabecalho {
+    padding: 14px 20px;
+  }
+
+  .marcas {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .squadtech {
+    margin-top: -8px;
+    padding-left: 48px; /* alinha com o nome, depois da tecla do logo */
+    border-left: 0;
+    font-size: 10px;
+    line-height: 1.1;
+    letter-spacing: 0.3px;
+  }
+
+  .squadtech img {
+    display: none;
+  }
+
+  .menu {
+    order: 1;
+  }
+}
 </style>

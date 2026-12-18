@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { usarCelular } from '@/__tests__/aparelho'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { useTecladoStore } from '@/stores/teclado'
@@ -20,6 +21,7 @@ describe('rotas', () => {
       '/sobre',
       '/privacidade',
       '/checar-teclado',
+      '/sem-teclado',
       '/jornada',
       '/jogos',
       '/mapa-de-calor',
@@ -48,6 +50,7 @@ describe('rotas', () => {
       'sobre',
       'privacidade',
       'checar-teclado',
+      'sem-teclado',
       'nao-encontrada',
     ])
     // O treino traz o próprio cabeçalho
@@ -92,5 +95,67 @@ describe('checagem do teclado antes do primeiro treino', () => {
     const router = criarRouter(createMemoryHistory())
     await router.push('/jornada')
     expect(router.currentRoute.value.name).toBe('jornada')
+  })
+})
+
+// Critério de aceite da H09: em celular, aparece o aviso e o treino não abre
+describe('sem teclado físico (celular e tablet)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    usarCelular()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function abrir(endereco: string) {
+    const router = criarRouter(createMemoryHistory())
+    await router.push(endereco)
+    return router.currentRoute.value.fullPath
+  }
+
+  it.each(['checar-teclado', 'treino'])(
+    '%s não abre: aparece o aviso, que lembra de onde a pessoa veio',
+    async (nome) => {
+      expect(await abrir(`/${nome}`)).toBe(`/sem-teclado?depois=${nome}`)
+    },
+  )
+
+  it('o resto do app continua abrindo', async () => {
+    const livres = rotas.filter((rota) => !rota.meta?.precisaTeclado && !rota.path.includes(':'))
+    expect(livres.length).toBeGreaterThan(8)
+    for (const { path } of livres) expect(await abrir(path)).toBe(path)
+  })
+
+  it('apertou uma tecla de verdade: segue pra checagem do layout', async () => {
+    useTecladoStore().marcarTeclaFisica()
+    expect(await abrir('/treino')).toBe('/checar-teclado?depois=treino')
+  })
+
+  it('quem já fez a checagem tem teclado: o aviso não volta', async () => {
+    useTecladoStore().guardar('abnt2')
+    setActivePinia(createPinia()) // outro dia, no mesmo navegador
+    expect(await abrir('/treino')).toBe('/treino')
+  })
+})
+
+describe('o endereço do aviso aberto num computador', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+
+  it.each([
+    ['/sem-teclado?depois=checar-teclado', '/checar-teclado'],
+    ['/sem-teclado?depois=treino', '/checar-teclado?depois=treino'],
+    ['/sem-teclado', '/'],
+    ['/sem-teclado?depois=sem-teclado', '/'],
+    ['/sem-teclado?depois=//outro-site.com', '/'],
+  ])('%s segue em frente: %s', async (endereco, destino) => {
+    const router = criarRouter(createMemoryHistory())
+    await router.push(endereco)
+    expect(router.currentRoute.value.fullPath).toBe(destino)
   })
 })

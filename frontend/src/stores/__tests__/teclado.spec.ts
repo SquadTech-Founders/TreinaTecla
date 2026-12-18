@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { usarCelular } from '@/__tests__/aparelho'
 import { createPinia, setActivePinia } from 'pinia'
 import { CHAVE_TECLADO, useTecladoStore } from '../teclado'
 
@@ -40,5 +41,37 @@ describe('store do teclado', () => {
     const teclado = useTecladoStore()
     teclado.guardar('abnt2')
     expect(teclado.layout).toBe('abnt2')
+  })
+})
+
+describe('teclado físico', () => {
+  it('no computador, dá pra treinar sem conferir nada', () => {
+    expect(useTecladoStore().temTecladoFisico()).toBe(true)
+  })
+
+  it('no celular, só depois de uma tecla de verdade, e até fechar a aba', () => {
+    usarCelular()
+    const teclado = useTecladoStore()
+    expect(teclado.temTecladoFisico()).toBe(false)
+    teclado.marcarTeclaFisica()
+    expect(teclado.temTecladoFisico()).toBe(true)
+
+    setActivePinia(createPinia()) // abriu o app de novo
+    expect(useTecladoStore().temTecladoFisico()).toBe(false)
+  })
+
+  it('depois da checagem do layout, vale pra sempre neste navegador', () => {
+    usarCelular()
+    useTecladoStore().guardar('outro')
+    setActivePinia(createPinia()) // abriu o app de novo
+    expect(useTecladoStore().temTecladoFisico()).toBe(true)
+  })
+
+  it('o notebook que virou tablet (e o contrário) é percebido na hora', () => {
+    const teclado = useTecladoStore()
+    usarCelular()
+    expect(teclado.temTecladoFisico()).toBe(false)
+    vi.restoreAllMocks()
+    expect(teclado.temTecladoFisico()).toBe(true)
   })
 })
