@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount } from '@vue/test-utils'
-import { montarNaRota } from '@/__tests__/montar'
+import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { apertar } from '@/__tests__/teclado'
+import { CHAVE_PAPO_RETO } from '@/stores/comeco'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import ChecarTecladoView from '../ChecarTecladoView.vue'
 
@@ -35,7 +36,7 @@ describe('ChecarTecladoView', () => {
     expect(botao().exists()).toBe(false)
   })
 
-  it('saiu Ç: confirma, e o Enter já continua', async () => {
+  it('saiu Ç: confirma, e o Enter já continua pro passo 2, o papo reto', async () => {
     const { wrapper, router, tecla, situacao, botao } = await montarChecagem()
     await tecla('ç', 'Semicolon')
     expect(situacao()).toContain('Recebemos um Ç.')
@@ -47,7 +48,7 @@ describe('ChecarTecladoView', () => {
     expect(localStorage.getItem(CHAVE_TECLADO)).toBeNull() // só guarda ao continuar
 
     await botao().trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('jornada'))
+    await esperarRota(router, '/papo-reto')
     expect(localStorage.getItem(CHAVE_TECLADO)).toBe('abnt2')
   })
 
@@ -59,7 +60,7 @@ describe('ChecarTecladoView', () => {
     expect(botao().text()).toBe('Continuar mesmo assim')
 
     await botao().trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('jornada'))
+    await esperarRota(router, 'papo-reto')
     expect(localStorage.getItem(CHAVE_TECLADO)).toBe('outro')
   })
 
@@ -109,17 +110,37 @@ describe('ChecarTecladoView', () => {
     expect(wrapper.find('.situacao.abnt2').exists()).toBe(false)
   })
 
-  it('veio do treino: continua pro treino', async () => {
+  it('veio do treino: o papo reto guarda o treino pra depois', async () => {
     const { router, tecla, botao } = await montarChecagem('/checar-teclado?depois=treino')
     await tecla('ç', 'Semicolon')
     await botao().trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('treino'))
+    await esperarRota(router, '/papo-reto?depois=treino')
   })
 
-  it('"depois" que não é uma tela do app é ignorado: vai pra Jornada', async () => {
+  it('"depois" que não é uma tela do app é ignorado', async () => {
     const { router, tecla, botao } = await montarChecagem('/checar-teclado?depois=//outro-site.com')
     await tecla('ç', 'Semicolon')
     await botao().trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('jornada'))
+    await esperarRota(router, '/papo-reto')
+  })
+})
+
+describe('ChecarTecladoView depois do onboarding (refazer a checagem)', () => {
+  beforeEach(() => {
+    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
+  })
+
+  it('continua direto pra Jornada', async () => {
+    const { router, tecla, botao } = await montarChecagem()
+    await tecla('ç', 'Semicolon')
+    await botao().trigger('click')
+    await esperarRota(router, 'jornada')
+  })
+
+  it('veio do treino: volta pro treino', async () => {
+    const { router, tecla, botao } = await montarChecagem('/checar-teclado?depois=treino')
+    await tecla('ç', 'Semicolon')
+    await botao().trigger('click')
+    await esperarRota(router, 'treino')
   })
 })

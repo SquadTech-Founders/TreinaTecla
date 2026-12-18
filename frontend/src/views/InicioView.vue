@@ -1,14 +1,24 @@
 <script setup lang="ts">
 // Página inicial (tela 01 dos mockups): apresenta o curso e chama para começar.
 // A caixa de demonstração mostra a linha de digitação e o teclado com as cores dos
-// dedos. "Bora começar" passa pela checagem do teclado na primeira vez; depois, vai
-// direto para a Jornada.
+// dedos. "Bora começar" passa pelo onboarding na primeira vez (checagem do teclado e
+// papo reto); depois, vai direto para a Jornada.
+import { computed } from 'vue'
+
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
+import { useComecoStore } from '@/stores/comeco'
 import { useTecladoStore } from '@/stores/teclado'
 import { COR_DO_DEDO } from '@/teclado/dedos'
 
 const teclado = useTecladoStore()
+const comeco = useComecoStore()
+
+/** O passo do onboarding que falta, ou a Jornada. Quem já tinha feito a checagem vê o papo reto. */
+const comecar = computed(() => {
+  if (!teclado.layout) return 'checar-teclado'
+  return comeco.papoRetoVisto ? 'jornada' : 'papo-reto'
+})
 
 /** A demonstração: as teclas da posição de descanso acesas, e o S como a próxima. */
 const LIBERADAS = [...'asdfjklç ']
@@ -34,9 +44,7 @@ const DEDOS = [
           teclado. E você só passa de módulo quando dominar de verdade — nada de avançar no chute.
         </p>
         <div class="botoes">
-          <BotaoAcao :to="{ name: teclado.layout ? 'jornada' : 'checar-teclado' }" grande>
-            Bora começar — sem cadastro
-          </BotaoAcao>
+          <BotaoAcao :to="{ name: comecar }" grande> Bora começar — sem cadastro </BotaoAcao>
           <BotaoAcao :to="{ name: 'entrar' }" variante="secundario" grande>
             Já tenho conta
           </BotaoAcao>

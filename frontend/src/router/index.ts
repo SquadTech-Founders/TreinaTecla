@@ -14,9 +14,14 @@ declare module 'vue-router' {
     titulo: string
     /**
      * 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples.
-     * 'treino': a tela traz o próprio cabeçalho, sem menu para não distrair.
+     * 'treino': aula e treino. A tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
+    /**
+     * Passo do onboarding: 1 = checagem do teclado, 2 = papo reto. O cabeçalho mostra
+     * "Passo 1 de 2" só enquanto o onboarding não terminou.
+     */
+    passo?: 1 | 2
     /**
      * 'fisico': só abre com um teclado de verdade; no celular, desvia para o aviso.
      * 'conferido': além disso, só abre depois da checagem do layout.
@@ -28,7 +33,9 @@ declare module 'vue-router' {
 // As outras telas só são baixadas quando a pessoa abre a rota (carregamento sob demanda)
 const JornadaView = () => import('@/views/JornadaView.vue')
 const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
+const PapoRetoView = () => import('@/views/PapoRetoView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
+const Modulo0View = () => import('@/views/Modulo0View.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
@@ -63,7 +70,13 @@ export const rotas: RouteRecordRaw[] = [
     path: '/checar-teclado',
     name: 'checar-teclado',
     component: ChecarTecladoView,
-    meta: { titulo: 'Checagem do teclado', area: 'publica', precisaTeclado: 'fisico' },
+    meta: { titulo: 'Checagem do teclado', area: 'publica', precisaTeclado: 'fisico', passo: 1 },
+  },
+  {
+    path: '/papo-reto',
+    name: 'papo-reto',
+    component: PapoRetoView,
+    meta: { titulo: 'Papo reto antes de começar', area: 'publica', passo: 2 },
   },
   {
     path: '/sem-teclado',
@@ -110,7 +123,13 @@ export const rotas: RouteRecordRaw[] = [
     meta: { titulo: 'Configurações', area: 'app' },
   },
 
-  // Treino
+  // Aula e treino
+  {
+    path: '/modulo-0',
+    name: 'modulo-0',
+    component: Modulo0View,
+    meta: { titulo: 'Módulo 0', area: 'treino', precisaTeclado: 'conferido' },
+  },
   {
     path: '/treino',
     name: 'treino',

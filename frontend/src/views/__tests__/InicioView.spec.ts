@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
+import { CHAVE_PAPO_RETO } from '@/stores/comeco'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import InicioView from '../InicioView.vue'
 
@@ -27,8 +28,15 @@ describe('InicioView', () => {
     expect(wrapper.get('a[href="/entrar"]').text()).toBe('Já tenho conta')
   })
 
-  it('com o teclado já conferido, "Bora começar" vai direto pra Jornada', async () => {
+  it('com o teclado conferido, mas sem o papo reto, "Bora começar" leva pro passo 2', async () => {
     localStorage.setItem(CHAVE_TECLADO, 'abnt2')
+    const { wrapper } = await montarNaRota(InicioView, '/')
+    expect(wrapper.get('a[href="/papo-reto"]').text()).toBe('Bora começar — sem cadastro')
+  })
+
+  it('com o onboarding feito, "Bora começar" vai direto pra Jornada', async () => {
+    localStorage.setItem(CHAVE_TECLADO, 'abnt2')
+    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
     const { wrapper } = await montarNaRota(InicioView, '/')
     expect(wrapper.get('a[href="/jornada"]').text()).toBe('Bora começar — sem cadastro')
   })

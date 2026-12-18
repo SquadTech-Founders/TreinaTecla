@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
+import { CHAVE_PAPO_RETO } from '@/stores/comeco'
 import CabecalhoApp from '../CabecalhoApp.vue'
+
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('CabecalhoApp', () => {
   it('sempre mostra o TreinaTecla e o botão de tema', async () => {
@@ -63,6 +68,33 @@ describe('CabecalhoApp', () => {
     for (const caminho of ['/', '/jornada', '/progresso', '/sobre']) {
       const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
       expect(wrapper.get('a.link-logo').attributes('href')).toBe('/')
+    }
+  })
+
+  it('no onboarding: "Passo 1 de 2" na checagem e "Passo 2 de 2" no papo reto', async () => {
+    const checagem = await montarNaRota(CabecalhoApp, '/papo-reto')
+    expect(checagem.wrapper.get('.passos').text()).toBe('Passo 2 de 2')
+    expect(checagem.wrapper.findAll('.barra.feita')).toHaveLength(2)
+
+    const primeiro = await montarNaRota(CabecalhoApp, '/sobre')
+    await primeiro.router.push('/checar-teclado')
+    expect(primeiro.wrapper.get('.passos').text()).toBe('Passo 1 de 2')
+    expect(primeiro.wrapper.findAll('.barra')).toHaveLength(2)
+    expect(primeiro.wrapper.findAll('.barra.feita')).toHaveLength(1)
+  })
+
+  it('depois do onboarding, refazer a checagem não é passo', async () => {
+    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
+    for (const caminho of ['/checar-teclado', '/papo-reto']) {
+      const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
+      expect(wrapper.find('.passos').exists()).toBe(false)
+    }
+  })
+
+  it('nas outras telas não há passos', async () => {
+    for (const caminho of ['/', '/jornada']) {
+      const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
+      expect(wrapper.find('.passos').exists()).toBe(false)
     }
   })
 })

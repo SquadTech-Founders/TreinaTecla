@@ -1,11 +1,28 @@
 // Ajudante dos testes: monta um componente já dentro de uma rota, com o Vue
 // Router (histórico em memória, sem mexer na barra de endereço) e o Pinia.
+import { expect, vi } from 'vitest'
+
 import { mount, type ComponentMountingOptions } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Component } from 'vue'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, type Router } from 'vue-router'
 
 import { criarRouter } from '@/router'
+
+/**
+ * Quanto uma navegação pode levar nos testes. A tela nova é baixada sob demanda e, num PC
+ * carregado (Windows, antivírus, vários testes juntos), isso já passou de 1 s, o padrão do
+ * vi.waitFor.
+ */
+const ESPERA_NAVEGACAO_MS = 10_000
+
+/** Espera o router chegar na tela: pelo endereço ('/papo-reto?depois=treino') ou pelo nome ('jornada'). */
+export async function esperarRota(router: Router, esperada: string) {
+  const campo = esperada.startsWith('/') ? 'fullPath' : 'name'
+  await vi.waitFor(() => expect(router.currentRoute.value[campo]).toBe(esperada), {
+    timeout: ESPERA_NAVEGACAO_MS,
+  })
+}
 
 export async function montarNaRota(
   componente: Component,

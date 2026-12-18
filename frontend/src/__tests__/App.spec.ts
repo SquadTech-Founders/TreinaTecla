@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { montarNaRota } from './montar'
+import { esperarRota, montarNaRota } from './montar'
 import App from '../App.vue'
 import ListaModulos from '../components/ListaModulos.vue'
 import { CHAVE_TECLADO } from '../stores/teclado'
@@ -40,7 +40,7 @@ describe('App', () => {
     const { wrapper, router } = await montarNaRota(App, '/jornada', { stubs })
     await wrapper.get('a[href="/missoes"]').trigger('click')
     // A tela nova é baixada sob demanda: espera a navegação terminar
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('missoes'))
+    await esperarRota(router, 'missoes')
     expect(wrapper.get('main h1').text()).toBe('Missões')
   })
 })

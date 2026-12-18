@@ -89,6 +89,10 @@ export const CONFIG_PADRAO = {
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
   HORA_VIRADA_DIA: 4,
+
+  // --- Módulo 0 (posicionamento das mãos, sem nota) -------------------------
+  /** No "Testa a casa", quantas vezes cada tecla da casa (e o espaço) acende. */
+  VEZES_TECLA_CASA: 2,
 }
 
 /** Os parâmetros que as regras usam. Para testar outro valor: { ...CONFIG_PADRAO, ALFA_PRECISAO: 0.05 }. */

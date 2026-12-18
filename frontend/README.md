@@ -23,17 +23,19 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
+| `curso/` | Conteúdo das aulas que não passa pelo motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa") |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
+| `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
 | `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) e o `AvisoApi` |
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) |
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
-| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem) e `maos.ts` (onde mostrar as mãos) |
+| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `comeco.ts` (papo reto visto e Módulo 0 concluído) |
 | `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
@@ -43,9 +45,11 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | Endereço | Tela | Cabeçalho |
 |---|---|---|
 | `/` | Página inicial | público, com "Entrar" |
-| `/checar-teclado` | Checagem do teclado ABNT2 (antes do primeiro treino) | público |
+| `/checar-teclado` | Checagem do teclado ABNT2 (passo 1 do onboarding) | público, com "Passo 1 de 2" |
+| `/papo-reto` | Papo reto antes de começar: a curva de adaptação (passo 2) | público, com "Passo 2 de 2" |
 | `/sem-teclado` | Aviso "Opa, cadê o teclado?" (no celular, no lugar da checagem e do treino) | público |
-| `/jornada` | Jornada provisória (módulos vindos da API) | com o menu do app |
+| `/jornada` | Jornada provisória (o Módulo 0 e os módulos vindos da API) | com o menu do app |
+| `/modulo-0` | Módulo 0 · Posicionamento das mãos (três partes, sem nota) | próprio, sem menu |
 | `/treino` | Treino do módulo 1 (linha corrida, só exercício motor por enquanto) | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |

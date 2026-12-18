@@ -12,8 +12,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
 Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
 **H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2), a **H08**
-(teclado colorido por dedo, mãos e ajuda visual) e a **H09** (aviso de teclado físico
-ausente) prontas.
+(teclado colorido por dedo, mãos e ajuda visual), a **H09** (aviso de teclado físico
+ausente) e a **H11** (Módulo 0 e "Papo reto antes de começar") prontas.
 
 ---
 
@@ -25,15 +25,17 @@ TreinaTecla/
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
+│     ├─ curso/         Conteúdo das aulas que não passa pelo motor (hoje, o Módulo 0)
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
-│     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo)
-│     ├─ views/         Uma tela por rota (Início, Checagem do teclado, Jornada, Treino...)
+│     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
+│     │                 modulo0/ (o "Testa a casa")
+│     ├─ views/         Uma tela por rota (Início, Checagem, Papo reto, Módulo 0, Jornada, Treino...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
-│     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado e a posição das mãos
+│     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado, a posição das mãos e o começo do curso
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
@@ -218,8 +220,9 @@ Antes do primeiro treino, a pessoa aperta a tecla logo à direita do L:
   `Semicolon` para a vizinha do L) e o **caractere** que saiu (`event.key`). Posição certa +
   `ç` = ABNT2. Funciona igual no Chrome, no Edge e no Firefox.
 - **Uma vez só:** o resultado fica no `localStorage` (chave `treinatecla.teclado`, valor
-  `abnt2` ou `outro`). Sem ele, o router desvia `/treino` para a checagem e depois devolve a
-  pessoa para o treino. Para refazer, abra http://localhost:5173/checar-teclado.
+  `abnt2` ou `outro`). Sem ele, o router desvia o treino e o Módulo 0 para a checagem e, no fim
+  do onboarding, devolve a pessoa para a tela que ela pediu. Para refazer, abra
+  http://localhost:5173/checar-teclado.
 - **Privacidade:** a tela só escuta o teclado com a caixa em foco, e guarda só o resultado.
 
 #### Conferir os acentos à mão
@@ -240,6 +243,37 @@ com o cursor numa letra **que não seja A nem E**, aperte:
 
 Por enquanto a tela de treino mostra só exercício motor do módulo 1: as palavras reais chegam com
 o vocabulário (H10), e o progresso some ao sair da tela até existir o modo convidado (H17).
+
+### Onboarding e Módulo 0 (`/papo-reto` e `/modulo-0`)
+
+Quem começa do zero passa por dois passos antes do curso. O cabeçalho mostra "Passo 1 de 2" e
+"Passo 2 de 2" só enquanto o onboarding não terminou:
+
+```
+Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Módulo 0 → Jornada
+```
+
+- **Papo reto antes de começar:** explica a curva de adaptação (quem já digita do seu jeito fica
+  mais lento no começo, e isso passa). "Entendi" encerra o onboarding e leva para o Módulo 0. Se
+  a checagem foi pedida pelo treino (`?depois=treino`), leva de volta para o treino. Abre também
+  no celular, porque é só leitura.
+- **Módulo 0 · Posicionamento das mãos**, em três partes, sem nota:
+
+  | Parte | O que mostra |
+  |---|---|
+  | 1 · Ache o F e o J | O teclado com só o F e o J acesos, e como achar os risquinhos sem olhar |
+  | 2 · Cada dedo tem a sua casa | Os oito dedos da casa, com as cores, e os dez dedos desenhados no teclado |
+  | 3 · Testa a casa | Uma tecla da casa acende por vez, e a pessoa aperta com o dedo certo |
+
+  O checklist da postura fica do lado nas três partes. No "Testa a casa", cada tecla acende
+  `VEZES_TECLA_CASA` vezes (hoje 2, em `motor/config.ts`), nunca duas vezes seguidas. Errar só
+  mostra um recado: nada é salvo nem vai para as métricas. Vale a **posição** da tecla
+  (`event.code`), então funciona até num teclado que ainda não está em ABNT2.
+- **O que fica salvo** (`localStorage`, store `comeco`): `treinatecla.papo-reto` = `visto` e
+  `treinatecla.modulo0` = `concluido`. A Jornada mostra o Módulo 0 como primeiro passo ou como
+  "Concluído", com o botão "Rever". O Módulo 0 não vai para o banco, porque não tem teste nem nota.
+- **Para ver de novo do zero:** abra uma janela anônima, ou apague essas chaves no F12
+  (Application, Local Storage).
 
 ## Versões (confirmadas em 10/12/2026)
 
@@ -467,7 +501,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
 | Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
 | Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
-| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada; em celular, a checagem e o treino não abrem (critério da H09) |
+| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
@@ -475,7 +509,11 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
-| Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois |
+| Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois (papo reto no começo; a tela pedida ao refazer) |
+| Módulo 0 | `Modulo0View.spec.ts` | As três partes: F e J, a casa de cada dedo e o teste; só conclui depois do teste; checklist da postura nas três (critério da H11) |
+| Módulo 0 | `TesteDaCasa.spec.ts`, `modulo0.spec.ts` | Tecla acesa e dedo, certo e errado pela posição, Tab e Shift de fora, nada sem foco; nenhuma tecla duas vezes seguidas |
+| Onboarding | `PapoRetoView.spec.ts`, `CabecalhoApp.spec.ts`, `comeco.spec.ts` (store) | Textos do mockup, para onde "Entendi" leva, "Passo 1 de 2" só no onboarding, o que fica salvo |
+| Onboarding | `InicioView.spec.ts`, `JornadaView.spec.ts` | "Bora começar" leva para o passo que falta; o Módulo 0 na Jornada, feito ou não |
 | Teclado | `SemTecladoView.spec.ts`, `fisico.spec.ts` | Aviso no celular, tecla de verdade libera, teclado da tela não, copiar o link |
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
 | Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |

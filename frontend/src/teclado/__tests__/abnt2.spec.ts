@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { codigoDoCaractere, LINHAS_ABNT2 } from '../abnt2'
+import { codigoDoCaractere, LINHAS_ABNT2, rotuloDaTecla } from '../abnt2'
 
 const teclas = LINHAS_ABNT2.flat()
 
@@ -43,5 +43,12 @@ describe('desenho do teclado ABNT2', () => {
       expect([simbolo, codigoDoCaractere(simbolo)]).toEqual([simbolo, codigo])
     }
     expect(codigoDoCaractere('ã')).toBeNull() // precisa de duas teclas: fica para o M7
+  })
+
+  it('diz o que está escrito em cada tecla, pela posição', () => {
+    expect(rotuloDaTecla('KeyK')).toBe('K')
+    expect(rotuloDaTecla('Semicolon')).toBe('Ç')
+    expect(rotuloDaTecla('Space')).toBe('espaço')
+    expect(rotuloDaTecla('ArrowDown')).toBeNull() // não está no desenho
   })
 })

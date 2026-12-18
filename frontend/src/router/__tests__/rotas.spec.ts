@@ -21,6 +21,7 @@ describe('rotas', () => {
       '/sobre',
       '/privacidade',
       '/checar-teclado',
+      '/papo-reto',
       '/sem-teclado',
       '/jornada',
       '/jogos',
@@ -28,6 +29,7 @@ describe('rotas', () => {
       '/progresso',
       '/missoes',
       '/configuracoes',
+      '/modulo-0',
       '/treino',
       '/:caminho(.*)*',
     ])
@@ -50,11 +52,22 @@ describe('rotas', () => {
       'sobre',
       'privacidade',
       'checar-teclado',
+      'papo-reto',
       'sem-teclado',
       'nao-encontrada',
     ])
-    // O treino traz o próprio cabeçalho
-    expect(daArea('treino')).toEqual(['treino'])
+    // A aula e o treino trazem o próprio cabeçalho
+    expect(daArea('treino')).toEqual(['modulo-0', 'treino'])
+  })
+
+  it('o onboarding tem dois passos: a checagem do teclado e o papo reto', () => {
+    const passos = rotas
+      .filter((rota) => rota.meta?.passo)
+      .map((rota) => [rota.name, rota.meta?.passo])
+    expect(passos).toEqual([
+      ['checar-teclado', 1],
+      ['papo-reto', 2],
+    ])
   })
 
   it('endereço que não existe cai na página não encontrada', async () => {
@@ -78,23 +91,33 @@ describe('checagem do teclado antes do primeiro treino', () => {
     setActivePinia(createPinia())
   })
 
-  it('sem checagem, /treino desvia pra ela e lembra de onde a pessoa veio', async () => {
-    const router = criarRouter(createMemoryHistory())
-    await router.push('/treino')
-    expect(router.currentRoute.value.fullPath).toBe('/checar-teclado?depois=treino')
-  })
+  it.each(['treino', 'modulo-0'])(
+    'sem checagem, /%s desvia pra ela e lembra de onde a pessoa veio',
+    async (nome) => {
+      const router = criarRouter(createMemoryHistory())
+      await router.push(`/${nome}`)
+      expect(router.currentRoute.value.fullPath).toBe(`/checar-teclado?depois=${nome}`)
+    },
+  )
 
-  it.each(['abnt2', 'outro'] as const)('depois da checagem (%s), o treino abre', async (layout) => {
-    useTecladoStore().guardar(layout)
-    const router = criarRouter(createMemoryHistory())
-    await router.push('/treino')
-    expect(router.currentRoute.value.name).toBe('treino')
-  })
+  it.each(['abnt2', 'outro'] as const)(
+    'depois da checagem (%s), o treino e o Módulo 0 abrem',
+    async (layout) => {
+      useTecladoStore().guardar(layout)
+      const router = criarRouter(createMemoryHistory())
+      await router.push('/treino')
+      expect(router.currentRoute.value.name).toBe('treino')
+      await router.push('/modulo-0')
+      expect(router.currentRoute.value.name).toBe('modulo-0')
+    },
+  )
 
-  it('as outras telas abrem sem checagem', async () => {
+  it('as outras telas abrem sem checagem, o papo reto também', async () => {
     const router = criarRouter(createMemoryHistory())
     await router.push('/jornada')
     expect(router.currentRoute.value.name).toBe('jornada')
+    await router.push('/papo-reto')
+    expect(router.currentRoute.value.name).toBe('papo-reto')
   })
 })
 
@@ -116,7 +139,7 @@ describe('sem teclado físico (celular e tablet)', () => {
     return router.currentRoute.value.fullPath
   }
 
-  it.each(['checar-teclado', 'treino'])(
+  it.each(['checar-teclado', 'modulo-0', 'treino'])(
     '%s não abre: aparece o aviso, que lembra de onde a pessoa veio',
     async (nome) => {
       expect(await abrir(`/${nome}`)).toBe(`/sem-teclado?depois=${nome}`)
