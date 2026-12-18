@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarCelular } from '@/__tests__/aparelho'
-import { montarNaRota } from '@/__tests__/montar'
+import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { apertar } from '@/__tests__/teclado'
 import { useTecladoStore } from '@/stores/teclado'
 import SemTecladoView from '../SemTecladoView.vue'
@@ -28,7 +28,7 @@ async function tentarAbrir(endereco: string) {
     await flushPromises()
     return wrapper.get('[role="status"]').text()
   }
-  return { wrapper, onde, copiar }
+  return { wrapper, router, onde, copiar }
 }
 
 describe('SemTecladoView', () => {
@@ -46,15 +46,15 @@ describe('SemTecladoView', () => {
   })
 
   it('apertou uma tecla de verdade: segue pra onde queria ir', async () => {
-    const { onde } = await tentarAbrir('/checar-teclado')
+    const { router } = await tentarAbrir('/checar-teclado')
     apertar(document.body, 'k', { code: 'KeyK' })
-    await vi.waitFor(() => expect(onde()).toBe('/checar-teclado'))
+    await esperarRota(router, '/checar-teclado')
   })
 
   it('queria treinar: passa pela checagem do layout, que devolve pro treino', async () => {
-    const { onde } = await tentarAbrir('/treino')
+    const { router } = await tentarAbrir('/treino')
     apertar(document.body, 'k', { code: 'KeyK' })
-    await vi.waitFor(() => expect(onde()).toBe('/checar-teclado?depois=treino'))
+    await esperarRota(router, '/checar-teclado?depois=treino')
   })
 
   it('tecla do teclado da tela (sem posição) não libera o treino', async () => {

@@ -6,11 +6,13 @@
 // - telas do app (meta.area = 'app'): logo com "SquadTech Founders" bem pequeno
 //   embaixo do nome (DEC-081), menu principal no topo (DEC-030) e o atalho
 //   para Configurações e perfil.
+// No onboarding (checagem do teclado e papo reto), mostra também "Passo 1 de 2".
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import logoSquadTech from '@/assets/squadtech.png'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { useComecoStore } from '@/stores/comeco'
 import BotaoTema from './BotaoTema.vue'
 import LogoTreinaTecla from './LogoTreinaTecla.vue'
 
@@ -26,6 +28,10 @@ const MENU = [
 const route = useRoute()
 
 const telaDoApp = computed(() => route.meta.area === 'app')
+
+/** O passo da rota, só enquanto o onboarding não terminou: refazer a checagem não é passo. */
+const comeco = useComecoStore()
+const passo = computed(() => (comeco.papoRetoVisto ? null : (route.meta.passo ?? null)))
 </script>
 
 <template>
@@ -40,6 +46,17 @@ const telaDoApp = computed(() => route.meta.area === 'app')
         SquadTech Founders
       </span>
     </div>
+
+    <p v-if="passo" class="passos">
+      <span
+        v-for="n in 2"
+        :key="n"
+        class="barra"
+        :class="{ feita: n <= passo }"
+        aria-hidden="true"
+      ></span>
+      Passo {{ passo }} de 2
+    </p>
 
     <nav v-if="telaDoApp" class="menu" aria-label="Menu principal">
       <!-- O RouterLink marca sozinho a tela atual com aria-current="page" -->
@@ -112,6 +129,26 @@ const telaDoApp = computed(() => route.meta.area === 'app')
 
 .squadtech img {
   object-fit: contain;
+}
+
+.passos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto;
+  color: var(--texto2);
+  font-size: 14px;
+}
+
+.barra {
+  width: 44px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--borda);
+}
+
+.barra.feita {
+  background: var(--roxo);
 }
 
 .menu {
@@ -193,6 +230,13 @@ const telaDoApp = computed(() => route.meta.area === 'app')
 
   .menu {
     order: 1;
+  }
+
+  /* Os passos também vão para a linha de baixo */
+  .passos {
+    order: 1;
+    width: 100%;
+    margin: 0;
   }
 }
 </style>

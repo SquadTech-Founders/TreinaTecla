@@ -74,6 +74,12 @@ export const LINHAS_ABNT2: readonly (readonly TeclaDesenhada[])[] = [
 ]
 
 const TECLA_POR_ROTULO = new Map(LINHAS_ABNT2.flat().map((tecla) => [tecla.rotulo, tecla]))
+const TECLA_POR_CODIGO = new Map(LINHAS_ABNT2.flat().map((tecla) => [tecla.codigo, tecla]))
+
+/** O que está escrito na tecla: 'KeyK' → 'K', 'Semicolon' → 'Ç'. null se ela não está no desenho. */
+export function rotuloDaTecla(codigo: string): string | null {
+  return TECLA_POR_CODIGO.get(codigo)?.rotulo ?? null
+}
 
 /**
  * O event.code da tecla que escreve o caractere: 'ç' → 'Semicolon', ' ' → 'Space'.

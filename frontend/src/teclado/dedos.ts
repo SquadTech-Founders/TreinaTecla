@@ -59,8 +59,17 @@ export const COR_DO_DEDO: Readonly<Record<Dedo, string>> = {
   polegar: 'var(--dedo-polegar)',
 }
 
+/** Como o nome do dedo aparece na tela (o código não usa acento: 'medio'). */
+export const NOME_DO_DEDO: Readonly<Record<Dedo, string>> = {
+  mindinho: 'mindinho',
+  anelar: 'anelar',
+  medio: 'médio',
+  indicador: 'indicador',
+  polegar: 'polegar',
+}
+
 /** { medio, esquerda } → "dedo médio da mão esquerda". */
 export function descreverDedo({ dedo, mao }: DedoDaTecla): string {
   if (!mao) return 'qualquer um dos polegares'
-  return `dedo ${dedo === 'medio' ? 'médio' : dedo} da mão ${mao}`
+  return `dedo ${NOME_DO_DEDO[dedo]} da mão ${mao}`
 }
