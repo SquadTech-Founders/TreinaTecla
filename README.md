@@ -11,8 +11,9 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 (repositório), **H02** (banco de dados), **H02b** (primeiro endpoint: `GET /api/etapas`),
 **H03** (layout base, rotas e tema claro/escuro) e **H04** (CI no GitHub Actions).
 Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
-**H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2) e a **H08**
-(teclado colorido por dedo, mãos e ajuda visual) prontas.
+**H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2), a **H08**
+(teclado colorido por dedo, mãos e ajuda visual) e a **H09** (aviso de teclado físico
+ausente) prontas.
 
 ---
 
@@ -23,7 +24,7 @@ TreinaTecla/
 ├─ frontend/            Vue 3 + TypeScript + Vite (o motor de digitação roda aqui, no navegador)
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
-│     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos e a checagem do layout
+│     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
@@ -31,7 +32,7 @@ TreinaTecla/
 │     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo)
 │     ├─ views/         Uma tela por rota (Início, Checagem do teclado, Jornada, Treino...)
-│     ├─ router/        As rotas do app (e a checagem do teclado antes do primeiro treino)
+│     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
 │     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
@@ -169,6 +170,39 @@ o `AjudaVisual.vue`:
   num notebook de 1366 x 768.
 
 Para ver os níveis 2 e 3, faça umas 3 ou 4 rodadas seguidas sem sair da tela.
+
+### Aviso de teclado físico ausente (`/sem-teclado`)
+
+O curso é só para teclado físico. No celular e no tablet, o app abre normal, mas a checagem
+do teclado e o treino não: no lugar deles aparece o aviso "Opa, cadê o teclado?".
+
+| Aparelho | O que acontece ao tentar treinar |
+|---|---|
+| Computador ou notebook | Nada muda: o aviso nem aparece |
+| Celular ou tablet | Aviso, com **Ver os módulos do curso** e **Copiar link pro computador** |
+| Apertou uma tecla de verdade no aviso | Segue para a checagem do layout e, depois dela, para o treino |
+
+- **Como descobre:** o navegador não diz se há teclado. O app pergunta se o jeito principal de
+  apontar é o dedo (`pointer: coarse`) e, se for, espera uma tecla com posição (`event.code`).
+  O teclado da tela do celular não manda essa posição. O tamanho da janela não conta.
+- **Quem decide é o router:** cada rota diz em `meta.precisaTeclado` se precisa de um teclado
+  `'fisico'` ou já `'conferido'` (com a checagem feita). Os jogos e o teste vão usar o mesmo campo.
+- **Notebook com tela de toque:** alguns se apresentam como tablet, principalmente no Firefox
+  do Windows. Basta apertar uma tecla, e depois da checagem o aviso não volta.
+- **Privacidade:** a tela só confere **se** chegou uma tecla. Não olha nem guarda qual foi.
+
+#### Ver o aviso no PC
+
+No Chrome ou no Edge, abra o app, aperte `F12` e depois `Ctrl + Shift + M`, escolha um
+celular na lista do topo e recarregue a página. Se você já fez a checagem do teclado neste
+navegador, o aviso não aparece: use uma janela anônima.
+
+#### Ver num celular de verdade
+
+Com o PC e o celular no mesmo Wi-Fi, rode `npx vite --host` dentro de `frontend/` (no lugar do
+`npm run dev`) e abra no celular o endereço que aparece em **Network**. Se o Windows perguntar,
+permita o acesso em redes privadas. Nesse endereço, que não tem HTTPS, o navegador não deixa
+copiar o link, então a tela mostra o endereço por escrito.
 
 ### Checagem do teclado (`/checar-teclado`)
 
@@ -433,7 +467,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
 | Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
 | Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
-| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada |
+| Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada; em celular, a checagem e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
@@ -442,12 +476,13 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois |
+| Teclado | `SemTecladoView.spec.ts`, `fisico.spec.ts` | Aviso no celular, tecla de verdade libera, teclado da tela não, copiar o link |
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
 | Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |
 | Teclado | `abnt2.spec.ts`, `dedos.spec.ts` | O desenho tem as mesmas teclas, e cada uma o mesmo dedo, da tabela `tecla` do banco |
 | Teclado | `TecladoVirtual.spec.ts`, `MaoDesenhada.spec.ts` | Cor por dedo, teclas apagadas, destaque, dedos por cima das teclas |
 | Teclado | `EscolhaMaos.spec.ts`, `maos.spec.ts` (store) | As três posições das mãos, e a escolha salva |
-| Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; sem checagem, `/treino` desvia |
+| Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; se dá para treinar neste aparelho; sem checagem, `/treino` desvia |
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
 | Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3 |
@@ -554,6 +589,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
+| O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |
 | `ç` ou acento aparecem estranhos (`Ã§`) no terminal do MySQL | Faltou `--default-character-set=utf8mb4` no comando. O dado no banco está certo. |

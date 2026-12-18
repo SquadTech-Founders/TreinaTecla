@@ -11,6 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
 import { nomeTecla } from '@/motor'
+import { rotaDepois } from '@/router/depois'
 import { useTecladoStore } from '@/stores/teclado'
 import { layoutPelaTecla, TECLA_DA_CHECAGEM, type Layout } from '@/teclado/checagem'
 
@@ -68,17 +69,12 @@ async function aoApertar(evento: KeyboardEvent) {
   }
 }
 
-/** Para onde ir depois: a tela que pediu a checagem (?depois=treino) ou a Jornada. */
-const destino = computed(() => {
-  const { depois } = route.query
-  return typeof depois === 'string' && router.hasRoute(depois) ? depois : 'jornada'
-})
-
 function continuar() {
   if (!layout.value) return
   teclado.guardar(layout.value)
+  // Vai para a tela que pediu a checagem (?depois=treino) ou para a Jornada.
   // replace: o botão Voltar do navegador não cai de novo na checagem
-  router.replace({ name: destino.value })
+  router.replace({ name: rotaDepois(router, route, 'jornada') })
 }
 
 /** Os três cartões: o que já foi conferido. */

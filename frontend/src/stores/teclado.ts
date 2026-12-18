@@ -1,11 +1,14 @@
-// O layout do teclado, descoberto na checagem (tela /checar-teclado).
+// O que o app sabe do teclado da pessoa. O router consulta antes de abrir o treino.
 //
-// Fica salvo no localStorage deste navegador: a checagem acontece uma vez só,
-// antes do primeiro treino (o router cuida disso).
+// - Tem teclado físico? No computador, sim. Num celular ou tablet, só depois de uma tecla
+//   apertada na tela /sem-teclado.
+// - Qual é o layout? Descoberto na checagem (/checar-teclado), uma vez só: fica salvo no
+//   localStorage deste navegador.
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import type { Layout } from '@/teclado/checagem'
+import { telaDeToque } from '@/teclado/fisico'
 
 /** Chave no localStorage. */
 export const CHAVE_TECLADO = 'treinatecla.teclado'
@@ -33,5 +36,17 @@ export const useTecladoStore = defineStore('teclado', () => {
     }
   }
 
-  return { layout, guardar }
+  /** Uma tecla de verdade foi apertada na tela do aviso. Vale até fechar a aba. */
+  const teclaFisicaVista = ref(false)
+
+  /** Quem já fez a checagem apertou uma tecla de verdade nela: não vê o aviso de novo. */
+  function temTecladoFisico(): boolean {
+    return layout.value !== null || teclaFisicaVista.value || !telaDeToque()
+  }
+
+  function marcarTeclaFisica() {
+    teclaFisicaVista.value = true
+  }
+
+  return { layout, guardar, temTecladoFisico, marcarTeclaFisica }
 })

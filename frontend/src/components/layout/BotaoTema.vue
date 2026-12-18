@@ -23,7 +23,7 @@ const rotulo = computed(() => (temaStore.tema === 'escuro' ? 'Tema claro' : 'Tem
     >
       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
     </svg>
-    {{ rotulo }}
+    <span class="rotulo">{{ rotulo }}</span>
   </button>
 </template>
 
@@ -51,5 +51,23 @@ const rotulo = computed(() => (temaStore.tema === 'escuro' ? 'Tema claro' : 'Tem
 svg {
   width: 18px;
   height: 18px;
+}
+
+/* Celular: só o desenho da lua. O texto some da tela, mas o leitor de tela continua lendo */
+@media (max-width: 640px) {
+  .botao-tema {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 </style>
