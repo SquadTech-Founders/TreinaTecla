@@ -30,3 +30,11 @@ logs/
 
 # --- Node (qualquer pasta com package.json) ---------------------------------
 node_modules/
+
+# --- Python (ferramentas/) --------------------------------------------------
+__pycache__/
+.pytest_cache/
+.venv/
+# Dicionário VERO baixado pelo importador e o relatório dos testes do CI
+ferramentas/vocabulario/.cache/
+ferramentas/vocabulario/relatorios/

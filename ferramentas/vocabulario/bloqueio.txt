@@ -1,0 +1,118 @@
+# ===========================================================================
+# bloqueio.txt: palavras que NUNCA entram no vocabulário do TreinaTecla
+# ---------------------------------------------------------------------------
+# O importador tira estas palavras mesmo que estejam no wordfreq e no
+# dicionário. Palavra bloqueada nem chega ao banco (DEC-150).
+#
+# Formato: palavras separadas por espaço ou quebra de linha, sempre em
+# minúsculas e exatamente como aparecem. Cada forma conta separado: bloquear
+# "safada" não bloqueia "safado". O # começa um comentário. Palavra repetida
+# ou fora do formato faz o importador parar e dizer a linha.
+#
+# Regra de corte: moderada (DEC-147). Sai palavrão, xingamento, ofensa a grupo,
+# gíria sexual e o duplo sentido de gíria (pinto, rola, pica). Fica palavra do
+# dia a dia com outro sentido (pau, comer, vaca, galinha, burro, macaco), termo
+# neutro (sexo, sexual) e palavra de identidade (gay, lésbica, negro).
+# Também saem drogas e suicídio (DEC-156). Estrangeirismo que o dicionário
+# aceita e o Brasil usa fica (flash, hall, show, internet: DEC-155); sai só a
+# palavra que aparece porque o texto em volta era de outra língua (the, are).
+#
+# Mexeu aqui? Rode o importador de novo (README.md desta pasta) e faça o commit
+# do bloqueio.txt junto com o R__vocabulario.sql.
+# ===========================================================================
+
+# --- Palavrões e grosserias --------------------------------------------------
+
+bosta bostas cacete cacetes caga cagada cagadas cagando cagar cagou caralho
+caralhos cocó cocô cu cus cuzão foda fodam fodas fode fodendo foder fodeu
+fodida fodidas fodido fodidos merda merdas merdinha mija mijando mijar mijei
+mijo mijou peido peidos porra porrada porradas porras porreiro pum puta
+putaria putas puto putos xixi
+
+# --- Conotação sexual: gíria, duplo sentido de gíria e termo explícito -------
+
+anal ânus bunda bundão bundas bundinha camisinha camisinhas chupa chupada
+chupando chupar chupou clitóris cona ejaculação ereção erótica eróticas
+erótico eróticos erotismo esperma espermatozoides estuprada estuprador
+estupradores estuprar estupro estupros estuprou excitada excitado fetiche
+gostosa gostosas gostoso gostosos goza gozada gozam gozando gozar gozo gozou
+incesto masturbação masturbando masturbar orgasmo orgasmos orgia pedofilia
+pênis pica picas pila pinto pintos piranha piranhas piroca playboy porno
+pornô pornografia pornográfica pornográficas pornográfico pornográficos
+pornôs prostituta prostitutas punheta rola rolas sacana sacanagem safada
+safadão safadas safadinha safadinho safado safados sêmen sexy siririca
+suruba tarada tarado tesão testículos tetas transa transando transar transou
+vagina vaginal vibrador xoxota
+
+# --- Xingamentos e ofensas, inclusive a grupos de pessoas --------------------
+
+arrombada arrombado babaca babacas bicha bichas boiola corno cornos cretina
+cretino cretinos desgraçada desgraçado desgraçados escroto escrotos estúpida
+estúpidas estúpido estúpidos gaja gajas idiota idiotas idiotice imbecil
+imbecis mongol negão otária otário otários retardada retardado retardados
+sapatão vadia vadias vagabunda vagabundas vagabundo vagabundos veado veados
+viado viados
+
+# --- Nomes próprios que o dicionário aceita em minúscula ---------------------
+
+abi abraão ada adam adão áfrica alagoas alpes amanda amazonas amazônia amir
+andes angola antônio arão armênia ásia austrália babi bali barcelona barém
+bauru belém bélgica bernardo beto bia bianca bibi bira boeing braga brasil
+brasília bruna bruno buda caim cali califórnia camila camões carolina
+catarina ceará cecília césar chile china comores cris cristina cristo
+croácia dana didi dilma dina dora duda einstein emília emílio eritreia eros
+eslováquia eva fifa filipe filipinas frança francisco gabão gael gaia gâmbia
+gaza goa goiás guarulhos gugu guiana guilherme guiné gus guto hari helena
+henry iara indonésia irã irão irene irlanda isa isabel isabela israel itu
+jamaica jana jane japão java jesus joana joão jonas jordânia jorge jucá
+juliana jundiaí lana lane laos laura leandro lena lesoto letícia libéria
+líbia lila lili lina lino lis lisa lisboa lituânia lívia liza londrina luana
+luca lucas lúcia lugo luís lula lulu luna luzia macau macedônia maceió
+madagáscar madalena maia malásia maldivas mali malu manaus manu manuel mara
+maradona maranhão márcio mari maria mariana marrocos marta mateus mauritânia
+melo mena miami micronésia miguel milo mimi moçambique moisés moldávia momo
+moscou nair namíbia nani nara nepal nero nico nilo nina noé noel noruega
+nuno olga otis paco paim panamá pará paraná patrícia paul paula paulo pedro
+pepe pequim pernambuco pete piauí piracicaba polônia portland rafa rami rana
+raquel rebeca regina renato reyes ricardo rita roberto rodrigo rose ruanda
+rui rute salomão sama sebastião senegal sérvia severino sião sidi sílvia
+síria sita sofia sora sudão suécia suíça tata tatá tejo teresa tete tião
+tico tina titi tito tocantins togo tomé tonga torá turquia ucrânia valentina
+vanessa vasco vaticano vicente vigo weber zâmbia zé zoe zola
+
+# --- Siglas, abreviações, letras soltas e sons que não são palavra -----------
+
+ab abc abe abr abu ad ade adi ado ahn ão apa aria ati atm az bá bel bi bio
+bios blá boo cade cê chi chu cia co cri csi dai efe eh eia emi es eta etc
+evo exmo fan faze fê fev fi fies fu gap geo grã gu hã han ica id ide iê ilê
+ips irma ita iva jan ji jó jul jun juri lage lai lao lho lu ma mai mi min
+mio mo moi mor mu mui neo net ni nov obi oc ola om ota pal pi pie psi pu quo
+rá re rom séc sera sia sic sô sor sta sub sui sus ta tai tao tas tás tau té
+tê tos tris uh uri vu xi yin
+
+# --- Pedaços de palavra: só existem com hífen (fazê-lo, usá-la) --------------
+
+abandoná aceitá acessá acompanhá ajudá alcançá amá apoiá apresentá aproveitá
+atacá atendê beijá buscá chamá colocá combatê compartilhá conhecê conquistá
+controlá convencê convidá defendê deixá derrotá detê dizê enfrentá ensiná
+entendê entregá enviá evitá expulsá fazê fechá guardá identificá la las levá
+libertá lo localizá los mantê matá mudá pegá perdê prendê processá protegê
+publicá recebê reconhecê removê representá resolvê salvá tirá tocá tomá
+torná transformá tratá trazê usá utilizá vendê visitá
+
+# --- Temas pesados: drogas e suicídio (DEC-156) ------------------------------
+
+cocaína crack drogada drogadas drogado drogados ecstasy maconha maconheiro
+maconheiros ópio overdose suicida suicidado suicidam suicidar suicidaram
+suicidas suicídio suicídios suicidou
+
+# --- Outra língua: palavra que só aparece porque o texto em volta era estrangeiro ---
+
+afa ago agra alá apex are asia ava axe babe baja bale bane bang bin cafe
+cape cave choi core cosa date del deli die does doo dum el esto eve far fate
+file fine fox gabe gale gate gear glam gone gore ha here hua ice in iris is
+kung lie lies loca loco made male mani mare mine mom nai nine noir non opus
+oque oro out pan pat per peri pero pina pine plus poco pole poli pool pope
+pras pre pros qui rate reno rex rice ride rojo rue rule sada safe sage sega
+sets shop sine situ sosa soto soul spin sue tape tate tava tear tele tera to
+too tops tori tri tube una uno urca us uses val var vita von yang zone

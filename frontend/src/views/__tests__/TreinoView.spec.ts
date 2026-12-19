@@ -3,19 +3,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { montarNaRota } from '@/__tests__/montar'
 import { teclar } from '@/__tests__/teclado'
-import { ETAPAS } from '@/motor/__tests__/dados'
+import type { Vocabulario } from '@/api/vocabulario'
+import { mascaraDasTeclas } from '@/curso/vocabulario'
+import { ETAPAS, PALAVRAS_EXEMPLO } from '@/motor/__tests__/dados'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TreinoView from '../TreinoView.vue'
 
 enableAutoUnmount(afterEach)
 
-/** A API de mentira devolve o contrato de verdade (os 5 módulos). */
+/** Um vocabulário pequeno, só com palavras da linha central, no formato da API. */
+const VOCABULARIO: Vocabulario = {
+  versao: 'teste',
+  total: PALAVRAS_EXEMPLO.length,
+  palavras: PALAVRAS_EXEMPLO.map((texto) => ({ texto, mascara: mascaraDasTeclas(texto), zipf: 4 })),
+}
+/** As do vocabulário que só usam A, S, D e F: as únicas que o módulo 1 pode mostrar. */
+const DO_MODULO_1 = PALAVRAS_EXEMPLO.filter((texto) => /^[asdf]+$/u.test(texto))
+
+/** A API de mentira devolve o contrato de verdade (os 5 módulos) e o vocabulário acima. */
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem(CHAVE_TECLADO, 'abnt2') // já passou pela checagem do teclado
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async () => new Response(JSON.stringify(ETAPAS))),
+    vi.fn<typeof fetch>(async (endereco) => {
+      const corpo = String(endereco) === '/api/vocabulario' ? VOCABULARIO : ETAPAS
+      return new Response(JSON.stringify(corpo))
+    }),
   )
 })
 afterEach(() => {
@@ -41,7 +55,26 @@ describe('TreinoView', () => {
     expect(wrapper.get('h1').text()).toBe('Módulo 1 · ASDF (mão esquerda) — Treino')
     expect(texto().split(' ')).toHaveLength(30)
     expect(texto()).toMatch(/^[asdf ]+$/)
-    expect(wrapper.findAll('.item.motor')).toHaveLength(30) // sem vocabulário até a H10
+  })
+
+  it('usa as palavras reais do vocabulário que o módulo 1 libera (H10)', async () => {
+    const { wrapper } = await montarTreino()
+    expect(fetch).toHaveBeenCalledWith('/api/vocabulario')
+
+    const palavras = wrapper.findAll('.item:not(.motor)').map((item) => item.text())
+    expect(palavras.length).toBeGreaterThan(0)
+    expect(DO_MODULO_1).toEqual(expect.arrayContaining(palavras))
+    // O F só aparece em "fada" e "fadas": tecla com menos de 3 palavras ganha exercício motor
+    expect(wrapper.findAll('.item.motor').length).toBeGreaterThan(0)
+  })
+
+  it('sem palavra liberada nenhuma, a rodada inteira é exercício motor (RN12)', async () => {
+    vi.mocked(fetch).mockImplementation(async (endereco) => {
+      const vazio: Vocabulario = { versao: 'vazio', total: 0, palavras: [] }
+      return new Response(JSON.stringify(String(endereco) === '/api/vocabulario' ? vazio : ETAPAS))
+    })
+    const { wrapper } = await montarTreino()
+    expect(wrapper.findAll('.item.motor')).toHaveLength(30)
   })
 
   it('avisa que está gravando, e pausa e continua pelo cabeçalho', async () => {
@@ -127,6 +160,16 @@ describe('TreinoView', () => {
     }
     expect([...niveis]).toEqual(['1', '2', '3'])
     expect(wrapper.find('.escolha').exists()).toBe(false) // sem mãos, não há o que escolher
+  })
+
+  it('vocabulário fora do ar: mostra o mesmo aviso da API', async () => {
+    vi.mocked(fetch).mockImplementation(async (endereco) =>
+      String(endereco) === '/api/vocabulario'
+        ? new Response('', { status: 500 })
+        : new Response(JSON.stringify(ETAPAS)),
+    )
+    const { wrapper } = await montarTreino()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Opa, a API não respondeu')
   })
 
   it('API fora do ar: mostra o aviso e "Tentar de novo" monta o treino', async () => {

@@ -13,7 +13,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
 **H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2), a **H08**
 (teclado colorido por dedo, mãos e ajuda visual), a **H09** (aviso de teclado físico
-ausente) e a **H11** (Módulo 0 e "Papo reto antes de começar") prontas.
+ausente), a **H11** (Módulo 0 e "Papo reto antes de começar") e a **H10** (vocabulário
+de palavras reais e `GET /api/vocabulario`) prontas.
 
 ---
 
@@ -25,9 +26,9 @@ TreinaTecla/
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
-│     ├─ curso/         Conteúdo das aulas que não passa pelo motor (hoje, o Módulo 0)
+│     ├─ curso/         Conteúdo das aulas que não passa pelo motor (o Módulo 0) e o filtro do vocabulário
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
-│     ├─ api/           Funções que chamam a API (ex.: etapas.ts → GET /api/etapas)
+│     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
@@ -37,9 +38,11 @@ TreinaTecla/
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
 │     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado, a posição das mãos e o começo do curso
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
-│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos)
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais)
-├─ .github/workflows/   ci.yml: o CI (build e testes do frontend e do backend a cada PR)
+│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos e vocabulário)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, R__vocabulario gerada)
+├─ ferramentas/
+│  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
+├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
 ├─ docker-compose.yml   Banco MySQL 8.4 de desenvolvimento, rodando no Docker
 ├─ .editorconfig        Mesmo estilo de arquivo em qualquer editor
 ├─ .gitattributes       Fins de linha (LF) e binários
@@ -241,8 +244,9 @@ com o cursor numa letra **que não seja A nem E**, aperte:
 | `´` e depois espaço | Saiu ´, mas aqui é ... |
 | `´` e depois a letra pedida | O cursor anda, e a letra fica com o risco de erro |
 
-Por enquanto a tela de treino mostra só exercício motor do módulo 1: as palavras reais chegam com
-o vocabulário (H10), e o progresso some ao sair da tela até existir o modo convidado (H17).
+A tela de treino mostra as palavras reais do módulo 1 (veja [Vocabulário](#vocabulário-ferramentasvocabulario)),
+com exercício motor para a tecla que tem pouca palavra. O progresso some ao sair da tela até
+existir o modo convidado (H17).
 
 ### Onboarding e Módulo 0 (`/papo-reto` e `/modulo-0`)
 
@@ -275,6 +279,49 @@ Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Mód
 - **Para ver de novo do zero:** abra uma janela anônima, ou apague essas chaves no F12
   (Application, Local Storage).
 
+### Vocabulário (`ferramentas/vocabulario/`)
+
+As palavras do curso são de verdade, e nenhuma pede tecla que o aluno ainda não aprendeu (RN01).
+A lista sai de uma regra só (doc 01 §12.1):
+
+```
+palavra do wordfreq  →  que o dicionário VERO aceita  →  e que não está na lista de bloqueio
+```
+
+| Etapa | O que faz |
+|---|---|
+| Frequência | Palavras do português no **wordfreq 3.1.1**, com Zipf de 3 para cima (uma vez a cada milhão de palavras). Abaixo disso entra palavra que ninguém conhece |
+| Formato | Só minúsculas, letras do ABNT2 e os acentos; 2 letras ou mais, com vogal (tira `kg`, `km`) |
+| Dicionário | Só fica o que o **VERO** (o corretor do LibreOffice) aceita: sai `the`, `vc`, `nao` |
+| Bloqueio | `bloqueio.txt`: palavrão, xingamento, ofensa, gíria sexual, drogas e suicídio, nome próprio, sigla, pedaço de palavra (`usá`, de `usá-lo`) e palavra que só aparece por causa de texto em outra língua (`are`, `too`). Regra moderada: `pau`, `vaca` e `sexo` ficam, e estrangeirismo do dia a dia também (`flash`, `show`, `internet`) |
+
+Resultado: **25.880 palavras**. A linha central libera 43, e o módulo 1 já tem 10 (`da`, `as`,
+`das`, `asa`, `asas`, `dada`, `dadas`, `fada`, `fadas`, `assada`). O J e o K quase não têm
+palavra: o treino completa com exercício motor (doc 01 §12.3).
+
+Como a lista chega ao aluno:
+
+```
+importar.py ──► R__vocabulario.sql ──► Flyway ──► tabela palavra ──► GET /api/vocabulario ──► navegador
+ (só quando      (no repositório)     (sobe com   (máscara de       (ETag + gzip:             (filtra pela
+  muda a lista)                        a API)      bits, Zipf)       ~250 KB, 304 se igual)    máscara)
+```
+
+- **Máscara de bits:** cada tecla é um bit (tabela `tecla`) e cada palavra guarda a soma dos bits
+  que exige, contando a tecla morta do acento e o Shift. O navegador transforma as teclas já
+  ensinadas em outra máscara, e a RN01 vira uma conta: `(mascara & ~liberadas) === 0`
+  (`frontend/src/curso/vocabulario.ts`). É a mesma conta do SQL.
+- **Migração repetível (`R__`):** o Flyway roda o `R__vocabulario.sql` de novo sempre que o
+  conteúdo dele muda. É a única exceção à regra "migração aplicada nunca é editada", e só porque
+  o arquivo é **gerado** pelo importador (DEC-148): ninguém edita à mão, e o CI confere.
+- **Deploy:** o servidor não precisa de Python. O `R__vocabulario.sql` vai no `.jar`, e o Flyway
+  aplica quando a API sobe, igual no PC.
+- **Mudar o vocabulário** (bloquear uma palavra, mudar o corte): veja o
+  [`ferramentas/vocabulario/README.md`](ferramentas/vocabulario/README.md).
+- **Licenças:** wordfreq (dados CC BY-SA 4.0, Robyn Speer) e VERO (LGPLv3 / MPL). Cada palavra
+  guarda a origem (`wordfreq 3.1.1 + VERO 5cf23af`), e a lista segue a CC BY-SA 4.0 (DEC-045).
+  Os créditos vão para a página Sobre (H37).
+
 ## Versões (confirmadas em 10/12/2026)
 
 | Ferramenta | Versão | Observação |
@@ -292,7 +339,9 @@ Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Mód
 | Maven | via Maven Wrapper | Não precisa instalar: o `mvnw` baixa a versão certa |
 | MySQL | 8.4 LTS | Imagem `mysql:8.4` no Docker (sempre a última correção da linha 8.4) |
 | Docker Desktop | atual | Obrigatório para o banco e para os testes do backend |
-| CI (GitHub Actions) | Ubuntu 26.04 | Com Node 24 e Java 21 (Temurin), os mesmos do PC. Definido em `.github/workflows/ci.yml` |
+| Python | 3.12 ou mais novo | **Só para o importador de vocabulário** (`ferramentas/`). O app não usa Python |
+| wordfreq / spylls | 3.1.1 / 0.1.7 | Travados no `ferramentas/vocabulario/requirements.txt` (H10) |
+| CI (GitHub Actions) | Ubuntu 26.04 | Com Node 24, Java 21 (Temurin) e Python 3.13. Definido em `.github/workflows/ci.yml` |
 
 ## Pré-requisitos (Windows)
 
@@ -300,6 +349,7 @@ Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Mód
 - Node.js 24 LTS
 - JDK 21 (Eclipse Temurin) com `JAVA_HOME` apontando para ele
 - Docker Desktop **aberto** (o ícone da baleia na bandeja precisa estar parado, sem animação)
+- Python 3.12+ **só se for mexer no vocabulário** (o app roda sem ele)
 
 Confira no terminal:
 
@@ -343,10 +393,13 @@ algo como:
 ```
 Migrating schema `treinatecla` to version "1 - estrutura"
 Migrating schema `treinatecla` to version "2 - dados iniciais"
-Successfully applied 2 migrations to schema `treinatecla`, now at version v2
+Migrating schema `treinatecla` with repeatable migration "vocabulario"
+Successfully applied 3 migrations to schema `treinatecla`, now at version v2
 ```
 
-Nas próximas vezes aparece `Schema `treinatecla` is up to date. No migration necessary.`
+O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v2") e
+roda de novo só quando o arquivo muda. Nas próximas vezes aparece
+`Schema `treinatecla` is up to date. No migration necessary.`
 
 Para conferir se a API está de pé e falando com o banco, abra
 http://localhost:8080/actuator/health. A resposta deve ter `"status":"UP"` e,
@@ -405,6 +458,9 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 | Método e rota | O que devolve |
 |---|---|
 | `GET /api/etapas` | Os módulos do curso, na ordem, com os parâmetros de cada um |
+| `GET /api/vocabulario` | O vocabulário validado inteiro, com a versão (H10) |
+
+### `GET /api/etapas`
 
 Exemplo (um item da lista):
 
@@ -432,6 +488,39 @@ Exemplo (um item da lista):
 O contrato completo (os 5 módulos) fica em
 `backend/src/test/resources/contratos/etapas.json`, e um teste confere a resposta
 da API contra ele.
+
+### `GET /api/vocabulario`
+
+```json
+{
+  "versao": "192cbe46b20536d8",
+  "total": 25880,
+  "palavras": [
+    { "texto": "de", "mascara": 24, "zipf": 7.68 },
+    { "texto": "que", "mascara": 1114128, "zipf": 7.44 }
+  ]
+}
+```
+
+- `palavras`: da mais comum para a menos comum; no empate, em ordem alfabética.
+- `mascara`: soma de `1 << bit` das teclas que a palavra exige (`de` = d, bit 3, + e, bit 4 = 24).
+- `versao`: muda sempre que alguma palavra muda. Vai também no cabeçalho `ETag`.
+- **Cache:** a resposta vem com `Cache-Control: no-cache` e `ETag: W/"<versao>"`. O navegador
+  guarda a cópia e pergunta antes de usar: se nada mudou, a API responde **304** sem corpo.
+- **gzip:** são uns 1,3 MB de JSON, que vão comprimidos (uns 250 KB) para quem aceita gzip.
+
+Para ver o 304 e o gzip no PowerShell (com a API de pé; é o `curl.exe` que vem com o Windows):
+
+```powershell
+# 1) Primeira vez: 200, com o ETag e "Content-Encoding: gzip"
+curl.exe -s -o NUL -D - -H "Accept-Encoding: gzip" http://localhost:8080/api/vocabulario
+
+# 2) Mande o ETag de volta: 304, sem corpo. O --% faz o PowerShell passar as aspas do jeito que
+#    estão (sem ele, o PowerShell 5.1 come as aspas e a API nem reconhece o ETag)
+curl.exe --% -s -o NUL -D - -H "If-None-Match: W/\"192cbe46b20536d8\"" http://localhost:8080/api/vocabulario
+```
+
+A versão `192cbe46b20536d8` é a deste vocabulário: no seu PC tem que dar a mesma.
 
 ## Banco de dados
 
@@ -471,6 +560,20 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
 `backend/src/main/resources/db/migration` com a próxima versão (`V3__descricao.sql`).
+A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
+quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
+importador.
+
+**Quantas palavras tem o vocabulário?**
+
+```sql
+SELECT COUNT(*) FROM palavra;
+-- As palavras da linha central (RN01 pela máscara de bits):
+SELECT texto FROM palavra
+WHERE (mascara_teclas & ~(SELECT BIT_OR(1 << bit) FROM tecla
+                          WHERE simbolo IN ('a','s','d','f','g','h','j','k','l','ç',' '))) = 0
+ORDER BY zipf DESC;
+```
 
 ## Como testar
 
@@ -490,15 +593,24 @@ npm run lint       # Oxlint + ESLint
 
 # Igual ao CI: testes + o .jar
 .\mvnw.cmd verify
+
+# Ferramentas (dentro de ferramentas/vocabulario/, com o Python 3.12+ e o requirements.txt)
+python -m pytest testes        # testes das regras do importador
+python importar.py --conferir  # o R__vocabulario.sql está em dia?
 ```
 
 O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 e V2 aplicadas, teclas, módulos, `c` ≠ `ç`, RN01 pela máscara de bits |
+| Backend | `MigracoesTests` | V1, V2 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç` |
 | Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
+| Backend | `VocabularioRegrasTests` | Critério da H10, sobre as ~26 mil palavras: máscara de cada uma recalculada do zero em Java, RN01 módulo por módulo (conta de bits no MySQL = conferência letra por letra), nenhuma palavra da lista de bloqueio no banco, origem registrada |
+| Backend | `VocabularioControllerTests` | `GET /api/vocabulario` de ponta a ponta: todas as ativas, ordem, máscara, ETag fraco, `no-cache`, 304 com a mesma versão |
+| Backend | `VocabularioMapperTests` | Versão do vocabulário: igual para o mesmo conteúdo, outra para qualquer mudança; sem banco |
+| Ferramentas | `test_regras.py` | Teclas de cada caractere (acento e Shift), máscara, formato, leitura da V2 e do bloqueio, ordem da seleção, SQL gerado |
+| Frontend | `vocabulario.spec.ts` (`curso/`) | Bit de cada tecla igual ao da tabela `tecla`; RN01 pela máscara igual à conferência letra por letra no vocabulário inteiro, em cada módulo |
 | Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
 | Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
 | Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
@@ -508,7 +620,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
-| Treino | `TreinoView.spec.ts` | Rodada de 30 itens, números ao vivo, resumo, nova rodada, API fora do ar |
+| Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois (papo reto no começo; a tela pedida ao refazer) |
 | Módulo 0 | `Modulo0View.spec.ts` | As três partes: F e J, a casa de cada dedo e o teste; só conclui depois do teste; checklist da postura nas três (critério da H11) |
 | Módulo 0 | `TesteDaCasa.spec.ts`, `modulo0.spec.ts` | Tecla acesa e dedo, certo e errado pela posição, Tab e Shift de fora, nada sem foco; nenhuma tecla duas vezes seguidas |
@@ -579,13 +691,14 @@ a cada PR e a cada commit que chega na `main`.
 |---|---|---|
 | **Frontend** | `npm ci`, testes (Vitest), `npm run build`, Oxlint e ESLint **sem** `--fix`, Prettier em modo conferência | Teste quebrado, erro de tipo, problema de lint (aviso também conta) ou arquivo fora do padrão do Prettier |
 | **Backend** | Baixa o Maven do wrapper (até 5 tentativas) e roda `./mvnw verify`: compila, roda os testes num MySQL 8.4 descartável (Testcontainers) e gera o `.jar` | Erro de compilação, teste quebrado ou o Maven Central recusou o download do Maven 5 vezes seguidas |
-| **Resultado dos testes** | Junta os relatórios dos dois lados e publica no PR | Nenhum relatório encontrado (os dois lados quebraram antes dos testes) |
+| **Ferramentas** | Instala o Python 3.13 e o `requirements.txt`, roda os testes do importador (pytest) e `python importar.py --conferir` | Teste quebrado, ou o `R__vocabulario.sql` diferente do que o importador gera (alguém mudou o `bloqueio.txt` sem rodar o importador, ou editou o SQL à mão) |
+| **Resultado dos testes** | Junta os relatórios das três partes e publica no PR | Nenhum relatório encontrado (tudo quebrou antes dos testes) |
 
 ### Onde ver o resultado
 
-- **No PR, na lista de checks:** `CI / Frontend` e `CI / Backend` (verde ou vermelho) e os
-  checks **Testes do frontend** e **Testes do backend**, com a contagem
-  (ex.: `51 tests run, 51 passed, 0 skipped, 0 failed`).
+- **No PR, na lista de checks:** `CI / Frontend`, `CI / Backend` e `CI / Ferramentas` (verde ou
+  vermelho) e os checks **Testes do frontend**, **Testes do backend** e **Testes das
+  ferramentas**, com a contagem (ex.: `51 tests run, 51 passed, 0 skipped, 0 failed`).
 - **No PR, no comentário do `github-actions`:** a tabela com os testes de cada lado
   e, se algo falhou, o nome do teste. O mesmo comentário é atualizado a cada push.
 - **Na aba Files changed do PR:** o teste que falhou aparece marcado na linha do código.
@@ -605,6 +718,10 @@ npx prettier --check --experimental-cli src/
 
 # Backend (dentro de backend/, com o Docker Desktop aberto)
 .\mvnw.cmd verify
+
+# Ferramentas (dentro de ferramentas/vocabulario/)
+python -m pytest testes
+python importar.py --conferir
 ```
 
 ### Proteção da `main`
@@ -612,7 +729,7 @@ npx prettier --check --experimental-cli src/
 Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção da main"):
 
 - mudança na `main` só por PR (sem aprovação obrigatória: por enquanto, o projeto tem um dono só);
-- os checks `Frontend` e `Backend` precisam estar verdes para o merge;
+- os checks `Frontend`, `Backend` e `Ferramentas` precisam estar verdes para o merge;
 - só **Squash and merge**: um commit por história na `main`;
 - ninguém apaga a `main` nem reescreve o histórico dela (force push).
 
@@ -637,6 +754,10 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | PR mostra **Testes do frontend** (ou do backend) com `0 ran` | Aquele lado quebrou antes dos testes (no `npm ci` ou na compilação, por exemplo). Abra o job vermelho na aba Checks e veja o primeiro passo que falhou. |
 | Botão de merge bloqueado (`Required statuses must pass`) | Algum check obrigatório está vermelho ou ainda rodando. Espere ou corrija e faça push de novo. |
 | CI: job **Backend** vermelho com `wget: Failed to fetch .../apache-maven-...` | O Maven Central recusou o download do Maven (ele limita os acessos vindos das máquinas do GitHub). O CI já tenta 5 vezes; se mesmo assim falhar, espere uns minutos e clique em **Re-run failed jobs** na execução vermelha. Não é erro no código. |
+| CI: job **Ferramentas** vermelho com `R__vocabulario.sql está diferente do que o importador gera` | O `bloqueio.txt` (ou o `config.py`) mudou e o importador não rodou, ou alguém editou o SQL à mão. Rode `python importar.py` dentro de `ferramentas/vocabulario/` e faça o commit do `R__vocabulario.sql`. |
+| `python` não é reconhecido, ou abre a Microsoft Store | O Python não está instalado (ou o atalho da Store está na frente). Instale o Python 3.12+ do python.org marcando **Add python.exe to PATH**, ou use `py` no lugar de `python`. |
+| Importador: `O wordfreq instalado é o ...` | Outra versão do wordfreq dá outro vocabulário. Rode `python -m pip install -r requirements.txt` dentro de `ferramentas/vocabulario/` (de preferência num `.venv`). |
+| Importador: `chegou diferente do esperado (SHA-256 não bate)` | O arquivo do VERO baixado não é o do commit travado (rede cortou no meio, ou proxy). Rode de novo; nada foi gravado. |
 | CI: `The action mikepenz/action-junit-report ... is not allowed` | A organização só aceita actions do GitHub. Em **Settings → Actions → General** da organização, permita actions de terceiros (ou só essa). |
 
 ## Padrão de commits
