@@ -5,17 +5,20 @@
 // registra a sessão: as teclas fracas desta rodada puxam a próxima. Treino nunca
 // aprova (DEC-010).
 //
-// Ainda falta, cada coisa na sua história: palavras reais (H10), o caminho
-// aula → treino → teste (H12) e salvar o progresso (H17). Por isso todo mundo
-// começa no módulo 1 e o estado do aluno some ao sair da tela.
+// As palavras são as reais do vocabulário (H10), só as que o módulo já libera.
+// Ainda falta, cada coisa na sua história: o caminho aula → treino → teste
+// (H12) e salvar o progresso (H17). Por isso todo mundo começa no módulo 1 e o
+// estado do aluno some ao sair da tela.
 import { computed, onMounted, shallowRef, ref, useTemplateRef } from 'vue'
 
 import { listarEtapas } from '@/api/etapas'
+import { buscarVocabulario, type PalavraDoVocabulario } from '@/api/vocabulario'
 import AvisoApi from '@/components/AvisoApi.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
+import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
 import {
   CONFIG_PADRAO,
@@ -32,9 +35,6 @@ import {
   type NivelAjuda,
   type ResultadoSessao,
 } from '@/motor'
-
-/** Vocabulário liberado: vazio até a H10. Sem palavras, o motor gera só exercício motor (RN12). */
-const PALAVRAS: readonly string[] = []
 
 /** Antes disso o PPM ainda pula demais para dizer alguma coisa. */
 const MIN_CARACTERES_PPM = 10
@@ -61,6 +61,8 @@ const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
 // shallowRef: o motor devolve tudo novo a cada passo, não precisa ser reativo por dentro
 const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
 const estado = shallowRef(criarEstado())
+/** O vocabulário inteiro da API. Cada rodada usa só as palavras com teclas já ensinadas (RN01). */
+const vocabulario = shallowRef<readonly PalavraDoVocabulario[]>([])
 
 const rodada = ref(0)
 const conteudo = shallowRef<Conteudo>({ texto: '', itens: [] })
@@ -94,7 +96,10 @@ const aoVivo = computed(() => {
 async function carregar() {
   situacao.value = 'carregando'
   try {
-    ctx.value = { etapas: await listarEtapas(), config: CONFIG_PADRAO }
+    // As duas buscas saem juntas: uma não espera a outra
+    const [etapas, todas] = await Promise.all([listarEtapas(), buscarVocabulario()])
+    ctx.value = { etapas, config: CONFIG_PADRAO }
+    vocabulario.value = todas.palavras
     novaRodada()
     situacao.value = 'pronto'
   } catch {
@@ -104,9 +109,13 @@ async function carregar() {
 
 onMounted(carregar)
 
-/** Uma rodada tem QTD_ITENS_PADRAO itens (30, no config.ts do motor). */
+/**
+ * Uma rodada tem QTD_ITENS_PADRAO itens (30, no config.ts do motor): palavras
+ * reais e, para a tecla com pouca palavra (como o F no módulo 1), exercício motor.
+ */
 function novaRodada() {
-  conteudo.value = gerarExercicio(ctx.value, estado.value, PALAVRAS)
+  const palavras = palavrasLiberadas(vocabulario.value, liberadas.value)
+  conteudo.value = gerarExercicio(ctx.value, estado.value, palavras)
   eventos.value = []
   resultado.value = null
   rodada.value++

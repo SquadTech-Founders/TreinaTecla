@@ -11,17 +11,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Confere as migrações do Flyway (V1 estrutura, V2 dados iniciais) num MySQL
- * 8.4 de verdade, o mesmo banco que roda no docker-compose e no deploy.
+ * Confere as migrações do Flyway (V1 estrutura, V2 dados iniciais e o
+ * vocabulário, R__vocabulario) num MySQL 8.4 de verdade, o mesmo banco que
+ * roda no docker-compose e no deploy.
  *
  * Critério de aceite da H02: "o banco sobe e as migrações rodam sozinhas".
- * Ninguém roda SQL à mão aqui: a aplicação sobe, o Flyway aplica a V1 e a V2,
- * e os testes só conferem o resultado.
+ * Ninguém roda SQL à mão aqui: a aplicação sobe, o Flyway aplica as
+ * migrações, e os testes só conferem o resultado. As regras do vocabulário
+ * (RN01, bloqueio, origem) ficam no curso/VocabularioRegrasTests.
  *
  * {@code @Transactional}: tudo o que um teste insere é desfeito no fim dele
  * (rollback). Assim um teste nunca suja o banco do outro.
@@ -31,22 +31,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class MigracoesTests {
 
-	/** As 11 teclas da linha central (módulos 1 a 5), incluindo o espaço. */
-	private static final String TECLAS_LINHA_CENTRAL = "'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ç', ' '";
-
 	@Autowired
 	private JdbcTemplate jdbc;
 
 	@Test
-	@DisplayName("O Flyway roda a V1 e a V2 sozinho, na ordem, sem erro")
+	@DisplayName("O Flyway roda a V1, a V2 e depois o vocabulário (repetível) sozinho, na ordem, sem erro")
 	void asMigracoesRodamSozinhas() {
-		List<String> versoes = jdbc.queryForList("""
+		List<String> versionadas = jdbc.queryForList("""
 				SELECT version FROM flyway_schema_history
-				WHERE type = 'SQL' AND success
+				WHERE type = 'SQL' AND success AND version IS NOT NULL
 				ORDER BY installed_rank
 				""", String.class);
+		// Migração repetível (R__) não tem versão: o Flyway guarda só a descrição
+		List<String> repetiveis = jdbc.queryForList("""
+				SELECT description FROM flyway_schema_history
+				WHERE type = 'SQL' AND success AND version IS NULL
+				""", String.class);
 
-		assertThat(versoes).containsExactly("1", "2");
+		assertThat(versionadas).containsExactly("1", "2");
+		assertThat(repetiveis).containsExactly("vocabulario");
 	}
 
 	@Test
@@ -115,29 +118,14 @@ class MigracoesTests {
 	}
 
 	@Test
-	@DisplayName("O vocabulário começa vazio: as palavras reais chegam com a H10")
-	void vocabularioComecaVazio() {
+	@DisplayName("O vocabulário chega pela migração repetível (R__vocabulario), com todas as palavras ativas")
+	void vocabularioChegaPelaMigracaoRepetivel() {
 		Integer palavras = jdbc.queryForObject("SELECT COUNT(*) FROM palavra", Integer.class);
+		Integer inativas = jdbc.queryForObject("SELECT COUNT(*) FROM palavra WHERE NOT ativa", Integer.class);
 
-		assertThat(palavras).isZero();
-	}
-
-	@Test
-	@Sql(scripts = "/sql/palavras-exemplo.sql", config = @SqlConfig(encoding = "UTF-8"))
-	@DisplayName("RN01: com a linha central liberada, a máscara de bits só devolve palavras da linha central")
-	void mascaraDeBitsSoLiberaPalavrasDaLinhaCentral() {
-		// Palavra liberada = não exige nenhum bit fora das teclas liberadas
-		List<String> liberadas = jdbc.queryForList("""
-				SELECT texto FROM palavra
-				WHERE ativa
-				  AND (mascara_teclas & ~(SELECT BIT_OR(1 << bit) FROM tecla WHERE simbolo IN (%s))) = 0
-				""".formatted(TECLAS_LINHA_CENTRAL), String.class);
-
-		assertThat(liberadas)
-				.containsExactlyInAnyOrder("asa", "das", "dada", "fada", "fadas", "assada", "sala", "fala", "falsa",
-						"salsa", "salada", "faça", "laçada", "falha", "haja", "alga", "salgada", "agasalhada")
-				// c, e, i, o, m, n, v, t, b e as teclas mortas (´ ~) ainda não foram ensinados
-				.doesNotContain("casa", "ele", "dia", "não", "você", "também");
+		assertThat(palavras).isPositive();
+		// palavra bloqueada nem entra no banco (DEC-150): ativa = false fica para o painel da H65
+		assertThat(inativas).isZero();
 	}
 
 }

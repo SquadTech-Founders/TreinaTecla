@@ -1,0 +1,19 @@
+# Dependências do importador de vocabulário (Python 3.12 ou mais novo).
+# Todas travadas na versão exata: o vocabulário só muda quando a gente decidir.
+# Instalar (dentro de ferramentas/vocabulario): python -m pip install -r requirements.txt
+
+wordfreq==3.1.1    # frequência das palavras; os dados vêm dentro do pacote (CC BY-SA 4.0)
+spylls==0.1.7      # lê o dicionário VERO (formato do Hunspell) em Python puro
+pytest==9.2.0      # roda os testes de testes/ (o CI usa para montar o relatório)
+
+# O que o wordfreq e o pytest puxam junto, também travado
+ftfy==6.3.1
+iniconfig==2.3.1
+langcodes==3.5.1
+locate==1.1.1
+msgpack==1.2.4
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+regex==2026.12.10
+wcwidth==0.9.6

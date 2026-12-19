@@ -23,9 +23,9 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
-| `curso/` | Conteúdo das aulas que não passa pelo motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa") |
+| `curso/` | Conteúdo das aulas que não passa pelo motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa") e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
-| `api/` | Funções que chamam o backend |
+| `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` |
@@ -50,7 +50,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/sem-teclado` | Aviso "Opa, cadê o teclado?" (no celular, no lugar da checagem e do treino) | público |
 | `/jornada` | Jornada provisória (o Módulo 0 e os módulos vindos da API) | com o menu do app |
 | `/modulo-0` | Módulo 0 · Posicionamento das mãos (três partes, sem nota) | próprio, sem menu |
-| `/treino` | Treino do módulo 1 (linha corrida, só exercício motor por enquanto) | próprio, sem menu |
+| `/treino` | Treino do módulo 1 (linha corrida, com as palavras reais do vocabulário) | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |
 | qualquer outro | Página não encontrada | público |
