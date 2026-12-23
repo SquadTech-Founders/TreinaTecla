@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira, vocabularioCom } from '@/__tests__/api'
 import { montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
+import { AULA_FEITA, aulasFeitasAte, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import { criarEstado } from '@/motor'
+import { estadoTreinado } from '@/motor/__tests__/dados'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import AulaView from '../AulaView.vue'
 
@@ -19,8 +20,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function montarAula() {
-  const { wrapper } = await montarNaRota(AulaView, '/aula', { naPagina: true })
+async function montarAula(endereco = '/aula') {
+  const { wrapper, router } = await montarNaRota(AulaView, endereco, { naPagina: true })
   await flushPromises()
   const passo = () => wrapper.get('[aria-current="step"]').text()
   const principal = () => wrapper.get('.aula .botoes .primario')
@@ -35,7 +36,12 @@ async function montarAula() {
     ;[...texto()].forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
     await flushPromises()
   }
-  return { wrapper, passo, principal, texto, feitas, seguir, digitarTudo }
+  /** Faz a parte da tela, de ler ou de digitar, e segue para a próxima. */
+  async function fazerParte() {
+    if (wrapper.find('textarea').exists()) await digitarTudo()
+    await seguir()
+  }
+  return { wrapper, router, fazerParte, passo, principal, texto, feitas, seguir, digitarTudo }
 }
 
 describe('AulaView', () => {
@@ -138,5 +144,117 @@ describe('AulaView', () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('Failed to fetch'))
     const { wrapper } = await montarAula()
     expect(wrapper.get('[role="alert"]').text()).toContain('Opa, a API não respondeu')
+  })
+})
+
+describe('AulaView nos módulos 2 a 5 (H12b)', () => {
+  /** Quem dominou os módulos antes deste, com a aula dele ainda por fazer. */
+  function chegouNoModulo(modulo: number) {
+    salvarProgresso({ aulas: aulasFeitasAte(modulo - 1), aluno: estadoTreinado(modulo - 1) })
+  }
+
+  it('módulo 2: as teclas do ASDF continuam acesas e entram nas palavras', async () => {
+    chegouNoModulo(2)
+    const { wrapper, texto, feitas, fazerParte, digitarTudo } = await montarAula()
+    expect(wrapper.get('h1').text()).toBe('Módulo 2 · JKLÇ (mão direita) — Aula')
+    expect(wrapper.findAll('.tecla.destaque').map((t) => t.text())).toEqual(['J'])
+    const acesas = wrapper.findAll('.colorida:not(.apagada)').map((t) => t.text())
+    expect(acesas.sort()).toEqual(['A', 'D', 'F', 'J', 'S', 'espaço'])
+
+    for (let i = 0; i < 6; i++) await fazerParte()
+    expect(feitas()).toEqual(['J K', 'L Ç'])
+    expect(texto()).toMatch(/^[jklç ]+$/)
+    await fazerParte()
+
+    // Palavras reais: só as que têm tecla nova, com as do módulo 1 junto
+    expect(wrapper.find('.motor').exists()).toBe(false)
+    for (const palavra of texto().split(' ')) expect(palavra).toMatch(/[jklç]/)
+    expect(texto()).toMatch(/[asdf]/)
+    await digitarTudo()
+    expect(wrapper.get('.feito h2').text()).toContain('Aula feita!')
+    expect(progressoSalvo()?.aulas.jklc).toEqual({ partesFeitas: 8, concluida: true })
+  })
+
+  it('módulo 3: abre contando do espelho, e as palavras usam as duas mãos', async () => {
+    chegouNoModulo(3)
+    const { wrapper, passo, principal, texto, fazerParte } = await montarAula()
+    expect(wrapper.get('.abertura').text()).toContain('Nenhuma tecla nova')
+    expect(passo()).toBe('1 · Apresentação')
+    expect(principal().text()).toBe('Bora praticar: F e J')
+    await fazerParte()
+    expect(progressoSalvo()?.aulas.integracao?.partesFeitas).toBe(1) // ler também conta
+    expect(wrapper.get('.intro h2').text()).toContain('Espelho: F e J')
+    expect(texto()).toMatch(/^[fj ]+$/)
+    for (let i = 0; i < 5; i++) await fazerParte()
+    expect(passo()).toBe('4 · Palavras reais')
+    for (const palavra of texto().split(' ')) {
+      expect(palavra).toMatch(/[asdfg]/)
+      expect(palavra).toMatch(/[hjklç]/)
+    }
+  })
+
+  it('módulo 4: a combinação junta G e H com as vizinhas da casa', async () => {
+    chegouNoModulo(4)
+    const { wrapper, texto, fazerParte } = await montarAula()
+    for (let i = 0; i < 3; i++) await fazerParte()
+    expect(texto()).toMatch(/^[fghj ]+$/)
+    expect(wrapper.get('.intro').text()).toContain('F e G na esquerda, H e J na direita')
+    await fazerParte()
+    for (const palavra of texto().split(' ')) expect(palavra).toMatch(/[gh]/)
+  })
+
+  it('módulo 5: regras do chefão, um grupo por par de dedos e nada de teclado na tela', async () => {
+    chegouNoModulo(5)
+    const { wrapper, principal, texto, feitas, fazerParte, digitarTudo } = await montarAula()
+    expect(wrapper.get('.abertura').text()).toContain('3 testes aprovados, em 3 dias diferentes')
+    expect(principal().text()).toBe('Bora praticar: F, G, H e J')
+    await fazerParte()
+    expect(wrapper.get('.intro h2').text()).toContain('Indicadores: F, G, H e J')
+    for (let i = 0; i < 4; i++) {
+      expect(wrapper.find('.teclado').exists()).toBe(false)
+      await fazerParte()
+    }
+    expect(feitas()).toHaveLength(4)
+    for (const letra of 'asdfghjklç') expect(texto()).toContain(letra)
+    await fazerParte()
+    await digitarTudo()
+    expect(principal().attributes('href')).toBe('/treino')
+    expect(progressoSalvo()?.aulas.linha_central?.concluida).toBe(true)
+  })
+
+  it('/aula?modulo=1: revê a aula de um módulo dominado, e o fim leva para o treino dele', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(1), aluno: estadoTreinado(1) })
+    const { wrapper, principal, fazerParte, digitarTudo } = await montarAula('/aula?modulo=1')
+    expect(wrapper.get('h1').text()).toContain('Módulo 1')
+    for (let i = 0; i < 8; i++) await fazerParte()
+    await digitarTudo()
+    expect(principal().attributes('href')).toBe('/treino?modulo=1')
+    expect(progressoSalvo()?.aluno.etapaAtual).toBe(1)
+  })
+
+  describe('sem ABNT2', () => {
+    beforeEach(() => localStorage.setItem(CHAVE_TECLADO, 'outro'))
+
+    it('avisa antes da aula do Ç, com a checagem em destaque, e deixa seguir', async () => {
+      chegouNoModulo(2)
+      const { wrapper } = await montarAula()
+      const aviso = wrapper.get('.caixa-aviso')
+      expect(aviso.text()).toContain('Essa aula ensina o Ç')
+      expect(aviso.get('.primario').attributes('href')).toBe('/checar-teclado?depois=aula')
+      expect(wrapper.find('.quem').exists()).toBe(false)
+
+      await aviso.get('button').trigger('click')
+      expect(wrapper.find('.caixa-aviso').exists()).toBe(false)
+      expect(wrapper.get('.quem').text()).toContain('indicador')
+    })
+
+    it('nas aulas sem Ç novo, e ao rever a do módulo 2, não atrapalha', async () => {
+      const primeira = await montarAula()
+      expect(primeira.wrapper.find('.caixa-aviso').exists()).toBe(false)
+      primeira.wrapper.unmount()
+      salvarProgresso({ aulas: aulasFeitasAte(2), aluno: estadoTreinado(2) })
+      const revendo = await montarAula('/aula?modulo=2')
+      expect(revendo.wrapper.find('.caixa-aviso').exists()).toBe(false)
+    })
   })
 })

@@ -16,7 +16,9 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 ausente), a **H11** (Módulo 0 e "Papo reto antes de começar"), a **H10** (vocabulário
 de palavras reais e `GET /api/vocabulario`), a **H17** (progresso salvo no navegador), a
 **H12a** (módulo 1 do começo ao fim: aula, treino e teste, mais a Jornada) e a **H13** (tela
-de resultado). A seguir: **M2 — Linha central**.
+de resultado).
+**M2 — Linha central:** em andamento, com a **H12b** (módulos 2 a 5: aula, treino e teste, até
+fechar a linha central).
 
 ---
 
@@ -140,16 +142,36 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 - **Aula em duplas (DEC-109):** apresenta duas teclas, com o dedo e o movimento de cada uma,
   pratica só com elas e segue. Cada dupla pronta ganha um "feito" verde no topo. O roteiro está em
   `src/curso/aula.ts`: para abrir o próximo módulo, é só escrever a aula dele ali.
+- **A aula de cada módulo:**
+
+  | Módulo | Praticado em grupos | Depois, tudo junto | Palavras reais |
+  |---|---|---|---|
+  | 1 · ASDF | F D · S A | as quatro | as mais comuns |
+  | 2 · JKLÇ | J K · L Ç | as quatro | com J, K, L ou Ç, somando o ASDF |
+  | 3 · Integração | espelhos: F J · D K · S L · A Ç | as oito da casa | as que usam as duas mãos |
+  | 4 · G e H | G H | F G H J (ir e voltar da casa) | com G ou H |
+  | 5 · Consolidação | por dedo: F G H J · D K · S L · A Ç | as dez | qualquer uma |
+
+  Os módulos 3 e 5 não têm tecla nova: a aula abre com uma tela que conta o que muda, e os números
+  dela (testes, dias, PPM) vêm da API. A aula do 5 já é sem o teclado na tela, com o botão "Mostrar o teclado".
+- **Sem ABNT2 no módulo 2:** antes da aula do Ç, um aviso oferece refazer a checagem ou seguir.
+- **Módulo dominado continua aberto:** **Treinar de novo** e **Rever a aula** abrem
+  `/treino?modulo=2` e `/aula?modulo=2`. Pedir um módulo trancado pelo endereço abre o da vez.
 - **A aula não tem nota:** a prática não entra nas médias nem no histórico, porque com duas teclas
   na tela é fácil demais acertar. O que fica salvo é a parte em que a pessoa parou.
 - **Sem a aula feita,** `/treino` e `/teste` mandam para ela: nenhuma tecla aparece sem orientação.
 - **Teste sempre liberado depois da aula.** Se alguma tecla ainda não chegou na meta, a tela diz
   qual é e deixa ir mesmo assim. Quem não passa faz uma rodada de treino, e o teste libera de novo.
 - **Ajuda no teste:** fazer com o teclado na tela (níveis 1 e 2) ou clicar em **Preciso de ajuda**
-  (nível 3) marca o teste como "com ajuda". No módulo 1 ele vale do mesmo jeito; no 5, não.
+  (nível 3) marca o teste como "com ajuda". Nos módulos 1 a 4 ele vale do mesmo jeito; no 5, não.
+  Por isso, no teste do 5 o teclado nunca aparece sozinho, e quem pede ajuda é avisado na hora.
+- **O teste varia (RN08):** ele evita as palavras do último treino do módulo, enquanto sobrar
+  vocabulário. Essa lista fica só na memória: recarregou a página, sorteia entre todas.
 - **Perdeu o foco no teste,** ele espera e volta de onde parou. A espera fica fora da nota.
-- **Módulo sem aula escrita não abre.** Hoje só o módulo 1 tem. Quem domina ele continua treinando
-  nele, e o módulo 2 aparece na Jornada como "Chegou a vez dele!".
+- **Módulo sem aula escrita não abre.** Os 5 da linha central têm. Quando o M7 trouxer o módulo 6,
+  ele aparece como "Chegou a vez dele!" até a aula ficar pronta.
+- **Dominou o módulo 5:** o resultado vira festa, e a Jornada mostra "Linha central dominada!" com
+  **Continuar treinando**, agora só com o texto (nível 5).
 
 #### Conferir à mão (critério da H12a)
 
@@ -163,7 +185,41 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 5. Faça o teste errando de propósito. A tela diz o que faltou, e a Jornada tira o botão do teste
    até a próxima rodada de treino.
 6. Treine até todas as teclas ficarem em 95% ou mais e passe em dois testes: o módulo 1 vira
-   "Dominado", e o módulo 2 avisa que a aula está chegando.
+   "Dominado", e o módulo 2 abre.
+
+#### Conferir à mão (critério da H12b)
+
+1. Com o módulo 1 dominado, abra a Jornada: o módulo 2 tem o botão roxo, e o 1 continua com
+   **Treinar de novo** e **Rever a aula**.
+2. Faça a aula do módulo 2. O A, o S, o D e o F continuam acesos no desenho, e as palavras do fim
+   misturam as duas mãos ("sala", "faça").
+3. Treine e passe nos dois testes: aparece **Bora pro Módulo 3**.
+4. O módulo 3 pede testes em 2 dias diferentes, e o 5, em 3. Para ver sem esperar, use o atalho: numa
+   **janela anônima**, abra a Jornada, cole no console do F12 (o `4` é o módulo 5, o `1` é o 2, e
+   o `5` é o curso fechado) e recarregue:
+
+   ```js
+   const indice = 4
+   const ids = ['asdf', 'jklc', 'integracao', 'gh', 'linha_central']
+   const tecla = { tentativas: 500, acertos: 495, precisao: 0.99, tempoMs: 300, consolidadaEm: null }
+   localStorage.setItem('treinatecla.teclado', 'abnt2')
+   localStorage.setItem('treinatecla.progresso', JSON.stringify({
+     versao: 3,
+     comeco: { papoRetoVisto: true, modulo0Concluido: true },
+     aulas: Object.fromEntries(ids.slice(0, indice).map((id) => [id, { partesFeitas: 9, concluida: true }])),
+     aluno: {
+       etapaAtual: indice,
+       unidades: Object.fromEntries([...'asdfghjklç '].map((t) => [t, tecla])),
+       etapas: indice === 4
+         ? { linha_central: { status: 'em_treino', sessoesQualificadas: ['2026-12-01', '2026-12-02'], dominadaEm: null, revisao: null } }
+         : {},
+     },
+     sessoes: [],
+   }))
+   ```
+
+   Com `4`, faltam a aula do módulo 5 e um teste (97%, 15 PPM, sem pedir ajuda) para ver a festa.
+   Com `5`, a Jornada já abre com a linha central dominada.
 
 ### Resultado do teste
 
@@ -772,11 +828,12 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
-| Módulo 1 | `AulaView.spec.ts`, `aula.spec.ts` | A aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
-| Módulo 1 | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, pausa sem mexer na nota, a pergunta do dedo salva |
+| Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b) |
+| Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
+| Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), pausa sem mexer na nota, a pergunta do dedo salva |
 | Resultado | `ResultadoTeste.spec.ts`, `numeros.spec.ts` | O que faltou e o que deu certo em português (critério da H13), os números com a meta, o próximo passo em cada situação |
 | Resultado | `TeclaPorTecla.spec.ts` | A média e os erros da sessão em cada tecla, a tecla que chegou na meta, as transições lentas |
-| Módulo 1 | `JornadaView.spec.ts`, `modulos.spec.ts` | O próximo passo em cada situação, a precisão de cada tecla, as mais fracas, módulos trancados, dominados e à espera da aula |
+| Curso | `JornadaView.spec.ts`, `modulos.spec.ts` | O próximo passo em cada situação, a precisão de cada tecla, as mais fracas, módulos trancados, dominados e à espera da aula, o módulo pedido no endereço, a linha central dominada |
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |

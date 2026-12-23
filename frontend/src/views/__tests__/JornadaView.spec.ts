@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import { AULA_FEITA, aulasFeitasAte, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 import { criarEstado, type EstadoAluno } from '@/motor'
 import { estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import { CHAVE_PROGRESSO, VERSAO_PROGRESSO } from '@/progresso/formato'
@@ -144,7 +144,7 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     expect([2, 3, 4, 5].flatMap(acoes)).toEqual([])
   })
 
-  it('Módulo 1 dominado: dá pra treinar de novo, e o 2 avisa que a aula tá chegando', async () => {
+  it('Módulo 1 dominado: dá pra treinar de novo e rever a aula, e o 2 vira o destaque', async () => {
     const aluno = estadoTreinado(1, [...'asdf '])
     aluno.etapas.asdf = {
       status: 'dominada',
@@ -154,9 +154,58 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     }
     const { modulo, acoes } = await montarJornada({ comeco: COMECO, aulas: AULA_FEITA, aluno })
     expect(modulo(1).text()).toContain('Dominado · 2 de 2 testes aprovados')
-    expect(acoes(1)).toEqual([['Treinar de novo', '/treino', false]])
-    expect(modulo(2).text()).toContain('A aula fica pronta na próxima versão.')
-    expect(acoes(2)).toEqual([])
+    expect(acoes(1)).toEqual([
+      ['Treinar de novo', '/treino?modulo=1', false],
+      ['Rever a aula', '/aula?modulo=1', false],
+    ])
+    expect(modulo(2).text()).toContain('Você tá aqui · 0 de 2 testes aprovados')
+    expect(acoes(2)).toEqual([['Começar a aula', '/aula', true]])
+  })
+
+  it('todo módulo dominado continua com treino e aula, não só o último', async () => {
+    const { acoes } = await montarJornada({ aulas: aulasFeitasAte(3), aluno: estadoTreinado(3) })
+    expect([1, 2, 3].map((n) => acoes(n).map(([, endereco]) => endereco))).toEqual([
+      ['/treino?modulo=1', '/aula?modulo=1'],
+      ['/treino?modulo=2', '/aula?modulo=2'],
+      ['/treino?modulo=3', '/aula?modulo=3'],
+    ])
+  })
+
+  it('módulo que pede dias diferentes: conta os dias, e nunca mostra "3 de 2"', async () => {
+    const aluno = estadoTreinado(2)
+    aluno.etapas.integracao = {
+      status: 'em_treino',
+      sessoesQualificadas: ['2026-12-22', '2026-12-22', '2026-12-22'],
+      dominadaEm: null,
+      revisao: null,
+    }
+    const { modulo } = await montarJornada({ aulas: aulasFeitasAte(3), aluno })
+    expect(modulo(3).text()).toContain('2 de 2 testes aprovados · 1 de 2 dias')
+    expect(modulo(3).get('.trilho div').attributes('style')).toContain('width: 50%')
+  })
+
+  it('linha central dominada: comemora e o botão roxo é continuar treinando', async () => {
+    const { wrapper, acoes } = await montarJornada({
+      aulas: aulasFeitasAte(5),
+      aluno: estadoTreinado(5),
+    })
+    expect(wrapper.get('.fim').text()).toContain('Linha central dominada!')
+    const roxos = wrapper.findAll('.primario').map((b) => [b.text(), b.attributes('href')])
+    expect(roxos).toEqual([['Continuar treinando', '/treino']])
+    expect(acoes(5)[0]).toEqual(['Treinar de novo', '/treino?modulo=5', false])
+  })
+
+  it('antes de fechar o Módulo 5, nada de festa', async () => {
+    const { wrapper } = await montarJornada({ aulas: aulasFeitasAte(5), aluno: estadoTreinado(4) })
+    expect(wrapper.find('.fim').exists()).toBe(false)
+  })
+
+  it('sem ABNT2: o recado muda quando o Ç já entrou no curso', async () => {
+    localStorage.setItem(CHAVE_TECLADO, 'outro')
+    const antes = await montarJornada({ comeco: COMECO })
+    expect(antes.wrapper.text()).toContain('o Ç entra no Módulo 2')
+    const depois = await montarJornada({ aulas: AULA_FEITA, aluno: estadoTreinado(1) })
+    expect(depois.wrapper.text()).toContain('O Ç já entrou no curso.')
   })
 
   it('API fora do ar: o Módulo 0 continua, e "Tentar de novo" traz os módulos', async () => {

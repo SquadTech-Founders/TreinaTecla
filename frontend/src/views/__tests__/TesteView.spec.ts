@@ -3,10 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import {
+  AULA_FEITA,
+  aulasFeitasAte,
+  progressoSalvo,
+  salvarProgresso,
+  TESTE_REPROVADO,
+} from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import type { EstadoAluno } from '@/motor'
-import { estadoTreinado, treinada } from '@/motor/__tests__/dados'
+import { estadoTreinado, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
+import { useProgressoStore } from '@/stores/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TesteView from '../TesteView.vue'
 
@@ -55,6 +62,7 @@ describe('TesteView', () => {
       '95% ou mais',
       'sem cobrança',
     ])
+    expect(wrapper.get('.nota').text()).toContain('No Módulo 5 ele deixa de valer.')
     expect(wrapper.get('header').text()).toContain('Desistir')
     expect(wrapper.get('header').text()).not.toContain('Pausar')
   })
@@ -75,8 +83,8 @@ describe('TesteView', () => {
     await digitarTudo()
     expect(wrapper.get('.resultado h2').text()).toContain('Módulo 1 · ASDF dominado!')
     expect(wrapper.get('.passo').text()).toContain('Módulo 2 · JKLÇ')
-    expect(wrapper.get('.passo').text()).toContain('fica pronta na próxima versão')
-    expect(wrapper.get('.resultado .primario').attributes('href')).toBe('/jornada')
+    expect(wrapper.get('.resultado .primario').text()).toBe('Bora pro Módulo 2')
+    expect(wrapper.get('.resultado .primario').attributes('href')).toBe('/aula')
     expect(progressoSalvo()?.aluno.etapas.asdf?.status).toBe('dominada')
     expect(progressoSalvo()?.sessoes.map((s) => [s.tipo, s.qualificou])).toEqual([
       ['teste', true],
@@ -198,8 +206,71 @@ describe('TesteView', () => {
     await esperarRota(router, 'aula')
   })
 
-  it('módulo da vez ainda sem aula: não há teste, vai para a Jornada', async () => {
-    const { router } = await montarTeste(estadoTreinado(1))
+  it('evita as palavras do último treino do módulo (RN08)', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(4), aluno: estadoTreinado(3) })
+    const { wrapper } = await montarNaRota(TesteView, '/teste', { naPagina: true })
+    const doTreino = PALAVRAS_EXEMPLO.filter((_, i) => i % 2 === 0)
+    useProgressoStore().lembrarPalavras('gh', doTreino)
+    await flushPromises() // os módulos chegaram: o teste é montado agora
+    const palavras = wrapper.findAll('.item:not(.motor)').map((item) => item.text())
+    expect(palavras.length).toBeGreaterThan(0)
+    expect(palavras.filter((palavra) => doTreino.includes(palavra))).toEqual([])
+  })
+
+  it('curso concluído: não há teste, vai para a Jornada', async () => {
+    const { router } = await montarTeste(estadoTreinado(5))
     await esperarRota(router, 'jornada')
+  })
+})
+
+describe('TesteView no Módulo 5, em que ajuda não vale (RN17)', () => {
+  async function montarChefao(aluno: EstadoAluno, aprovados: string[] = []) {
+    aluno.etapas.linha_central = {
+      status: 'em_treino',
+      sessoesQualificadas: aprovados,
+      dominadaEm: null,
+      revisao: null,
+    }
+    salvarProgresso({ aulas: aulasFeitasAte(5), aluno })
+    return abrirTeste()
+  }
+
+  it('o teclado nunca aparece sozinho, nem para quem caiu de precisão', async () => {
+    const aluno = estadoTreinado(4)
+    for (const metrica of Object.values(aluno.unidades)) metrica.precisao = 0.7
+    const { wrapper } = await montarChefao(aluno)
+    await wrapper.get('.acoes button').trigger('click') // "fazer o teste mesmo assim"
+    expect(wrapper.get('.barra').text()).toContain('nível 3')
+    expect(wrapper.find('.teclado').exists()).toBe(false)
+    expect(wrapper.get('.nota').text()).toContain('Se pedir ajuda, ele não vale.')
+  })
+
+  it('pediu ajuda: avisa na hora que não vale, e o teste não aprova', async () => {
+    const { wrapper, digitarTudo } = await montarChefao(estadoTreinado(4))
+    const pedir = wrapper.findAll('.area button').find((b) => b.text() === 'Preciso de ajuda')
+    await pedir!.trigger('click')
+    expect(wrapper.get('.nota').text()).toContain('este teste não vai valer')
+    await digitarTudo()
+    expect(wrapper.get('.faltou').text()).toContain('Teste feito com ajuda')
+    expect(progressoSalvo()?.sessoes[0]).toMatchObject({ usouAjuda: true, qualificou: false })
+  })
+
+  it('passar no primeiro teste ainda não é a festa', async () => {
+    const { wrapper, digitarTudo } = await montarChefao(estadoTreinado(4))
+    await digitarTudo()
+    expect(wrapper.get('.resultado h2').text()).toContain('Teste aprovado.')
+    expect(wrapper.find('.confete').exists()).toBe(false)
+    expect(wrapper.findAll('.resultado .primario')).toHaveLength(1)
+  })
+
+  it('o último teste, no terceiro dia, fecha a linha central', async () => {
+    const { wrapper, digitarTudo } = await montarChefao(estadoTreinado(4), [
+      '2026-12-01',
+      '2026-12-02',
+    ])
+    await digitarTudo()
+    expect(wrapper.get('.resultado h2').text()).toContain('Linha central dominada!')
+    expect(wrapper.get('.resultado .primario').attributes('href')).toBe('/treino')
+    expect(progressoSalvo()?.aluno.etapaAtual).toBe(5)
   })
 })

@@ -34,6 +34,12 @@ export const AULA_FEITA: Record<string, AulaSalva> = {
   asdf: { partesFeitas: 9, concluida: true },
 }
 
+/** As aulas dos módulos 1 ao dado, todas feitas. */
+export function aulasFeitasAte(modulo: number): Record<string, AulaSalva> {
+  const ids = ['asdf', 'jklc', 'integracao', 'gh', 'linha_central'].slice(0, modulo)
+  return Object.fromEntries(ids.map((id) => [id, { partesFeitas: 9, concluida: true }]))
+}
+
 /** Um teste do módulo 1 que não passou. */
 export const TESTE_REPROVADO: SessaoSalva = {
   tipo: 'teste',

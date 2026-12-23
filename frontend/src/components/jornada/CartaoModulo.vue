@@ -18,8 +18,6 @@ const props = defineProps<{
   recado: string
   /** O próximo passo do aluno é este módulo: o botão dele é o roxo. */
   principal: boolean
-  /** Módulo dominado em que ainda dá para treinar. */
-  podeTreinar: boolean
 }>()
 
 const TEXTOS = {
@@ -47,9 +45,18 @@ const ESTADO_EM_TEXTO: Readonly<Record<EstadoTecla, string>> = {
 const progresso = useProgressoStore()
 
 const testes = computed(() => {
-  const feitos = progresso.aluno.etapas[props.etapa.id]?.sessoesQualificadas.length ?? 0
-  const pedidos = props.etapa.sessoesNecessarias
-  return { feitos, pedidos, texto: `${feitos} de ${pedidos} testes aprovados` }
+  const aprovados = progresso.aluno.etapas[props.etapa.id]?.sessoesQualificadas ?? []
+  const { sessoesNecessarias: pedidos, diasNecessarios } = props.etapa
+  // Passou em mais testes que o pedido, mas em poucos dias: não vira "3 de 2"
+  const feitos = Math.min(aprovados.length, pedidos)
+  const dias = Math.min(new Set(aprovados).size, diasNecessarios)
+  return {
+    pedidos,
+    fracao: Math.min(feitos / pedidos, dias / diasNecessarios),
+    texto:
+      `${feitos} de ${pedidos} testes aprovados` +
+      (diasNecessarios > 1 ? ` · ${dias} de ${diasNecessarios} dias` : ''),
+  }
 })
 const aula = computed(() => progresso.aulas[props.etapa.id])
 const treinou = computed(() => progresso.sessoes.some((s) => s.etapaId === props.etapa.id))
@@ -104,14 +111,27 @@ const teclas = computed(() =>
         <p v-else-if="situacao === 'em-breve'">{{ TEXTOS.emBreve }}</p>
         <p v-else>{{ recado }}</p>
       </div>
-      <BotaoAcao v-if="podeTreinar" :to="{ name: 'treino' }" variante="secundario">
-        {{ TEXTOS.treinarDeNovo }}
-      </BotaoAcao>
+      <div v-if="situacao === 'dominada'" class="botoes">
+        <BotaoAcao
+          :to="{ name: 'treino', query: { modulo: etapa.modulo } }"
+          variante="secundario"
+          :aria-label="`${TEXTOS.treinarDeNovo}: Módulo ${etapa.modulo}`"
+        >
+          {{ TEXTOS.treinarDeNovo }}
+        </BotaoAcao>
+        <RouterLink
+          :to="{ name: 'aula', query: { modulo: etapa.modulo } }"
+          class="rever"
+          :aria-label="`${TEXTOS.reverAula}: Módulo ${etapa.modulo}`"
+        >
+          {{ TEXTOS.reverAula }}
+        </RouterLink>
+      </div>
     </div>
 
     <template v-if="situacao === 'atual'">
       <div class="trilho" aria-hidden="true">
-        <div :style="{ width: `${(100 * testes.feitos) / testes.pedidos}%` }"></div>
+        <div :style="{ width: `${100 * testes.fracao}%` }"></div>
       </div>
       <ul v-if="teclas.length > 0" class="teclas" :aria-label="TEXTOS.teclas">
         <li class="rotulo" aria-hidden="true">{{ TEXTOS.teclas }}</li>

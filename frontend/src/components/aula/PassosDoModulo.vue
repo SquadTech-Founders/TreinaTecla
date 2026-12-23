@@ -14,7 +14,7 @@ defineProps<{
 
 const TEXTOS = {
   passos: 'Etapas do módulo',
-  duplas: 'Duplas de teclas',
+  duplas: 'Teclas da aula',
   feito: 'feito',
 }
 </script>

@@ -15,7 +15,7 @@ import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
 import CartaoModulo from '@/components/jornada/CartaoModulo.vue'
-import { indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
+import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
 import { CONFIG_PADRAO, nomeTecla, teclasInstaveis, type ContextoMotor } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
@@ -43,6 +43,11 @@ const TEXTOS = {
   versaoNovaTitulo: 'Tem uma versão mais nova do TreinaTecla aberta',
   versaoNova:
     'Recarrega a página pra continuar de onde parou. Até lá, o que você fizer nesta aba não fica salvo.',
+  semAbnt2Antes: 'O Módulo 1 funciona assim mesmo, mas o Ç entra no Módulo 2.',
+  semAbnt2: 'O Ç já entrou no curso. Se ele não sair no seu teclado, vale trocar o layout.',
+  fimTitulo: 'Linha central dominada! \u{1F3C6}',
+  fim: 'Você passou em todos os módulos que existem até aqui. As próximas letras tão a caminho. Até lá, um pouquinho de treino por dia segura o que você aprendeu.',
+  continuarTreinando: 'Continuar treinando',
   recarregar: 'Recarregar a página',
   recomecouTitulo: 'Não deu pra ler o progresso salvo',
   recomecou:
@@ -72,6 +77,7 @@ const comecaPeloModulo0 = computed(
   () => !progresso.modulo0Concluido && !Object.values(progresso.aulas).some((a) => a.concluida),
 )
 
+const concluiu = computed(() => cursoConcluido(ctx.value.etapas, progresso.aluno))
 const daVez = computed(() => indiceDaVez(ctx.value.etapas, progresso.aluno))
 
 const modulos = computed(() =>
@@ -82,7 +88,6 @@ const modulos = computed(() =>
       situacao: modulo,
       recado: recado(indice),
       principal: modulo === 'atual' && !comecaPeloModulo0.value,
-      podeTreinar: modulo === 'dominada' && indice === daVez.value,
     }
   }),
 )
@@ -184,7 +189,7 @@ function recarregar() {
           <path d="M6 10h1M10 10h1M14 10h1M17 10h1M7 14h10" stroke-linecap="round" />
         </svg>
       </template>
-      O Módulo 1 funciona assim mesmo, mas o Ç entra no Módulo 2.
+      {{ progresso.aluno.etapaAtual > 0 ? TEXTOS.semAbnt2 : TEXTOS.semAbnt2Antes }}
       <template #acoes>
         <BotaoAcao :to="{ name: 'checar-teclado' }" variante="secundario">
           Refazer a checagem
@@ -224,6 +229,13 @@ function recarregar() {
     <p v-if="situacao === 'carregando'" class="espera" role="status">{{ TEXTOS.carregando }}</p>
     <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
     <template v-else>
+      <section v-if="concluiu" class="fim" aria-labelledby="titulo-fim">
+        <div>
+          <h2 id="titulo-fim">{{ TEXTOS.fimTitulo }}</h2>
+          <p>{{ TEXTOS.fim }}</p>
+        </div>
+        <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.continuarTreinando }}</BotaoAcao>
+      </section>
       <ol class="modulos">
         <CartaoModulo v-for="modulo in modulos" :key="modulo.etapa.id" :ctx="ctx" v-bind="modulo" />
       </ol>
@@ -267,6 +279,33 @@ function recarregar() {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.fim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 22px;
+  border: 2px solid var(--roxo);
+  border-radius: var(--raio-g);
+  background: var(--roxo-fundo);
+}
+
+.fim > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.fim h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.fim p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 .trabalho {

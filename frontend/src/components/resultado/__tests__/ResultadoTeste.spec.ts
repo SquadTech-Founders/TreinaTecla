@@ -125,6 +125,30 @@ describe('ResultadoTeste', () => {
     expect(links(wrapper)[0]).toEqual(['Bora pro Módulo 2', { name: 'aula' }])
   })
 
+  it('dominou o último módulo: a festa da linha central, com um botão roxo só', () => {
+    const { resultado } = testar(testar(estadoTreinado(0)).estado)
+    const progresso = { testes: 3, testesNecessarios: 3, dias: 3, diasNecessarios: 3 }
+    const wrapper = mount(ResultadoTeste, {
+      props: {
+        resultado: { ...resultado, progresso },
+        config: CTX.config,
+        etapa: CTX.etapas[4]!,
+        usouAjuda: false,
+        dedo: null,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(wrapper.get('h2').text()).toContain('Linha central dominada!')
+    expect(wrapper.get('.topo').text()).toContain('3 testes aprovados, em 3 dias diferentes e sem')
+    expect(wrapper.find('.confete').exists()).toBe(true)
+    expect(principais(wrapper)).toEqual(['Continuar treinando'])
+    expect(links(wrapper)).toEqual([
+      ['Continuar treinando', { name: 'treino' }],
+      ['Voltar pra Jornada', { name: 'jornada' }],
+    ])
+    expect(montar(resultado).find('.confete').exists()).toBe(false)
+  })
+
   it('fechado em outra aba: virou treino, sem metas e sem a pergunta do dedo', () => {
     const { resultado } = registrarSessao(CTX, estadoTreinado(1), digitar(TEXTO), HOJE, {
       tipo: 'treino',

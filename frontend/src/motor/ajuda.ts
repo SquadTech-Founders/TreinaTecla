@@ -20,7 +20,8 @@ export function nivelDeAjuda(
 ): NivelAjuda {
   const c = ctx.config
   const etapa = ctx.etapas[indice]
-  if (!etapa) return 5 // linha central concluída
+  // Linha central concluída: só o texto, também ao treinar de novo um módulo antigo
+  if (!etapa || estado.etapaAtual >= ctx.etapas.length) return 5
 
   const teclas = teclasAte(ctx, indice)
   const precisoes = teclas.map((tecla) => estado.unidades[tecla]?.precisao ?? c.PRECISAO_INICIAL)
@@ -31,4 +32,17 @@ export function nivelDeAjuda(
   if (media < c.AJUDA_PARCIAL_ABAIXO) return 2
   if (testesAprovados === 0) return 3
   return 4
+}
+
+/**
+ * O nível no TESTE. No módulo em que ajuda não vale (RN17), o teclado nunca aparece sozinho:
+ * senão o teste já começaria reprovado sem o aluno ter pedido nada.
+ */
+export function nivelDeAjudaNoTeste(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  indice = estado.etapaAtual,
+): NivelAjuda {
+  const nivel = nivelDeAjuda(ctx, estado, indice)
+  return ctx.etapas[indice]?.semAjuda && nivel < 3 ? 3 : nivel
 }

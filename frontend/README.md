@@ -23,7 +23,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
-| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada e em qual o aluno treina), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números do teste, cada um com a meta) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
+| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada, em qual o aluno treina e o módulo pedido no endereço), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números do teste, cada um com a meta) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
@@ -54,8 +54,8 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/sem-teclado` | Aviso "Opa, cadê o teclado?" (no celular, no lugar da checagem e do treino) | público |
 | `/jornada` | Jornada: o Módulo 0, os módulos do curso e o próximo passo do aluno | com o menu do app |
 | `/modulo-0` | Módulo 0 · Posicionamento das mãos (três partes, sem nota) | próprio, sem menu |
-| `/aula` | Aula do módulo: apresentação, aquisição, combinação e palavras reais | próprio, sem menu |
-| `/treino` | Treino do módulo da vez (linha corrida, com as palavras reais do vocabulário) | próprio, sem menu |
+| `/aula` | Aula do módulo da vez; com `?modulo=1`, revê a de um já dominado | próprio, sem menu |
+| `/treino` | Treino do módulo da vez (linha corrida, com palavras reais); com `?modulo=1`, treina de novo um já dominado | próprio, sem menu |
 | `/teste` | Teste de conclusão do módulo: o único que aprova | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |

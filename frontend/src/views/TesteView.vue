@@ -21,7 +21,7 @@ import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarPrecisaoExata, NOME_DA_AJUDA } from '@/formatos'
 import {
   gerarTeste,
-  nivelDeAjuda,
+  nivelDeAjudaNoTeste,
   nomeTecla,
   teclasAte,
   teclasInstaveis,
@@ -44,9 +44,11 @@ const TEXTOS = {
   porTecla: 'Cada tecla do módulo',
   velocidade: 'Velocidade',
   semCobranca: 'sem cobrança',
-  ajudaVale:
-    'Teclado na tela não reprova, mas o teste fica marcado como "com ajuda". No Módulo 5 ele deixa de valer.',
-  ajudaNaoVale: 'Neste módulo, teste feito com o teclado na tela não vale.',
+  ajudaVale: 'Teclado na tela não reprova, mas o teste fica marcado como "com ajuda".',
+  deixaDeValer: (modulo: number) => `No Módulo ${modulo} ele deixa de valer.`,
+  ajudaNaoVale: 'Aqui o teste é sem teclado na tela. Se pedir ajuda, ele não vale.',
+  pediuNaoVale:
+    'Você pediu ajuda, então este teste não vai valer. Dá pra terminar como prática ou desistir e começar outro.',
   cedoTitulo: 'Dá pra fazer, mas ainda tá cedo',
   cedo: (teclas: string, meta: string) =>
     `Ainda não chegaram lá: ${teclas}. O teste cobra ${meta} em cada tecla, e mais um treino ajuda bastante.`,
@@ -83,6 +85,13 @@ const iniciadaEm = ref('')
 /** A resposta de "Você usou o dedo certo?". Marcou, salvou: não tem botão de enviar. */
 const dedo = ref<RespostaDedo | null>(null)
 const gravando = ref(false)
+
+/** O que a ajuda faz com este teste. */
+const notaDaAjuda = computed(() => {
+  if (etapa.value?.semAjuda) return pediuAjuda.value ? TEXTOS.pediuNaoVale : TEXTOS.ajudaNaoVale
+  const semAjuda = ctx.value.etapas.find((e, i) => i > indice.value && e.semAjuda)
+  return semAjuda ? `${TEXTOS.ajudaVale} ${TEXTOS.deixaDeValer(semAjuda.modulo)}` : TEXTOS.ajudaVale
+})
 
 const titulo = computed(() => {
   if (!etapa.value) return 'Teste'
@@ -130,11 +139,12 @@ function abrir() {
 }
 
 function comecar() {
-  nivel.value = nivelDeAjuda(ctx.value, progresso.aluno, indice.value)
+  nivel.value = nivelDeAjudaNoTeste(ctx.value, progresso.aluno, indice.value)
   conteudo.value = gerarTeste(
     ctx.value,
     progresso.aluno,
     palavrasLiberadas(vocabulario.value, liberadas.value),
+    { evitar: progresso.palavrasDoUltimoTreino(etapa.value!.id) }, // RN08
   )
   pediuAjuda.value = false
   feitos.value = 0
@@ -258,7 +268,7 @@ function responderDedo(resposta: RespostaDedo | null) {
             <dd>{{ etapa.metaPpm > 0 ? formatarPpm(etapa.metaPpm) : TEXTOS.semCobranca }}</dd>
           </div>
         </dl>
-        <p class="nota">{{ etapa?.semAjuda ? TEXTOS.ajudaNaoVale : TEXTOS.ajudaVale }}</p>
+        <p class="nota">{{ notaDaAjuda }}</p>
       </template>
     </div>
   </div>

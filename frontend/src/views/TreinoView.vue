@@ -9,10 +9,10 @@
 // O progresso fica salvo neste navegador (H17): fechar e abrir de novo continua de
 // onde parou, e o selo "Rodada" conta as rodadas de hoje no módulo.
 //
-// Antes do primeiro treino vem a aula (P05); depois, o teste fica a um clique (H12a). Quem já
-// dominou o último módulo com aula continua treinando nele.
+// Antes do primeiro treino vem a aula (P05); depois, o teste fica a um clique (H12a). O
+// endereço pode pedir um módulo já dominado (?modulo=1), para treinar de novo (H12b).
 import { computed, shallowRef, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
@@ -21,7 +21,7 @@ import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
 import { useCurso } from '@/composables/useCurso'
-import { indiceDaVez } from '@/curso/modulos'
+import { moduloPedido } from '@/curso/modulos'
 import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarTempo, NOME_DA_AJUDA } from '@/formatos'
 import {
@@ -52,6 +52,7 @@ const TEXTOS = {
   testeDepois: 'O teste libera de novo no fim desta rodada.',
 }
 
+const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
 const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
@@ -108,7 +109,7 @@ const aoVivo = computed(() => {
 function abrir() {
   novaRodada()
   if (etapa.value && !progresso.aulas[etapa.value.id]?.concluida) {
-    router.replace({ name: 'aula' })
+    router.replace({ name: 'aula', query: route.query })
     return false
   }
   return true
@@ -120,7 +121,7 @@ function abrir() {
  */
 function novaRodada() {
   estado.value = progresso.aluno
-  indice.value = indiceDaVez(ctx.value.etapas, estado.value)
+  indice.value = moduloPedido(ctx.value.etapas, estado.value, route.query.modulo)
   rodada.value = progresso.treinosNoDia(etapa.value?.id ?? null, diaDoAluno(ctx.value)) + 1
   const palavras = palavrasLiberadas(vocabulario.value, liberadas.value)
   conteudo.value = gerarExercicio(ctx.value, estado.value, palavras, {
@@ -138,6 +139,11 @@ function terminarRodada(todos: readonly Evento[]) {
     nivelAjuda: ajuda.value,
     indice: indice.value,
   })
+  const palavras = conteudo.value.itens.filter((item) => item.tipo === 'palavra')
+  progresso.lembrarPalavras(
+    etapa.value!.id,
+    palavras.map((item) => item.texto),
+  )
 }
 </script>
 

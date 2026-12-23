@@ -6,7 +6,7 @@
 //   RN12 - sequência artificial sai com tipo 'motor', nunca como palavra;
 //   RN13 - faltou palavra, completa com exercício motor focado.
 
-import type { Foco } from '@/api/etapas'
+import type { Etapa, Foco } from '@/api/etapas'
 import type { ConfigMotor } from './config'
 import { medianaTempoDasTeclas } from './dominio'
 import { etapaNoIndice, teclasAte } from './estado'
@@ -309,6 +309,15 @@ function tamanhoDoTexto(itens: readonly ItemConteudo[]): number {
 
 function trocar<T>(lista: T[], i: number, j: number): void {
   ;[lista[i], lista[j]] = [lista[j] as T, lista[i] as T]
+}
+
+/**
+ * As palavras que são a cara do módulo, na ordem em que vieram: com as teclas novas, com as
+ * duas mãos ou qualquer uma, conforme o foco. É o mesmo critério da fatia "novo" do teste.
+ */
+export function palavrasDoModulo(etapa: Etapa, palavras: readonly string[]): string[] {
+  const novas = etapa.teclasNovas.filter((tecla) => tecla !== ' ')
+  return palavras.filter(criterioDeNovo(etapa.foco, novas))
 }
 
 /** O que conta como "conteúdo novo" no teste, conforme o foco do módulo. */

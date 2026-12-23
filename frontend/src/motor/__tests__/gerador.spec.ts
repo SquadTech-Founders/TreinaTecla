@@ -8,6 +8,7 @@ import {
   gerarPratica,
   gerarTeste,
   notaDaPalavra,
+  palavrasDoModulo,
   separarRepetidos,
 } from '../gerador'
 import type { Conteudo, EstadoAluno, ItemConteudo } from '../tipos'
@@ -275,5 +276,17 @@ describe('gerarPalavras (aula: palavras reais)', () => {
 
   it('nenhuma palavra liberada: lista vazia', () => {
     expect(gerarPalavras(['jaca'], [...'asdf '], 10)).toEqual({ texto: '', itens: [] })
+  })
+})
+
+describe('palavrasDoModulo (as que são a cara do módulo)', () => {
+  const lista = ['da', 'sala', 'ala', 'laje', 'haja', 'saga']
+  const doModulo = (indice: number) => palavrasDoModulo(CTX.etapas[indice]!, lista)
+
+  it('tecla nova, duas mãos ou tudo, conforme o foco, sem mudar a ordem', () => {
+    expect(doModulo(1)).toEqual(['sala', 'ala', 'laje', 'haja'])
+    expect(doModulo(2)).toEqual(['sala', 'ala', 'laje', 'haja'])
+    expect(doModulo(3)).toEqual(['haja', 'saga'])
+    expect(doModulo(4)).toEqual(lista)
   })
 })
