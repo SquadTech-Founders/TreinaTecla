@@ -2,22 +2,43 @@
 // Jornada provisória: o Módulo 0, a lista de módulos vinda da API (H02b) e o atalho para
 // experimentar o treino (H06).
 // A Jornada de verdade, com o progresso do aluno e as revisões, chega na H12a.
+//
+// No topo, onde o progresso mora (H17): uma faixa discreta no dia a dia e a caixa
+// amarela quando o navegador não deixa salvar.
 import ListaModulos from '@/components/ListaModulos.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
 
+// Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
   modulo0: 'Módulo 0 · Posicionamento das mãos',
   concluido: 'Concluído. F e J já são de casa.',
   rever: 'Rever',
   comecePorAqui: 'Comece por aqui: onde cada dedo mora. Sem nota.',
   fazer: 'Fazer o Módulo 0',
+  icone: '\u{1F4BE}',
+  salvo:
+    'Seu progresso fica salvo neste navegador. Limpar os dados do navegador (ou usar janela anônima) apaga ele. Quando a conta chegar, dá pra levar pra outro computador.',
+  bloqueadoTitulo: 'Seu navegador não tá deixando salvar',
+  bloqueado:
+    'Dá pra treinar, mas o progresso some quando fechar a aba. Confere se ele não tá bloqueando os dados dos sites.',
+  versaoNovaTitulo: 'Tem uma versão mais nova do TreinaTecla aberta',
+  versaoNova:
+    'Recarrega a página pra continuar de onde parou. Até lá, o que você fizer nesta aba não fica salvo.',
+  recarregar: 'Recarregar a página',
+  recomecouTitulo: 'Não deu pra ler o progresso salvo',
+  recomecou:
+    'Ele tava estragado, então o TreinaTecla começou do zero neste navegador. Uma cópia do antigo ficou guardada.',
 }
 
 const teclado = useTecladoStore()
-const comeco = useComecoStore()
+const progresso = useProgressoStore()
+
+function recarregar() {
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -30,6 +51,44 @@ const comeco = useComecoStore()
         experimentar.
       </p>
     </div>
+
+    <!-- Onde o progresso mora (H17). Problema vira a caixa amarela; o normal é só a faixa -->
+    <CaixaAviso v-if="progresso.situacao === 'bloqueado'" :titulo="TEXTOS.bloqueadoTitulo">
+      <template #icone>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M5 4h11l3 3v13H5z" stroke-linejoin="round" />
+          <path d="M8 4v5h7V4M8 20v-6h8v6" stroke-linejoin="round" />
+          <path d="M3 3l18 18" stroke-linecap="round" />
+        </svg>
+      </template>
+      {{ TEXTOS.bloqueado }}
+    </CaixaAviso>
+    <CaixaAviso v-else-if="progresso.situacao === 'versao-nova'" :titulo="TEXTOS.versaoNovaTitulo">
+      <template #icone>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M20 12a8 8 0 1 1-2.3-5.6" stroke-linecap="round" />
+          <path d="M20 4v5h-5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </template>
+      {{ TEXTOS.versaoNova }}
+      <template #acoes>
+        <BotaoAcao @click="recarregar">{{ TEXTOS.recarregar }}</BotaoAcao>
+      </template>
+    </CaixaAviso>
+    <CaixaAviso v-else-if="progresso.recomecou" :titulo="TEXTOS.recomecouTitulo">
+      <template #icone>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M12 3l10 18H2z" stroke-linejoin="round" />
+          <path d="M12 10v5M12 18v.5" stroke-linecap="round" />
+        </svg>
+      </template>
+      {{ TEXTOS.recomecou }}
+    </CaixaAviso>
+    <p v-else class="salvo">
+      <span aria-hidden="true">{{ TEXTOS.icone }}</span>
+      {{ TEXTOS.salvo }}
+    </p>
+
     <!-- Quem seguiu sem ABNT2 continua sabendo disso, e tem como refazer a checagem -->
     <CaixaAviso v-if="teclado.layout === 'outro'" titulo="Seu teclado ainda não tá em ABNT2">
       <template #icone>
@@ -47,10 +106,10 @@ const comeco = useComecoStore()
     </CaixaAviso>
 
     <!-- Módulo 0 (tela 06 dos mockups): sem nota, então é só feito ou não feito -->
-    <section class="modulo0" :class="{ concluido: comeco.modulo0Concluido }">
+    <section class="modulo0" :class="{ concluido: progresso.modulo0Concluido }">
       <span class="selo" aria-hidden="true">
         <svg
-          v-if="comeco.modulo0Concluido"
+          v-if="progresso.modulo0Concluido"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -62,19 +121,19 @@ const comeco = useComecoStore()
       </span>
       <div class="sobre">
         <h2>{{ TEXTOS.modulo0 }}</h2>
-        <p>{{ comeco.modulo0Concluido ? TEXTOS.concluido : TEXTOS.comecePorAqui }}</p>
+        <p>{{ progresso.modulo0Concluido ? TEXTOS.concluido : TEXTOS.comecePorAqui }}</p>
       </div>
       <BotaoAcao
         :to="{ name: 'modulo-0' }"
-        :variante="comeco.modulo0Concluido ? 'secundario' : 'primario'"
+        :variante="progresso.modulo0Concluido ? 'secundario' : 'primario'"
       >
-        {{ comeco.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
+        {{ progresso.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
       </BotaoAcao>
     </section>
 
     <BotaoAcao
       :to="{ name: 'treino' }"
-      :variante="comeco.modulo0Concluido ? 'primario' : 'secundario'"
+      :variante="progresso.modulo0Concluido ? 'primario' : 'secundario'"
       class="treinar"
     >
       Experimentar o treino
@@ -113,6 +172,22 @@ h1 {
   margin: 0;
   color: var(--texto2);
   font-size: 16px;
+  line-height: 1.5;
+}
+
+/* A faixa discreta: informa sem disputar atenção com o Módulo 0. O ícone fica no meio da
+   altura da frase, quantas linhas ela tiver */
+.salvo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-m);
+  background: var(--painel2);
+  color: var(--texto2);
+  font-size: 13px;
   line-height: 1.5;
 }
 

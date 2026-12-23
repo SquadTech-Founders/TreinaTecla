@@ -7,8 +7,8 @@
 //   3. Testa a casa: acende uma tecla por vez, e a pessoa aperta com o dedo certo
 // O checklist da postura fica do lado nas três.
 //
-// Concluir só marca que a pessoa passou pelas três partes (store comeco). Não tem
-// teste, não alimenta o motor e não vai para o banco.
+// Concluir só marca que a pessoa passou pelas três partes (no progresso salvo, H17). Não
+// tem teste, não alimenta o motor e não vai para o banco.
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -18,7 +18,7 @@ import TesteDaCasa from '@/components/modulo0/TesteDaCasa.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
 import { sequenciaDaCasa, TECLAS_DO_TESTE } from '@/curso/modulo0'
 import { CONFIG_PADRAO } from '@/motor'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 import { rotuloDaTecla } from '@/teclado/abnt2'
 import {
   COR_DO_DEDO,
@@ -63,7 +63,7 @@ const CASAS = TECLAS_DA_CASA.map((codigo) => {
 })
 
 const router = useRouter()
-const comeco = useComecoStore()
+const progresso = useProgressoStore()
 
 const parte = ref(1)
 const atual = computed(() => PARTES[parte.value - 1]!)
@@ -90,7 +90,7 @@ async function terminouTeste() {
 }
 
 function concluir() {
-  comeco.concluirModulo0()
+  progresso.concluirModulo0()
   router.push({ name: 'jornada' })
 }
 </script>

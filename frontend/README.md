@@ -24,6 +24,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
 | `curso/` | Conteúdo das aulas que não passa pelo motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa") e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
+| `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das chaves de antes da H17 e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
@@ -35,7 +36,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) |
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
-| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `comeco.ts` (papo reto visto e Módulo 0 concluído) |
+| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, estado do motor e o resumo de cada sessão) |
 | `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.

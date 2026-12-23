@@ -13,8 +13,8 @@ Um produto **SquadTech Founders**: a SquadTech é a empresa, e o Founders é o g
 Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em TypeScript), a
 **H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2), a **H08**
 (teclado colorido por dedo, mãos e ajuda visual), a **H09** (aviso de teclado físico
-ausente), a **H11** (Módulo 0 e "Papo reto antes de começar") e a **H10** (vocabulário
-de palavras reais e `GET /api/vocabulario`) prontas.
+ausente), a **H11** (Módulo 0 e "Papo reto antes de começar"), a **H10** (vocabulário
+de palavras reais e `GET /api/vocabulario`) e a **H17** (progresso salvo no navegador) prontas.
 
 ---
 
@@ -27,6 +27,7 @@ TreinaTecla/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
 │     ├─ curso/         Conteúdo das aulas que não passa pelo motor (o Módulo 0) e o filtro do vocabulário
+│     ├─ progresso/     O formato do progresso salvo no navegador: versão, conferência e conversão
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario)
 │     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
@@ -36,7 +37,7 @@ TreinaTecla/
 │     │                 modulo0/ (o "Testa a casa")
 │     ├─ views/         Uma tela por rota (Início, Checagem, Papo reto, Módulo 0, Jornada, Treino...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
-│     └─ stores/        Estado compartilhado (Pinia): o tema, o layout do teclado, a posição das mãos e o começo do curso
+│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos e vocabulário)
 │  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, R__vocabulario gerada)
@@ -126,9 +127,9 @@ estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
 É onde o aluno digita. Três peças, cada uma com um trabalho só:
 
 ```
-teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino ──► registrarSessao
-            (qual caractere        (modo travado:     (mostra o       (motor: médias
-             e quando)              anda ou espera)    texto e o erro)  e resultado)
+teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino ──► store progresso
+            (qual caractere        (modo travado:     (mostra o       (registrarSessao
+             e quando)              anda ou espera)    texto e o erro)  e grava no navegador)
 ```
 
 - **Captura:** um `<textarea>` invisível com foco. O `keydown` diz **quando** a tecla
@@ -150,6 +151,11 @@ teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino �
   e para de escutar o teclado. Só volta com um clique. A pausa fica fora das médias.
 - **Privacidade:** os ouvintes de teclado só existem com a área em foco, e nada é enviado
   para o servidor.
+- **Progresso salvo:** quando a rodada termina, a store `progresso` passa os eventos pelo
+  `registrarSessao` e grava o resultado neste navegador (veja
+  [Progresso salvo no navegador](#progresso-salvo-no-navegador-modo-convidado)). Rodada
+  fechada no meio não conta. O selo "Rodada" mostra as rodadas de hoje no módulo, contando a
+  atual (o dia vira às 4h).
 
 ### Ajuda visual (teclado, mãos e dica)
 
@@ -245,8 +251,8 @@ com o cursor numa letra **que não seja A nem E**, aperte:
 | `´` e depois a letra pedida | O cursor anda, e a letra fica com o risco de erro |
 
 A tela de treino mostra as palavras reais do módulo 1 (veja [Vocabulário](#vocabulário-ferramentasvocabulario)),
-com exercício motor para a tecla que tem pouca palavra. O progresso some ao sair da tela até
-existir o modo convidado (H17).
+com exercício motor para a tecla que tem pouca palavra. O progresso fica salvo neste navegador
+(veja [Progresso salvo no navegador](#progresso-salvo-no-navegador-modo-convidado)).
 
 ### Onboarding e Módulo 0 (`/papo-reto` e `/modulo-0`)
 
@@ -273,11 +279,68 @@ Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Mód
   `VEZES_TECLA_CASA` vezes (hoje 2, em `motor/config.ts`), nunca duas vezes seguidas. Errar só
   mostra um recado: nada é salvo nem vai para as métricas. Vale a **posição** da tecla
   (`event.code`), então funciona até num teclado que ainda não está em ABNT2.
-- **O que fica salvo** (`localStorage`, store `comeco`): `treinatecla.papo-reto` = `visto` e
-  `treinatecla.modulo0` = `concluido`. A Jornada mostra o Módulo 0 como primeiro passo ou como
-  "Concluído", com o botão "Rever". O Módulo 0 não vai para o banco, porque não tem teste nem nota.
-- **Para ver de novo do zero:** abra uma janela anônima, ou apague essas chaves no F12
-  (Application, Local Storage).
+- **O que fica salvo:** o papo reto visto e o Módulo 0 concluído, no progresso do aluno (veja
+  [Progresso salvo no navegador](#progresso-salvo-no-navegador-modo-convidado)). A Jornada mostra
+  o Módulo 0 como primeiro passo ou como "Concluído", com o botão "Rever". O Módulo 0 não vai
+  para o banco, porque não tem teste nem nota.
+- **Para ver de novo do zero:** abra uma janela anônima, ou apague a chave
+  `treinatecla.progresso` no F12 (Application, Local Storage).
+
+### Progresso salvo no navegador (modo convidado)
+
+Sem conta, o progresso fica no `localStorage` deste navegador: fechar e abrir de novo continua
+de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sobe para o servidor.
+
+- **Uma chave só,** `treinatecla.progresso`, com um JSON que tem o número da versão do formato:
+
+  ```json
+  {
+    "versao": 1,
+    "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
+    "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
+    "sessoes": [{ "tipo": "treino", "etapaId": "asdf", "dia": "2026-12-19", "ppm": 9.8, "...": "..." }]
+  }
+  ```
+
+  | Parte | O que guarda |
+  |---|---|
+  | `comeco` | Papo reto visto e Módulo 0 concluído |
+  | `aluno` | O estado do motor: módulo atual, a foto de cada tecla e bigrama, os testes aprovados e as revisões |
+  | `sessoes` | O resumo de cada rodada, com os campos da tabela `sessao` (dia, tipo, nível de ajuda, PPM, precisão, travadas, se aprovou) e a duração. Nada tecla por tecla |
+
+- **Quando grava:** quando a rodada termina (nunca a cada tecla), ao clicar em "Entendi" no
+  papo reto e ao concluir o Módulo 0. Rodada fechada no meio não conta.
+- **O que fica de fora:** o tema, o layout do teclado e a posição das mãos têm chaves próprias
+  (`treinatecla.tema`, `treinatecla.teclado` e `treinatecla.maos`), porque são do computador,
+  não do aluno.
+- **Versão do formato:** cada mudança no formato, até um campo ou um valor novo, sobe a
+  `versao`, e o app ganha a conversão da versão anterior para a nova. Um app mais velho que
+  encontra uma versão mais nova (outra aba com o app já atualizado) não grava por cima e pede
+  para recarregar a página.
+- **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
+  `treinatecla.modulo0` viram a versão 1 e são apagadas.
+- **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
+  do navegador avisa quando a outra aba gravou. Uma rodada nunca apaga a da outra aba.
+- **Quando dá problema:** tudo o que vem do `localStorage` é conferido campo por campo. Estado
+  estragado: o antigo vai para `treinatecla.progresso-ilegivel`, o aluno recomeça do zero e a
+  Jornada avisa. Uma sessão estranha no histórico só fica de fora. Navegador que não deixa
+  gravar: o progresso vale até fechar a aba, e a Jornada mostra o aviso amarelo.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/progresso/formato.ts` | Funções puras: a versão, a conferência do que vem do `localStorage`, a conversão das chaves antigas e o resumo de cada sessão |
+| `src/stores/progresso.ts` | A store: lê ao abrir, grava a cada mudança, ouve as outras abas e chama o motor quando a sessão termina |
+
+#### Conferir à mão (critério da H17)
+
+1. Abra http://localhost:5173/treino e faça duas rodadas. Anote o selo da rodada ("Rodada 3")
+   e o nível da ajuda.
+2. Feche o navegador inteiro (não só a aba) e abra de novo em http://localhost:5173/treino.
+3. Tem que abrir na mesma rodada e no mesmo nível de ajuda. Na Jornada, o Módulo 0 continua
+   do jeito que estava.
+4. Para ver o que foi salvo: `F12` → **Application** → **Local Storage** →
+   `http://localhost:5173` → `treinatecla.progresso`.
+5. Para começar do zero: apague essa chave ali, ou abra uma janela anônima.
 
 ### Vocabulário (`ferramentas/vocabulario/`)
 
@@ -409,6 +472,22 @@ Para ver o primeiro endpoint, abra http://localhost:8080/api/etapas: a resposta
 é a lista dos 5 módulos do curso em JSON (veja [API](#api)).
 
 > No Git Bash ou no Linux, use `./mvnw spring-boot:run`.
+
+#### Pelo IntelliJ
+
+Dá para editar e subir o backend pelo IntelliJ também. Duas configurações evitam problemas que
+já apareceram:
+
+1. **Acentos:** `File` → `Settings` → `Editor` → `File Encodings`. Deixe **Global Encoding**,
+   **Project Encoding** e **Default encoding for properties files** em `UTF-8`. Todos os arquivos
+   do projeto são UTF-8 (o `.editorconfig` diz isso, e o Maven compila em UTF-8); com o IntelliJ
+   em `windows-1252`, os comentários com acento ou cedilha aparecem quebrados (`Ã§` no lugar
+   de `ç`).
+2. **Maven:** em `Settings` → `Build, Execution, Deployment` → `Build Tools` → `Maven`, o
+   **Maven home path** em `Bundled (Maven 3)`; em `File` → `Project Structure` → `Project`, o
+   **SDK** em `temurin-21`. Depois, clique em **Reload All Maven Projects** (o botão de setas na
+   janela **Maven**). Com o projeto Maven carregado, o IntelliJ também lê do Maven que os
+   arquivos são UTF-8.
 
 ### 3. Frontend · http://localhost:5173
 
@@ -582,6 +661,7 @@ ORDER BY zipf DESC;
 npx vitest run     # testes unitários
 npx vitest run src/motor   # só os testes do motor
 npx vitest run treino      # só os testes da área e da tela de treino
+npx vitest run progresso   # só os testes do progresso salvo
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
@@ -620,12 +700,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
-| Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar |
+| Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |
+| Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas |
+| Progresso | `formato.spec.ts` (`progresso/`) | Versão do formato; conferência campo por campo, aceitando tudo o que a simulação inteira produz; sessão estranha fica de fora; resumo com os campos da tabela `sessao` |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois (papo reto no começo; a tela pedida ao refazer) |
 | Módulo 0 | `Modulo0View.spec.ts` | As três partes: F e J, a casa de cada dedo e o teste; só conclui depois do teste; checklist da postura nas três (critério da H11) |
 | Módulo 0 | `TesteDaCasa.spec.ts`, `modulo0.spec.ts` | Tecla acesa e dedo, certo e errado pela posição, Tab e Shift de fora, nada sem foco; nenhuma tecla duas vezes seguidas |
-| Onboarding | `PapoRetoView.spec.ts`, `CabecalhoApp.spec.ts`, `comeco.spec.ts` (store) | Textos do mockup, para onde "Entendi" leva, "Passo 1 de 2" só no onboarding, o que fica salvo |
-| Onboarding | `InicioView.spec.ts`, `JornadaView.spec.ts` | "Bora começar" leva para o passo que falta; o Módulo 0 na Jornada, feito ou não |
+| Onboarding | `PapoRetoView.spec.ts`, `CabecalhoApp.spec.ts` | Textos do mockup, para onde "Entendi" leva, "Passo 1 de 2" só no onboarding, o que fica salvo |
+| Onboarding | `InicioView.spec.ts`, `JornadaView.spec.ts` | "Bora começar" leva para o passo que falta; o Módulo 0 na Jornada, feito ou não; a faixa do progresso salvo e os avisos |
 | Teclado | `SemTecladoView.spec.ts`, `fisico.spec.ts` | Aviso no celular, tecla de verdade libera, teclado da tela não, copiar o link |
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
 | Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |
@@ -741,9 +823,12 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
 | `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
+| `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
+| Comentários do Java com acento ou cedilha quebrados no IntelliJ (`Ã§` no lugar de `ç`) | O IntelliJ está lendo os arquivos como `windows-1252`, mas eles são UTF-8. Ajuste o **File Encodings** (veja [Pelo IntelliJ](#pelo-intellij)). Se algum arquivo continuar quebrado, clique na codificação no canto de baixo, à direita, escolha `UTF-8` e depois **Reload**. Nunca clique em **Convert**: ele grava o arquivo com os caracteres estragados. Depois, rode `git status`: se aparecer algum `.java` alterado sem você ter mexido, desfaça com `git restore <arquivo>`. |
+| O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com a conta (H19), ele vai para o servidor. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |

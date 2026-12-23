@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest'
+
+import { criarEstado, type NivelAjuda, type ResultadoSessao } from '@/motor'
+import { simular } from '@/motor/__tests__/simulacao'
+import { CTX } from '@/motor/__tests__/dados'
+import {
+  deChavesAntigas,
+  lerProgresso,
+  progressoVazio,
+  resumirSessao,
+  VERSAO_PROGRESSO,
+  type ProgressoSalvo,
+  type SessaoSalva,
+} from '../formato'
+
+/** Uma sessão salva qualquer, com o que mudar por cima. */
+function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
+  return {
+    tipo: 'treino',
+    etapaId: 'asdf',
+    iniciadaEm: '2026-12-19T21:57:00.000Z',
+    dia: '2026-12-19',
+    nivelAjuda: 1,
+    usouAjuda: false,
+    caracteres: 150,
+    acertos: 145,
+    erros: 5,
+    ppm: 12.3,
+    precisao: 0.9667,
+    taxaHesitacao: 0.05,
+    duracaoMs: 180_000,
+    qualificou: false,
+    ...mudancas,
+  }
+}
+
+/** Um progresso válido, com um pouco de tudo: tecla, bigrama, espaço, revisão e sessão. */
+const BASE: ProgressoSalvo = {
+  versao: VERSAO_PROGRESSO,
+  comeco: { papoRetoVisto: true, modulo0Concluido: true },
+  aluno: {
+    etapaAtual: 1,
+    unidades: {
+      f: { tentativas: 80, acertos: 78, precisao: 0.91, tempoMs: 420, consolidadaEm: null },
+      fj: { tentativas: 12, acertos: 12, precisao: 0.68, tempoMs: null, consolidadaEm: null },
+      ' ': {
+        tentativas: 90,
+        acertos: 90,
+        precisao: 0.95,
+        tempoMs: 300,
+        consolidadaEm: '2026-12-18',
+      },
+    },
+    etapas: {
+      asdf: {
+        status: 'dominada',
+        sessoesQualificadas: ['2026-12-18', '2026-12-18'],
+        dominadaEm: '2026-12-18',
+        revisao: { nivel: 0, proxima: '2026-12-19' },
+      },
+      jklc: { status: 'em_treino', sessoesQualificadas: [], dominadaEm: null, revisao: null },
+    },
+  },
+  sessoes: [sessao()],
+}
+
+/** O texto salvo do BASE com um campo trocado (undefined = campo apagado). Ex.: 'aluno.etapaAtual'. */
+function estragar(caminho: string, valor: unknown): string {
+  const dados = JSON.parse(JSON.stringify(BASE)) as Record<string, unknown>
+  const partes = caminho.split('.')
+  const ultima = partes.pop() as string
+  let alvo = dados
+  for (const parte of partes) alvo = alvo[parte] as Record<string, unknown>
+  if (valor === undefined) Reflect.deleteProperty(alvo, ultima)
+  else alvo[ultima] = valor
+  return JSON.stringify(dados)
+}
+
+describe('progressoVazio', () => {
+  it('é o de quem nunca fez nada: na versão atual, começando o módulo 1', () => {
+    expect(progressoVazio()).toEqual({
+      versao: VERSAO_PROGRESSO,
+      comeco: { papoRetoVisto: false, modulo0Concluido: false },
+      aluno: criarEstado(),
+      sessoes: [],
+    })
+  })
+})
+
+describe('lerProgresso', () => {
+  it('nada salvo: vazio', () => {
+    expect(lerProgresso(null)).toEqual({ tipo: 'vazio' })
+  })
+
+  it('lê de volta exatamente o que foi salvo', () => {
+    expect(lerProgresso(JSON.stringify(BASE))).toEqual({ tipo: 'ok', progresso: BASE })
+  })
+
+  it('aceita tudo o que o motor produz: o aluno fictício da simulação, 150 dias', () => {
+    const { estado, registros } = simular(CTX)
+    const sessoes = registros.flatMap((registro) =>
+      registro.tipo === 'teste'
+        ? [
+            resumirSessao(registro.resultado, {
+              fim: new Date(`${registro.dia}T20:00:00Z`),
+              dia: registro.dia,
+              nivelAjuda: registro.nivelAjuda as NivelAjuda,
+              usouAjuda: registro.nivelAjuda <= 2,
+            }),
+          ]
+        : [],
+    )
+    const progresso: ProgressoSalvo = {
+      versao: VERSAO_PROGRESSO,
+      comeco: { papoRetoVisto: true, modulo0Concluido: true },
+      aluno: estado,
+      sessoes,
+    }
+    // A simulação passa por tudo: linha central dominada, revisões e teclas consolidadas
+    expect(estado.etapaAtual).toBe(CTX.etapas.length)
+    expect(Object.values(estado.etapas).some((registro) => registro.revisao)).toBe(true)
+    expect(Object.values(estado.unidades).some((u) => u.consolidadaEm)).toBe(true)
+    expect(sessoes.some((s) => s.qualificou)).toBe(true)
+
+    expect(lerProgresso(JSON.stringify(progresso))).toEqual({ tipo: 'ok', progresso })
+  })
+
+  it.each(['{ isso não é JSON', '', '[]', '42', 'null', '"progresso"'])(
+    'texto que não é JSON, ou JSON que não é objeto (%j): ilegível',
+    (texto) => {
+      expect(lerProgresso(texto)).toEqual({ tipo: 'ilegivel' })
+    },
+  )
+
+  it('versão mais nova que a deste app: avisa, e com o número dela', () => {
+    const texto = JSON.stringify({ versao: VERSAO_PROGRESSO + 1, qualquer: 'coisa' })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'versao-nova', versao: VERSAO_PROGRESSO + 1 })
+  })
+
+  it.each([
+    ['sem versão', 'versao', undefined],
+    ['versão em texto', 'versao', '1'],
+    ['versão 0', 'versao', 0],
+    ['sem o começo', 'comeco', undefined],
+    ['papo reto que não é sim ou não', 'comeco.papoRetoVisto', 'visto'],
+    ['sem o estado do aluno', 'aluno', undefined],
+    ['módulo negativo', 'aluno.etapaAtual', -1],
+    ['módulo quebrado', 'aluno.etapaAtual', 1.5],
+    ['unidades numa lista', 'aluno.unidades', []],
+    ['precisão em texto', 'aluno.unidades.f.precisao', 'alta'],
+    ['precisão acima de 100%', 'aluno.unidades.f.precisao', 1.2],
+    ['precisão que virou null (era NaN)', 'aluno.unidades.f.precisao', null],
+    ['mais acertos que tentativas', 'aluno.unidades.f.acertos', 81],
+    ['tempo negativo', 'aluno.unidades.f.tempoMs', -5],
+    ['dia de consolidação que não é dia', 'aluno.unidades.f.consolidadaEm', 'ontem'],
+    ['unidade com três letras', 'aluno.unidades.fjk', BASE.aluno.unidades.f],
+    ['status que não existe', 'aluno.etapas.asdf.status', 'feito'],
+    ['teste aprovado num dia torto', 'aluno.etapas.asdf.sessoesQualificadas', ['2026-12-1']],
+    ['revisão sem a próxima data', 'aluno.etapas.asdf.revisao', { nivel: 0 }],
+    ['revisão num degrau negativo', 'aluno.etapas.asdf.revisao.nivel', -1],
+    ['sessões fora de uma lista', 'sessoes', {}],
+  ])('%s: ilegível', (_nome, caminho, valor) => {
+    expect(lerProgresso(estragar(caminho, valor))).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it.each([
+    ['tipo que esta versão não conhece', 'tipo', 'revisao'],
+    ['nível de ajuda 7', 'nivelAjuda', 7],
+    ['precisão de 200%', 'precisao', 2],
+    ['começo que não é data', 'iniciadaEm', 'ontem à noite'],
+    ['dia torto', 'dia', '19/12/2026'],
+    ['duração quebrada', 'duracaoMs', 1.5],
+    ['sem os erros', 'erros', undefined],
+  ])('sessão com %s: só ela fica de fora', (_nome, campo, valor) => {
+    const estranha = { ...sessao(), [campo]: valor }
+    const texto = JSON.stringify({
+      ...BASE,
+      sessoes: [sessao(), estranha, sessao({ dia: '2026-12-20' })],
+    })
+    const leitura = lerProgresso(texto)
+    expect(leitura.tipo).toBe('ok')
+    if (leitura.tipo !== 'ok') return
+    expect(leitura.progresso.sessoes).toEqual([sessao(), sessao({ dia: '2026-12-20' })])
+    expect(leitura.progresso.aluno).toEqual(BASE.aluno)
+  })
+})
+
+describe('deChavesAntigas (antes da H17)', () => {
+  it('junta as duas chaves soltas no formato novo', () => {
+    expect(deChavesAntigas('visto', 'concluido')).toEqual({
+      ...progressoVazio(),
+      comeco: { papoRetoVisto: true, modulo0Concluido: true },
+    })
+  })
+
+  it('uma não depende da outra', () => {
+    expect(deChavesAntigas('visto', null)?.comeco).toEqual({
+      papoRetoVisto: true,
+      modulo0Concluido: false,
+    })
+    expect(deChavesAntigas(null, 'concluido')?.comeco).toEqual({
+      papoRetoVisto: false,
+      modulo0Concluido: true,
+    })
+  })
+
+  it('nenhuma feita, ou com valor estranho: não tem o que trazer', () => {
+    expect(deChavesAntigas(null, null)).toBeNull()
+    expect(deChavesAntigas('sim', 'true')).toBeNull()
+  })
+})
+
+describe('resumirSessao', () => {
+  const resultado: ResultadoSessao = {
+    caracteres: 150,
+    acertos: 145,
+    erros: 5,
+    precisao: 145 / 150,
+    ppm: 12.345678,
+    taxaHesitacao: 0.123456,
+    duracaoMs: 1500.4,
+    porUnidade: { f: { tentativas: 30, erros: 1, tempoMedioMs: 410 } },
+    etapaId: 'asdf',
+    tipo: 'treino',
+    qualificou: false,
+    motivos: [],
+    avancou: false,
+    progresso: null,
+  }
+
+  it('guarda os campos da tabela sessao, arredondados como no banco, e nada por tecla', () => {
+    const fim = new Date('2026-12-19T22:00:00.000Z')
+    expect(
+      resumirSessao(resultado, { fim, dia: '2026-12-19', nivelAjuda: 2, usouAjuda: false }),
+    ).toEqual({
+      tipo: 'treino',
+      etapaId: 'asdf',
+      iniciadaEm: '2026-12-19T21:59:58.500Z', // o fim menos a duração
+      dia: '2026-12-19',
+      nivelAjuda: 2,
+      usouAjuda: false,
+      caracteres: 150,
+      acertos: 145,
+      erros: 5,
+      ppm: 12.3,
+      precisao: 0.9667,
+      taxaHesitacao: 0.1235,
+      duracaoMs: 1500,
+      qualificou: false,
+    })
+  })
+
+  it('o resumo é aceito na leitura', () => {
+    const resumo = resumirSessao(resultado, {
+      fim: new Date(),
+      dia: '2026-12-19',
+      nivelAjuda: 1,
+      usouAjuda: false,
+    })
+    const texto = JSON.stringify({ ...BASE, sessoes: [resumo] })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: { ...BASE, sessoes: [resumo] } })
+  })
+})

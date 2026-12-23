@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { montarNaRota } from '@/__tests__/montar'
+import { progressoSalvo } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import type { Vocabulario } from '@/api/vocabulario'
 import { mascaraDasTeclas } from '@/curso/vocabulario'
@@ -46,7 +47,11 @@ async function montarTreino() {
     ;[...texto()].forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
     await wrapper.vm.$nextTick()
   }
-  return { wrapper, texto, digitarTudo }
+  /** O número do nível de ajuda no selo da barra ('1' a '5'). */
+  const nivel = () => /nível (\d)/.exec(wrapper.get('.barra').text())![1]!
+  /** Fecha o resumo e começa a rodada seguinte. */
+  const maisUma = () => wrapper.get('.resumo button').trigger('click')
+  return { wrapper, texto, digitarTudo, nivel, maisUma }
 }
 
 describe('TreinoView', () => {
@@ -140,12 +145,11 @@ describe('TreinoView', () => {
   })
 
   it('a ajuda diminui sozinha, e só entre uma rodada e outra', async () => {
-    const { wrapper, texto } = await montarTreino()
-    const nivel = () => /nível (\d)/.exec(wrapper.get('.barra').text())![1]!
-    const niveis = new Set<string>()
+    const { wrapper, texto, nivel } = await montarTreino()
+    const niveis: string[] = []
     for (let rodada = 1; rodada <= 6; rodada++) {
       const noComeco = nivel()
-      niveis.add(noComeco)
+      niveis.push(noComeco)
       const campo = wrapper.get('textarea').element
       const letras = [...texto()]
       const ultima = letras.pop()!
@@ -158,7 +162,11 @@ describe('TreinoView', () => {
       expect(wrapper.get('.barra').text()).not.toContain('Ajuda') // no resumo, o selo sai
       await wrapper.get('.resumo button').trigger('click')
     }
-    expect([...niveis]).toEqual(['1', '2', '3'])
+    // Começa na completa, só diminui (o número só sobe) e chega no "sob demanda". Ir do 1
+    // direto para o 3 numa rodada pode acontecer: depende das palavras sorteadas
+    expect(niveis[0]).toBe('1')
+    expect(niveis[niveis.length - 1]).toBe('3')
+    expect(niveis).toEqual([...niveis].sort())
     expect(wrapper.find('.escolha').exists()).toBe(false) // sem mãos, não há o que escolher
   })
 
@@ -180,5 +188,53 @@ describe('TreinoView', () => {
     await wrapper.get('[role="alert"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('.area').exists()).toBe(true)
+  })
+})
+
+describe('TreinoView com o progresso salvo (H17)', () => {
+  it('critério da H17: fechar e abrir o navegador mantém o progresso', async () => {
+    const antes = await montarTreino()
+    let rodadas = 0
+    while (antes.nivel() === '1' && rodadas < 6) {
+      await antes.digitarTudo()
+      await antes.maisUma()
+      rodadas++
+    }
+    const nivelAntes = antes.nivel()
+    expect(nivelAntes).not.toBe('1') // a ajuda já diminuiu
+    expect(antes.wrapper.get('.barra').text()).toContain(`Rodada ${rodadas + 1}`)
+    antes.wrapper.unmount()
+
+    // Abriu o navegador de novo: o Pinia começa do zero, o localStorage continua
+    const depois = await montarTreino()
+    expect(depois.nivel()).toBe(nivelAntes)
+    expect(depois.wrapper.get('.barra').text()).toContain(`Rodada ${rodadas + 1}`)
+    expect(progressoSalvo()?.sessoes).toHaveLength(rodadas)
+    expect(progressoSalvo()?.sessoes.every((sessao) => sessao.tipo === 'treino')).toBe(true)
+  })
+
+  it('a rodada fechada no meio não conta', async () => {
+    const antes = await montarTreino()
+    const campo = antes.wrapper.get('textarea').element
+    ;[...antes.texto()].slice(0, 40).forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
+    await antes.wrapper.vm.$nextTick()
+    antes.wrapper.unmount()
+
+    const depois = await montarTreino()
+    expect(depois.wrapper.get('.barra').text()).toContain('Rodada 1')
+    expect(depois.nivel()).toBe('1')
+    expect(progressoSalvo()).toBeNull()
+  })
+
+  it('o resumo guarda o nível de ajuda em que a rodada foi feita', async () => {
+    const { digitarTudo } = await montarTreino()
+    await digitarTudo()
+    expect(progressoSalvo()?.sessoes[0]).toMatchObject({
+      tipo: 'treino',
+      etapaId: 'asdf',
+      nivelAjuda: 1,
+      precisao: 1,
+      erros: 0,
+    })
   })
 })

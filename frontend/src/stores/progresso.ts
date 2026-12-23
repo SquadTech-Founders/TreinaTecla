@@ -1,0 +1,225 @@
+// O progresso do aluno no modo convidado (H17): o começo do curso, o estado do motor e o
+// resumo de cada sessão, salvos no localStorage deste navegador. O formato, com o número
+// da versão, está em progresso/formato.ts.
+//
+// - Grava a cada mudança: papo reto visto, Módulo 0 concluído e cada sessão terminada.
+//   Nunca por tecla: a rodada só entra quando termina.
+// - Duas abas abertas: antes de cada mudança, a store relê o que está salvo, e o evento
+//   "storage" avisa quando a outra aba gravou. Assim uma rodada nunca apaga a da outra.
+// - Navegador que bloqueia o localStorage não quebra o app: o progresso vale até fechar a
+//   aba, e a Jornada avisa (situacao 'bloqueado').
+// - Progresso gravado por uma versão mais nova do app: esta aba não grava por cima
+//   (situacao 'versao-nova'), e a Jornada pede para recarregar a página.
+// - Progresso estragado: vai para uma cópia (CHAVE_COPIA) e o aluno recomeça do zero.
+//
+// Tema, layout do teclado e posição das mãos têm as stores deles: são do computador, não
+// do aluno.
+import { defineStore } from 'pinia'
+import { onScopeDispose, ref, shallowRef } from 'vue'
+
+import {
+  diaDoAluno,
+  registrarSessao,
+  type ContextoMotor,
+  type Dia,
+  type EstadoAluno,
+  type Evento,
+  type NivelAjuda,
+  type ResultadoSessao,
+  type TipoSessao,
+} from '@/motor'
+import {
+  CHAVE_COPIA,
+  CHAVE_PROGRESSO,
+  CHAVES_ANTIGAS,
+  deChavesAntigas,
+  lerProgresso,
+  progressoVazio,
+  resumirSessao,
+  VERSAO_PROGRESSO,
+  type ProgressoSalvo,
+  type SessaoSalva,
+} from '@/progresso/formato'
+
+/**
+ * 'ok': salvando normalmente. 'bloqueado': o navegador não deixa gravar, o progresso vale
+ * até fechar a aba. 'versao-nova': outra aba gravou um formato mais novo; esta não grava.
+ */
+export type SituacaoProgresso = 'ok' | 'bloqueado' | 'versao-nova'
+
+export interface OpcoesSalvarSessao {
+  tipo: TipoSessao
+  /** O nível de ajuda em que a sessão foi feita. */
+  nivelAjuda: NivelAjuda
+  /** Pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
+  usouAjuda?: boolean
+}
+
+export const useProgressoStore = defineStore('progresso', () => {
+  const papoRetoVisto = ref(false)
+  const modulo0Concluido = ref(false)
+  // shallowRef: o motor devolve um estado novo a cada sessão, não precisa ser reativo por dentro
+  const aluno = shallowRef<EstadoAluno>(progressoVazio().aluno)
+  const sessoes = shallowRef<readonly SessaoSalva[]>([])
+  const situacao = ref<SituacaoProgresso>('ok')
+  /** Ao abrir, achou um progresso estragado e começou do zero (o antigo foi para a cópia). */
+  const recomecou = ref(false)
+
+  function usar(progresso: ProgressoSalvo) {
+    papoRetoVisto.value = progresso.comeco.papoRetoVisto
+    modulo0Concluido.value = progresso.comeco.modulo0Concluido
+    aluno.value = progresso.aluno
+    sessoes.value = progresso.sessoes
+  }
+
+  function comoSalvar(): ProgressoSalvo {
+    return {
+      versao: VERSAO_PROGRESSO,
+      comeco: { papoRetoVisto: papoRetoVisto.value, modulo0Concluido: modulo0Concluido.value },
+      aluno: aluno.value,
+      sessoes: [...sessoes.value],
+    }
+  }
+
+  function gravar() {
+    if (situacao.value === 'versao-nova') return // não estraga o progresso da versão nova
+    try {
+      localStorage.setItem(CHAVE_PROGRESSO, JSON.stringify(comoSalvar()))
+      situacao.value = 'ok'
+    } catch {
+      // Navegador bloqueando ou sem espaço: o progresso continua valendo na memória
+      situacao.value = 'bloqueado'
+    }
+  }
+
+  /**
+   * Passa a usar o que está salvo agora: outra aba pode ter gravado. Só quando a última
+   * gravação deu certo; se não deu, quem tem o progresso de verdade é a memória.
+   */
+  function sincronizar() {
+    if (situacao.value !== 'ok') return
+    try {
+      const leitura = lerProgresso(localStorage.getItem(CHAVE_PROGRESSO))
+      // Vazio = alguém apagou o progresso. Ilegível: fica com o da memória, que está bom,
+      // e a próxima gravação conserta
+      if (leitura.tipo === 'ok') usar(leitura.progresso)
+      else if (leitura.tipo === 'vazio') usar(progressoVazio())
+      else if (leitura.tipo === 'versao-nova') situacao.value = 'versao-nova'
+    } catch {
+      situacao.value = 'bloqueado'
+    }
+  }
+
+  /** Lê o progresso uma vez, quando o app abre. */
+  function abrir() {
+    let texto: string | null
+    try {
+      texto = localStorage.getItem(CHAVE_PROGRESSO)
+    } catch {
+      situacao.value = 'bloqueado'
+      return
+    }
+
+    const leitura = lerProgresso(texto)
+    if (leitura.tipo === 'ok') {
+      usar(leitura.progresso)
+    } else if (leitura.tipo === 'versao-nova') {
+      situacao.value = 'versao-nova'
+    } else if (leitura.tipo === 'ilegivel') {
+      guardarCopia(texto)
+      recomecou.value = true
+      gravar()
+    } else {
+      // Nada salvo: primeira visita, ou quem usou o app antes da H17 (as chaves soltas)
+      migrarChavesAntigas()
+    }
+  }
+
+  function guardarCopia(texto: string | null) {
+    try {
+      if (texto !== null) localStorage.setItem(CHAVE_COPIA, texto)
+    } catch {
+      // Sem espaço nem para a cópia: segue sem ela
+    }
+  }
+
+  function migrarChavesAntigas() {
+    try {
+      const antigo = deChavesAntigas(
+        localStorage.getItem(CHAVES_ANTIGAS.papoReto),
+        localStorage.getItem(CHAVES_ANTIGAS.modulo0),
+      )
+      if (!antigo) return // primeira visita: nada é gravado até a pessoa fazer alguma coisa
+      usar(antigo)
+      gravar()
+      if (situacao.value !== 'ok') return // não gravou: as antigas continuam valendo
+      localStorage.removeItem(CHAVES_ANTIGAS.papoReto)
+      localStorage.removeItem(CHAVES_ANTIGAS.modulo0)
+    } catch {
+      situacao.value = 'bloqueado'
+    }
+  }
+
+  abrir()
+
+  // Outra aba gravou (ou limpou tudo: key null). Na própria aba, o evento não dispara.
+  function aoMudarEmOutraAba(evento: StorageEvent) {
+    if (evento.key === CHAVE_PROGRESSO || evento.key === null) sincronizar()
+  }
+  window.addEventListener('storage', aoMudarEmOutraAba)
+  onScopeDispose(() => window.removeEventListener('storage', aoMudarEmOutraAba))
+
+  function marcarPapoReto() {
+    sincronizar()
+    papoRetoVisto.value = true
+    gravar()
+  }
+
+  function concluirModulo0() {
+    sincronizar()
+    modulo0Concluido.value = true
+    gravar()
+  }
+
+  /**
+   * Registra uma sessão terminada no motor (por cima do progresso mais novo, que pode ter
+   * vindo de outra aba), guarda o resumo dela e grava. Devolve o resultado da sessão.
+   */
+  function salvarSessao(
+    ctx: ContextoMotor,
+    eventos: readonly Evento[],
+    { tipo, nivelAjuda, usouAjuda = false }: OpcoesSalvarSessao,
+  ): ResultadoSessao {
+    sincronizar()
+    const fim = new Date()
+    const dia = diaDoAluno(ctx, fim)
+    const registro = registrarSessao(ctx, aluno.value, eventos, dia, { tipo, usouAjuda })
+    aluno.value = registro.estado
+    sessoes.value = [
+      ...sessoes.value,
+      resumirSessao(registro.resultado, { fim, dia, nivelAjuda, usouAjuda }),
+    ]
+    gravar()
+    return registro.resultado
+  }
+
+  /** Quantas rodadas de treino o aluno já fechou no módulo, no dia dado. */
+  function treinosNoDia(etapaId: string | null, dia: Dia): number {
+    return sessoes.value.filter(
+      (sessao) => sessao.tipo === 'treino' && sessao.etapaId === etapaId && sessao.dia === dia,
+    ).length
+  }
+
+  return {
+    papoRetoVisto,
+    modulo0Concluido,
+    aluno,
+    sessoes,
+    situacao,
+    recomecou,
+    marcarPapoReto,
+    concluirModulo0,
+    salvarSessao,
+    treinosNoDia,
+  }
+})

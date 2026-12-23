@@ -6,9 +6,9 @@
 // aprova (DEC-010).
 //
 // As palavras são as reais do vocabulário (H10), só as que o módulo já libera.
-// Ainda falta, cada coisa na sua história: o caminho aula → treino → teste
-// (H12) e salvar o progresso (H17). Por isso todo mundo começa no módulo 1 e o
-// estado do aluno some ao sair da tela.
+// O progresso fica salvo neste navegador (H17): fechar e abrir de novo continua de
+// onde parou, e o selo "Rodada" conta as rodadas de hoje no módulo. Ainda falta o
+// caminho aula → treino → teste (H12a).
 import { computed, onMounted, shallowRef, ref, useTemplateRef } from 'vue'
 
 import { listarEtapas } from '@/api/etapas'
@@ -23,11 +23,9 @@ import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
 import {
   CONFIG_PADRAO,
   analisarSessao,
-  criarEstado,
   diaDoAluno,
   gerarExercicio,
   nivelDeAjuda,
-  registrarSessao,
   teclasAte,
   type Conteudo,
   type ContextoMotor,
@@ -35,6 +33,7 @@ import {
   type NivelAjuda,
   type ResultadoSessao,
 } from '@/motor'
+import { useProgressoStore } from '@/stores/progresso'
 
 /** Antes disso o PPM ainda pula demais para dizer alguma coisa. */
 const MIN_CARACTERES_PPM = 10
@@ -57,14 +56,23 @@ const NOME_DA_AJUDA: Readonly<Record<NivelAjuda, string>> = {
   5: 'só o texto (nível 5)',
 }
 
+const progresso = useProgressoStore()
+
 const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
 // shallowRef: o motor devolve tudo novo a cada passo, não precisa ser reativo por dentro
 const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
-const estado = shallowRef(criarEstado())
+/**
+ * A foto do progresso no começo da rodada. A ajuda e as teclas da rodada saem dela, então
+ * não mudam no meio, nem quando outra aba salva alguma coisa.
+ */
+const estado = shallowRef(progresso.aluno)
 /** O vocabulário inteiro da API. Cada rodada usa só as palavras com teclas já ensinadas (RN01). */
 const vocabulario = shallowRef<readonly PalavraDoVocabulario[]>([])
 
-const rodada = ref(0)
+/** O número no selo: as rodadas de treino de hoje neste módulo, contando esta. */
+const rodada = ref(1)
+/** Muda a cada rodada nova, para a AreaTreino começar do zero (o número do selo pode repetir). */
+const chaveRodada = ref(0)
 const conteudo = shallowRef<Conteudo>({ texto: '', itens: [] })
 const eventos = shallowRef<readonly Evento[]>([])
 /** Preenchido no fim da rodada: troca a área de treino pelo resumo. */
@@ -114,19 +122,22 @@ onMounted(carregar)
  * reais e, para a tecla com pouca palavra (como o F no módulo 1), exercício motor.
  */
 function novaRodada() {
+  estado.value = progresso.aluno
+  const etapa = ctx.value.etapas[estado.value.etapaAtual]
+  rodada.value = progresso.treinosNoDia(etapa?.id ?? null, diaDoAluno(ctx.value)) + 1
   const palavras = palavrasLiberadas(vocabulario.value, liberadas.value)
   conteudo.value = gerarExercicio(ctx.value, estado.value, palavras)
   eventos.value = []
   resultado.value = null
-  rodada.value++
+  chaveRodada.value++
 }
 
+/** A rodada terminou: o motor registra, e o progresso fica salvo neste navegador. */
 function terminarRodada(todos: readonly Evento[]) {
-  const registro = registrarSessao(ctx.value, estado.value, todos, diaDoAluno(ctx.value), {
+  resultado.value = progresso.salvarSessao(ctx.value, todos, {
     tipo: 'treino',
+    nivelAjuda: ajuda.value,
   })
-  estado.value = registro.estado
-  resultado.value = registro.resultado
 }
 </script>
 
@@ -160,7 +171,7 @@ function terminarRodada(todos: readonly Evento[]) {
         <AreaTreino
           v-else
           ref="area"
-          :key="rodada"
+          :key="chaveRodada"
           :ctx="ctx"
           :conteudo="conteudo"
           :ajuda="ajuda"

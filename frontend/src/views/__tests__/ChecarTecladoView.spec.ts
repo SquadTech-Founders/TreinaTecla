@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount } from '@vue/test-utils'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { salvarProgresso } from '@/__tests__/progresso'
 import { apertar } from '@/__tests__/teclado'
-import { CHAVE_PAPO_RETO } from '@/stores/comeco'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import ChecarTecladoView from '../ChecarTecladoView.vue'
 
@@ -127,7 +127,7 @@ describe('ChecarTecladoView', () => {
 
 describe('ChecarTecladoView depois do onboarding (refazer a checagem)', () => {
   beforeEach(() => {
-    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
+    salvarProgresso({ comeco: { papoRetoVisto: true } })
   })
 
   it('continua direto pra Jornada', async () => {

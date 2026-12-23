@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount } from '@vue/test-utils'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
-import { CHAVE_PAPO_RETO } from '@/stores/comeco'
+import { progressoSalvo } from '@/__tests__/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import PapoRetoView from '../PapoRetoView.vue'
 
@@ -34,7 +34,7 @@ describe('PapoRetoView', () => {
     expect(entendi.text()).toBe('Entendi, bora pro Módulo 0')
     await entendi.trigger('click')
     await esperarRota(router, 'modulo-0')
-    expect(localStorage.getItem(CHAVE_PAPO_RETO)).toBe('visto')
+    expect(progressoSalvo()?.comeco.papoRetoVisto).toBe(true)
   })
 
   it('veio do treino: "Entendi" volta pro treino', async () => {

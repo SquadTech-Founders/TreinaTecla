@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
-import { CHAVE_PAPO_RETO } from '@/stores/comeco'
+import { salvarProgresso } from '@/__tests__/progresso'
 import CabecalhoApp from '../CabecalhoApp.vue'
 
 beforeEach(() => {
@@ -84,7 +84,7 @@ describe('CabecalhoApp', () => {
   })
 
   it('depois do onboarding, refazer a checagem não é passo', async () => {
-    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
+    salvarProgresso({ comeco: { papoRetoVisto: true } })
     for (const caminho of ['/checar-teclado', '/papo-reto']) {
       const { wrapper } = await montarNaRota(CabecalhoApp, caminho)
       expect(wrapper.find('.passos').exists()).toBe(false)
