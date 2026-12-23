@@ -12,7 +12,7 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
 import { nomeTecla } from '@/motor'
 import { rotaDepois } from '@/router/depois'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
 import { layoutPelaTecla, TECLA_DA_CHECAGEM, type Layout } from '@/teclado/checagem'
 
@@ -36,7 +36,7 @@ const TECLA_COM_NOME = /^[A-Z][A-Za-z0-9]+$/
 const route = useRoute()
 const router = useRouter()
 const teclado = useTecladoStore()
-const comeco = useComecoStore()
+const progresso = useProgressoStore()
 
 const ouvindo = ref(false)
 /** A última tecla que interessou, do jeito que aparece na tela: "Ç", ";", "um acento". */
@@ -76,7 +76,7 @@ function continuar() {
   teclado.guardar(layout.value)
   // replace: o botão Voltar do navegador não cai de novo na checagem
   const pedida = rotaDepois(router, route, '')
-  if (!comeco.papoRetoVisto) {
+  if (!progresso.papoRetoVisto) {
     // No começo, o passo 2 é o papo reto. Ele guarda a tela que pediu a checagem
     router.replace({ name: 'papo-reto', query: pedida ? { depois: pedida } : {} })
   } else {

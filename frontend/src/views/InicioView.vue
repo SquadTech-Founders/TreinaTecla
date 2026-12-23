@@ -7,17 +7,17 @@ import { computed } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
 import { COR_DO_DEDO } from '@/teclado/dedos'
 
 const teclado = useTecladoStore()
-const comeco = useComecoStore()
+const progresso = useProgressoStore()
 
 /** O passo do onboarding que falta, ou a Jornada. Quem já tinha feito a checagem vê o papo reto. */
 const comecar = computed(() => {
   if (!teclado.layout) return 'checar-teclado'
-  return comeco.papoRetoVisto ? 'jornada' : 'papo-reto'
+  return progresso.papoRetoVisto ? 'jornada' : 'papo-reto'
 })
 
 /** A demonstração: as teclas da posição de descanso acesas, e o S como a próxima. */

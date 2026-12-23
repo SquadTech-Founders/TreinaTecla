@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { enableAutoUnmount, type VueWrapper } from '@vue/test-utils'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { progressoSalvo } from '@/__tests__/progresso'
 import { apertar } from '@/__tests__/teclado'
 import { CONFIG_PADRAO } from '@/motor'
-import { CHAVE_MODULO0 } from '@/stores/comeco'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import { LINHAS_ABNT2 } from '@/teclado/abnt2'
 import Modulo0View from '../Modulo0View.vue'
@@ -100,11 +100,11 @@ describe('Modulo0View', () => {
     expect(wrapper.get('.pronto h2').text()).toBe('A casa é sua!')
     expect(botoes()).toEqual(['Anterior', 'Concluir o Módulo 0'])
     expect(document.activeElement?.textContent?.trim()).toBe('Concluir o Módulo 0')
-    expect(localStorage.getItem(CHAVE_MODULO0)).toBeNull() // só ao concluir
+    expect(progressoSalvo()).toBeNull() // só ao concluir
 
     await clicar('Concluir o Módulo 0')
     await esperarRota(router, 'jornada')
-    expect(localStorage.getItem(CHAVE_MODULO0)).toBe('concluido')
+    expect(progressoSalvo()?.comeco.modulo0Concluido).toBe(true)
   })
 
   it('o teste feito continua feito ao voltar uma parte e ir de novo', async () => {

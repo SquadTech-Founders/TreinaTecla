@@ -12,7 +12,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import logoSquadTech from '@/assets/squadtech.png'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 import BotaoTema from './BotaoTema.vue'
 import LogoTreinaTecla from './LogoTreinaTecla.vue'
 
@@ -30,8 +30,8 @@ const route = useRoute()
 const telaDoApp = computed(() => route.meta.area === 'app')
 
 /** O passo da rota, só enquanto o onboarding não terminou: refazer a checagem não é passo. */
-const comeco = useComecoStore()
-const passo = computed(() => (comeco.papoRetoVisto ? null : (route.meta.passo ?? null)))
+const progresso = useProgressoStore()
+const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo ?? null)))
 </script>
 
 <template>

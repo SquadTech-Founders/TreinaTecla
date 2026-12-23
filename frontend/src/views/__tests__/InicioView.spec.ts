@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
-import { CHAVE_PAPO_RETO } from '@/stores/comeco'
+import { salvarProgresso } from '@/__tests__/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import InicioView from '../InicioView.vue'
 
@@ -36,7 +36,7 @@ describe('InicioView', () => {
 
   it('com o onboarding feito, "Bora começar" vai direto pra Jornada', async () => {
     localStorage.setItem(CHAVE_TECLADO, 'abnt2')
-    localStorage.setItem(CHAVE_PAPO_RETO, 'visto')
+    salvarProgresso({ comeco: { papoRetoVisto: true } })
     const { wrapper } = await montarNaRota(InicioView, '/')
     expect(wrapper.get('a[href="/jornada"]').text()).toBe('Bora começar — sem cadastro')
   })

@@ -12,7 +12,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import { CONFIG_PADRAO } from '@/motor'
 import { rotaDepois } from '@/router/depois'
-import { useComecoStore } from '@/stores/comeco'
+import { useProgressoStore } from '@/stores/progresso'
 
 const TEXTOS = {
   irProModulo0: 'Entendi, bora pro Módulo 0',
@@ -30,7 +30,7 @@ const VIRADA = `${CONFIG_PADRAO.HORA_VIRADA_DIA}h da manhã`
 
 const route = useRoute()
 const router = useRouter()
-const comeco = useComecoStore()
+const progresso = useProgressoStore()
 
 /** A tela que pediu a checagem, se houver uma válida. */
 const pedida = computed(() => rotaDepois(router, route, ''))
@@ -43,7 +43,7 @@ const voltar = computed(() => ({
 }))
 
 function entendi() {
-  comeco.marcarPapoReto()
+  progresso.marcarPapoReto()
   router.push({ name: destino.value })
 }
 </script>
