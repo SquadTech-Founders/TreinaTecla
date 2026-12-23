@@ -85,6 +85,16 @@ export const CONFIG_PADRAO = {
   AJUDA_COMPLETA_ABAIXO: 0.85,
   /** Abaixo disso: ajuda parcial (nível 2). */
   AJUDA_PARCIAL_ABAIXO: 0.92,
+  /** Nível 4: erros seguidos na mesma tecla até a dica do dedo aparecer. */
+  ERROS_PARA_DICA: 2,
+
+  // --- Aula do módulo (blocos curtos: doc 01, seção 7) ----------------------
+  /** Na prática de uma dupla de teclas novas, quantas vezes cada tecla aparece. */
+  AULA_VEZES_AQUISICAO: 12,
+  /** Na combinação (todas as teclas do módulo juntas), quantas vezes cada uma aparece. */
+  AULA_VEZES_COMBINACAO: 10,
+  /** Quantas palavras reais a aula mostra: as mais comuns que já dá para digitar (RN10). */
+  AULA_PALAVRAS: 10,
 
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */

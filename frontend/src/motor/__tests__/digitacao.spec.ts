@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { analisarSessao } from '../analise'
 import {
   digitarCaractere,
+  errosSeguidos,
   iniciarDigitacao,
   pausarDigitacao,
   terminouDigitacao,
@@ -121,5 +122,15 @@ describe('tipoDoErro', () => {
   it('maiúscula no lugar de minúscula conta como erro', () => {
     const d = digitarTudo(iniciarDigitacao('a'), 'Aa')
     expect(analisarSessao(CTX, d.eventos)).toMatchObject({ erros: 1, acertos: 0, caracteres: 1 })
+  })
+})
+
+describe('errosSeguidos (a dica do nível 4)', () => {
+  it('conta os erros na letra do cursor e zera quando a certa sai', () => {
+    const inicio = iniciarDigitacao('asa')
+    expect(errosSeguidos(inicio)).toBe(0)
+    expect(errosSeguidos(digitarTudo(inicio, 'dd'))).toBe(2)
+    expect(errosSeguidos(digitarTudo(inicio, 'dda'))).toBe(0)
+    expect(errosSeguidos(digitarTudo(inicio, 'ddad'))).toBe(1) // letra nova, conta nova
   })
 })

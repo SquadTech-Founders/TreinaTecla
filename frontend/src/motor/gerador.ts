@@ -1,4 +1,5 @@
-// Geração de conteúdo (doc 02, seção 9): treino adaptativo e teste de conclusão.
+// Geração de conteúdo (doc 02, seção 9): a prática da aula, o treino adaptativo e o teste
+// de conclusão.
 //
 // Regras que valem sempre:
 //   RN01 - só entra palavra que usa teclas já liberadas;
@@ -145,6 +146,50 @@ export function gerarExercicio(
   }
   separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/**
+ * PRÁTICA da aula (doc 01, seção 7: aquisição e combinação): exercício motor em que cada
+ * tecla aparece o mesmo número de vezes. As letras saem em rodadas embaralhadas com uma de
+ * cada, então a mesma tecla nunca vem três vezes seguidas: nada de "ffff" (Vleugels, 2020).
+ */
+export function gerarPratica(
+  ctx: ContextoMotor,
+  teclas: readonly string[],
+  vezes: number,
+  rng: Aleatorio = Math.random,
+): Conteudo {
+  const c = ctx.config
+  const letras = teclas.filter((tecla) => tecla !== ' ')
+  const sorteadas = Array.from({ length: vezes }, () => embaralhar([...letras], rng)).flat()
+
+  const itens: ItemConteudo[] = []
+  while (sorteadas.length > 0) {
+    const variacao = c.TAMANHO_MOTOR_MAX - c.TAMANHO_MOTOR_MIN + 1
+    let tamanho = c.TAMANHO_MOTOR_MIN + Math.floor(rng() * variacao)
+    // Se fosse sobrar um pedaço curto demais para virar item, este item leva tudo
+    if (sorteadas.length - tamanho < c.TAMANHO_MOTOR_MIN) tamanho = sorteadas.length
+    itens.push({ texto: sorteadas.splice(0, tamanho).join(''), tipo: 'motor' })
+  }
+  separarRepetidos(itens)
+  return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/**
+ * PALAVRAS REAIS da aula: as mais comuns que as teclas liberam (RN01, RN10), uma vez cada,
+ * em ordem sorteada. Espera a lista da mais comum para a mais rara, como a API manda.
+ */
+export function gerarPalavras(
+  palavras: readonly string[],
+  teclas: readonly string[],
+  quantidade: number,
+  rng: Aleatorio = Math.random,
+): Conteudo {
+  const escolhidas = embaralhar(palavrasLiberadas(palavras, teclas).slice(0, quantidade), rng)
+  return {
+    texto: escolhidas.join(' '),
+    itens: escolhidas.map((texto) => ({ texto, tipo: 'palavra' })),
+  }
 }
 
 /**

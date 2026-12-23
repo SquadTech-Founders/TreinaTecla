@@ -36,7 +36,9 @@ const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
 const PapoRetoView = () => import('@/views/PapoRetoView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
 const Modulo0View = () => import('@/views/Modulo0View.vue')
+const AulaView = () => import('@/views/AulaView.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
+const TesteView = () => import('@/views/TesteView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -123,7 +125,7 @@ export const rotas: RouteRecordRaw[] = [
     meta: { titulo: 'Configurações', area: 'app' },
   },
 
-  // Aula e treino
+  // Aula, treino e teste. Sem a aula do módulo feita, o treino e o teste mandam para ela
   {
     path: '/modulo-0',
     name: 'modulo-0',
@@ -131,10 +133,22 @@ export const rotas: RouteRecordRaw[] = [
     meta: { titulo: 'Módulo 0', area: 'treino', precisaTeclado: 'conferido' },
   },
   {
+    path: '/aula',
+    name: 'aula',
+    component: AulaView,
+    meta: { titulo: 'Aula', area: 'treino', precisaTeclado: 'conferido' },
+  },
+  {
     path: '/treino',
     name: 'treino',
     component: TreinoView,
     meta: { titulo: 'Treino', area: 'treino', precisaTeclado: 'conferido' },
+  },
+  {
+    path: '/teste',
+    name: 'teste',
+    component: TesteView,
+    meta: { titulo: 'Teste', area: 'treino', precisaTeclado: 'conferido' },
   },
 
   // Qualquer outro endereço

@@ -7,30 +7,32 @@
 //
 // As palavras são as reais do vocabulário (H10), só as que o módulo já libera.
 // O progresso fica salvo neste navegador (H17): fechar e abrir de novo continua de
-// onde parou, e o selo "Rodada" conta as rodadas de hoje no módulo. Ainda falta o
-// caminho aula → treino → teste (H12a).
-import { computed, onMounted, shallowRef, ref, useTemplateRef } from 'vue'
+// onde parou, e o selo "Rodada" conta as rodadas de hoje no módulo.
+//
+// Antes do primeiro treino vem a aula (P05); depois, o teste fica a um clique (H12a). Quem já
+// dominou o último módulo com aula continua treinando nele.
+import { computed, shallowRef, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 
-import { listarEtapas } from '@/api/etapas'
-import { buscarVocabulario, type PalavraDoVocabulario } from '@/api/vocabulario'
 import AvisoApi from '@/components/AvisoApi.vue'
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
+import { useCurso } from '@/composables/useCurso'
+import { indiceDaVez } from '@/curso/modulos'
 import { palavrasLiberadas } from '@/curso/vocabulario'
-import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
+import { formatarPpm, formatarPrecisao, formatarTempo, NOME_DA_AJUDA } from '@/formatos'
 import {
-  CONFIG_PADRAO,
   analisarSessao,
   diaDoAluno,
   gerarExercicio,
   nivelDeAjuda,
   teclasAte,
+  teclasInstaveis,
   type Conteudo,
-  type ContextoMotor,
   type Evento,
-  type NivelAjuda,
   type ResultadoSessao,
 } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
@@ -46,28 +48,22 @@ const TEXTOS = {
   ajuda: 'Ajuda:',
   explicacao:
     'Treino não aprova ninguém: ele te deixa afiado pro teste. Errou? O cursor espera a tecla certa, e o erro fica contado.',
+  irProTeste: 'Tô pronto, ir pro teste',
+  testeDepois: 'O teste libera de novo no fim desta rodada.',
 }
 
-const NOME_DA_AJUDA: Readonly<Record<NivelAjuda, string>> = {
-  1: 'completa (nível 1)',
-  2: 'parcial (nível 2)',
-  3: 'sob demanda (nível 3)',
-  4: 'mínima (nível 4)',
-  5: 'só o texto (nível 5)',
-}
-
+const router = useRouter()
 const progresso = useProgressoStore()
+const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
 
-const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
-// shallowRef: o motor devolve tudo novo a cada passo, não precisa ser reativo por dentro
-const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
+/** O módulo em treino. Muda só entre uma rodada e outra. */
+const indice = ref(0)
+const etapa = computed(() => ctx.value.etapas[indice.value])
 /**
  * A foto do progresso no começo da rodada. A ajuda e as teclas da rodada saem dela, então
  * não mudam no meio, nem quando outra aba salva alguma coisa.
  */
 const estado = shallowRef(progresso.aluno)
-/** O vocabulário inteiro da API. Cada rodada usa só as palavras com teclas já ensinadas (RN01). */
-const vocabulario = shallowRef<readonly PalavraDoVocabulario[]>([])
 
 /** O número no selo: as rodadas de treino de hoje neste módulo, contando esta. */
 const rodada = ref(1)
@@ -82,13 +78,20 @@ const gravando = ref(false)
 const area = useTemplateRef('area')
 
 const titulo = computed(() => {
-  const etapa = ctx.value.etapas[estado.value.etapaAtual]
-  return etapa ? `${etapa.nome} — ${TEXTOS.tituloPadrao}` : TEXTOS.tituloPadrao
+  return etapa.value ? `${etapa.value.nome} — ${TEXTOS.tituloPadrao}` : TEXTOS.tituloPadrao
 })
 
 // Só mudam no fim da rodada, junto com o estado: a ajuda nunca some no meio dela
-const ajuda = computed(() => nivelDeAjuda(ctx.value, estado.value))
-const liberadas = computed(() => teclasAte(ctx.value, estado.value.etapaAtual))
+const ajuda = computed(() => nivelDeAjuda(ctx.value, estado.value, indice.value))
+const liberadas = computed(() => teclasAte(ctx.value, indice.value))
+
+/** O caminho para o teste. Módulo já dominado não tem mais teste. */
+const teste = computed(() => {
+  if (!etapa.value || indice.value !== progresso.aluno.etapaAtual) return undefined
+  if (progresso.precisaTreinar(etapa.value.id)) return 'bloqueado'
+  const instaveis = teclasInstaveis(ctx.value, progresso.aluno, indice.value)
+  return instaveis.length === 0 ? 'pronto' : 'liberado'
+})
 
 /** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
 const aoVivo = computed(() => {
@@ -101,21 +104,15 @@ const aoVivo = computed(() => {
   ].join(' · ')
 })
 
-async function carregar() {
-  situacao.value = 'carregando'
-  try {
-    // As duas buscas saem juntas: uma não espera a outra
-    const [etapas, todas] = await Promise.all([listarEtapas(), buscarVocabulario()])
-    ctx.value = { etapas, config: CONFIG_PADRAO }
-    vocabulario.value = todas.palavras
-    novaRodada()
-    situacao.value = 'pronto'
-  } catch {
-    situacao.value = 'erro'
+/** Chegaram os módulos e as palavras. Sem a aula feita, vai para ela. */
+function abrir() {
+  novaRodada()
+  if (etapa.value && !progresso.aulas[etapa.value.id]?.concluida) {
+    router.replace({ name: 'aula' })
+    return false
   }
+  return true
 }
-
-onMounted(carregar)
 
 /**
  * Uma rodada tem QTD_ITENS_PADRAO itens (30, no config.ts do motor): palavras
@@ -123,10 +120,12 @@ onMounted(carregar)
  */
 function novaRodada() {
   estado.value = progresso.aluno
-  const etapa = ctx.value.etapas[estado.value.etapaAtual]
-  rodada.value = progresso.treinosNoDia(etapa?.id ?? null, diaDoAluno(ctx.value)) + 1
+  indice.value = indiceDaVez(ctx.value.etapas, estado.value)
+  rodada.value = progresso.treinosNoDia(etapa.value?.id ?? null, diaDoAluno(ctx.value)) + 1
   const palavras = palavrasLiberadas(vocabulario.value, liberadas.value)
-  conteudo.value = gerarExercicio(ctx.value, estado.value, palavras)
+  conteudo.value = gerarExercicio(ctx.value, estado.value, palavras, {
+    teclas: liberadas.value,
+  })
   eventos.value = []
   resultado.value = null
   chaveRodada.value++
@@ -137,6 +136,7 @@ function terminarRodada(todos: readonly Evento[]) {
   resultado.value = progresso.salvarSessao(ctx.value, todos, {
     tipo: 'treino',
     nivelAjuda: ajuda.value,
+    indice: indice.value,
   })
 }
 </script>
@@ -167,7 +167,12 @@ function terminarRodada(todos: readonly Evento[]) {
           </template>
         </div>
 
-        <ResumoRodada v-if="resultado" :dados="resultado" @mais-uma="novaRodada" />
+        <ResumoRodada
+          v-if="resultado"
+          :dados="resultado"
+          :teste="teste === 'bloqueado' ? undefined : teste"
+          @mais-uma="novaRodada"
+        />
         <AreaTreino
           v-else
           ref="area"
@@ -181,7 +186,15 @@ function terminarRodada(todos: readonly Evento[]) {
           @gravando="gravando = $event"
         />
 
-        <p class="explicacao">{{ TEXTOS.explicacao }}</p>
+        <div class="rodape">
+          <p class="explicacao">{{ TEXTOS.explicacao }}</p>
+          <template v-if="!resultado">
+            <p v-if="teste === 'bloqueado'" class="explicacao">{{ TEXTOS.testeDepois }}</p>
+            <BotaoAcao v-else-if="teste" :to="{ name: 'teste' }" variante="contorno">
+              {{ TEXTOS.irProTeste }}
+            </BotaoAcao>
+          </template>
+        </div>
       </template>
     </div>
   </div>
@@ -229,6 +242,18 @@ function terminarRodada(todos: readonly Evento[]) {
   color: var(--texto2);
   font-size: 14px;
   line-height: 1.5;
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rodape .explicacao:first-child {
+  flex: 1 1 420px;
 }
 
 /* Tela baixa (notebook): texto, mãos e teclado precisam aparecer juntos */

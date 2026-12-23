@@ -6,6 +6,7 @@ import {
   registrarRevisao,
   registrarSessao,
   revisoesPendentes,
+  teclasInstaveis,
 } from '../progressao'
 import type { DadosSessao, Dia, EstadoAluno } from '../tipos'
 import { somarDias } from '../util'
@@ -210,5 +211,32 @@ describe('revisões espaçadas', () => {
     const antes = structuredClone(estado)
     registrarRevisao(CTX, estado, 4, PERFEITO, HOJE)
     expect(estado).toEqual(antes)
+  })
+})
+
+describe('treino num módulo já dominado (H12a)', () => {
+  it('o treino fica no módulo em que foi feito', () => {
+    const { resultado } = registrarSessao(CTX, estadoTreinado(1), PERFEITO, HOJE, {
+      tipo: 'treino',
+      indice: 0,
+    })
+    expect(resultado.etapaId).toBe('asdf')
+  })
+
+  it('o teste é sempre do módulo atual, mesmo pedindo outro', () => {
+    const { resultado } = registrarSessao(CTX, estadoTreinado(1), PERFEITO, HOJE, {
+      tipo: 'teste',
+      indice: 0,
+    })
+    expect(resultado.etapaId).toBe('jklc')
+  })
+})
+
+describe('teclasInstaveis', () => {
+  it('as que estão abaixo do que o teste cobra, e as nunca vistas', () => {
+    const estado = estadoTreinado(0, ['a', 's', ' '])
+    estado.unidades.s = treinada({ precisao: 0.94 })
+    expect(teclasInstaveis(CTX, estado, 0)).toEqual(['s', 'd', 'f'])
+    expect(teclasInstaveis(CTX, estadoTreinado(0), 0)).toEqual([])
   })
 })

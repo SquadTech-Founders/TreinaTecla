@@ -1,8 +1,8 @@
-// O progresso do aluno no modo convidado (H17): o começo do curso, o estado do motor e o
-// resumo de cada sessão, salvos no localStorage deste navegador. O formato, com o número
+// O progresso do aluno no modo convidado (H17): o começo do curso, as aulas, o estado do
+// motor e o resumo de cada sessão, salvos no localStorage deste navegador. O formato, com o número
 // da versão, está em progresso/formato.ts.
 //
-// - Grava a cada mudança: papo reto visto, Módulo 0 concluído e cada sessão terminada.
+// - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula e sessão.
 //   Nunca por tecla: a rodada só entra quando termina.
 // - Duas abas abertas: antes de cada mudança, a store relê o que está salvo, e o evento
 //   "storage" avisa quando a outra aba gravou. Assim uma rodada nunca apaga a da outra.
@@ -37,6 +37,7 @@ import {
   progressoVazio,
   resumirSessao,
   VERSAO_PROGRESSO,
+  type AulaSalva,
   type ProgressoSalvo,
   type SessaoSalva,
 } from '@/progresso/formato'
@@ -53,11 +54,14 @@ export interface OpcoesSalvarSessao {
   nivelAjuda: NivelAjuda
   /** Pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
   usouAjuda?: boolean
+  /** O módulo da sessão (índice no catálogo). Padrão: o atual do aluno. */
+  indice?: number
 }
 
 export const useProgressoStore = defineStore('progresso', () => {
   const papoRetoVisto = ref(false)
   const modulo0Concluido = ref(false)
+  const aulas = shallowRef<Readonly<Record<string, AulaSalva>>>({})
   // shallowRef: o motor devolve um estado novo a cada sessão, não precisa ser reativo por dentro
   const aluno = shallowRef<EstadoAluno>(progressoVazio().aluno)
   const sessoes = shallowRef<readonly SessaoSalva[]>([])
@@ -68,6 +72,7 @@ export const useProgressoStore = defineStore('progresso', () => {
   function usar(progresso: ProgressoSalvo) {
     papoRetoVisto.value = progresso.comeco.papoRetoVisto
     modulo0Concluido.value = progresso.comeco.modulo0Concluido
+    aulas.value = progresso.aulas
     aluno.value = progresso.aluno
     sessoes.value = progresso.sessoes
   }
@@ -76,6 +81,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     return {
       versao: VERSAO_PROGRESSO,
       comeco: { papoRetoVisto: papoRetoVisto.value, modulo0Concluido: modulo0Concluido.value },
+      aulas: aulas.value,
       aluno: aluno.value,
       sessoes: [...sessoes.value],
     }
@@ -181,19 +187,42 @@ export const useProgressoStore = defineStore('progresso', () => {
     gravar()
   }
 
+  /** Fechou mais uma parte da aula. Rever o começo dela não apaga o que já foi feito. */
+  function salvarParteDaAula(etapaId: string, partesFeitas: number, concluida: boolean) {
+    sincronizar()
+    const antes = aulas.value[etapaId]
+    aulas.value = {
+      ...aulas.value,
+      [etapaId]: {
+        partesFeitas: Math.max(partesFeitas, antes?.partesFeitas ?? 0),
+        concluida: concluida || (antes?.concluida ?? false),
+      },
+    }
+    gravar()
+  }
+
   /**
    * Registra uma sessão terminada no motor (por cima do progresso mais novo, que pode ter
    * vindo de outra aba), guarda o resumo dela e grava. Devolve o resultado da sessão.
+   *
+   * Se outra aba fechou o módulo no meio de um teste, esse teste não pode valer para o
+   * módulo seguinte: ele entra como treino do módulo em que foi feito.
    */
   function salvarSessao(
     ctx: ContextoMotor,
     eventos: readonly Evento[],
-    { tipo, nivelAjuda, usouAjuda = false }: OpcoesSalvarSessao,
+    { tipo: pedido, nivelAjuda, usouAjuda = false, indice }: OpcoesSalvarSessao,
   ): ResultadoSessao {
     sincronizar()
+    const mudouDeModulo = indice !== undefined && indice !== aluno.value.etapaAtual
+    const tipo = pedido === 'teste' && mudouDeModulo ? 'treino' : pedido
     const fim = new Date()
     const dia = diaDoAluno(ctx, fim)
-    const registro = registrarSessao(ctx, aluno.value, eventos, dia, { tipo, usouAjuda })
+    const registro = registrarSessao(ctx, aluno.value, eventos, dia, {
+      tipo,
+      usouAjuda,
+      indice,
+    })
     aluno.value = registro.estado
     sessoes.value = [
       ...sessoes.value,
@@ -210,16 +239,26 @@ export const useProgressoStore = defineStore('progresso', () => {
     ).length
   }
 
+  /** O último teste do módulo não passou, e ainda não teve treino depois dele (DEC-119). */
+  function precisaTreinar(etapaId: string): boolean {
+    const doModulo = sessoes.value.filter((sessao) => sessao.etapaId === etapaId)
+    const ultima = doModulo[doModulo.length - 1]
+    return ultima?.tipo === 'teste' && !ultima.qualificou
+  }
+
   return {
     papoRetoVisto,
     modulo0Concluido,
+    aulas,
     aluno,
     sessoes,
     situacao,
     recomecou,
     marcarPapoReto,
     concluirModulo0,
+    salvarParteDaAula,
     salvarSessao,
     treinosNoDia,
+    precisaTreinar,
   }
 })

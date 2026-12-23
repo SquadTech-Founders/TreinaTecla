@@ -94,6 +94,16 @@ export function digitarCaractere(
 }
 
 /**
+ * Quantos erros seguidos na letra em que o cursor está. No modo travado, enquanto a tecla
+ * certa não sai, todo evento do fim da lista é dela. Acertou: volta para zero.
+ */
+export function errosSeguidos({ eventos }: Digitacao): number {
+  const doFim = [...eventos].reverse()
+  const ultimoAcerto = doFim.findIndex((evento) => evento.digitado === evento.esperado)
+  return ultimoAcerto === -1 ? eventos.length : ultimoAcerto
+}
+
+/**
  * O tipo do erro, para a tela explicar o que houve:
  *   'era_minuscula'  pediu "a" e saiu "A"
  *   'era_maiuscula'  pediu "A" e saiu "a"

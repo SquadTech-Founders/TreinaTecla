@@ -15,6 +15,7 @@ import AjudaVisual from '@/components/teclado/AjudaVisual.vue'
 import { useCapturaTeclas } from '@/composables/useCapturaTeclas'
 import {
   digitarCaractere,
+  errosSeguidos,
   iniciarDigitacao,
   nomeTecla,
   pausarDigitacao,
@@ -35,6 +36,8 @@ const props = defineProps<{
   ajuda: NivelAjuda
   /** As teclas já ensinadas ('a', 's', ' '). */
   liberadas: readonly string[]
+  /** É um teste: muda os textos da ajuda. */
+  teste?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -44,6 +47,8 @@ const emit = defineEmits<{
   terminou: [eventos: readonly Evento[]]
   /** true = capturando o teclado; false = pausado ou terminado. */
   gravando: [valor: boolean]
+  /** Pediu o teclado de volta (só no nível 3). */
+  pediuAjuda: []
 }>()
 
 const TEXTOS = {
@@ -173,6 +178,11 @@ const aviso = computed(() => {
   }
 })
 
+/** Errou seguido a mesma tecla: no nível 4, a dica do dedo aparece. */
+const travou = computed(
+  () => errosSeguidos(digitacao.value) >= props.ctx.config.ERROS_PARA_DICA && !terminou.value,
+)
+
 const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 const comecou = computed(() => digitacao.value.eventos.length > 0)
 </script>
@@ -181,7 +191,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   <!-- mousedown.prevent: clicar dentro da área não tira o foco do campo (nem pausa) -->
   <section
     class="area"
-    :class="{ gravando }"
+    :class="{ gravando, teste }"
     aria-label="Área de treino"
     @mousedown.prevent
     @click="focar"
@@ -226,6 +236,9 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
       :proxima="proxima"
       :liberadas="liberadas"
       :tem-recado="aviso !== null || erro !== null"
+      :travou="travou"
+      :teste="teste"
+      @pediu="emit('pediuAjuda')"
     >
       <template #recado>
         <p class="recado" role="status">
@@ -426,12 +439,18 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   }
 
   .quadro {
-    min-height: 130px;
+    min-height: 106px;
   }
 
   .texto {
     font-size: 28px;
     line-height: 1.55;
+  }
+
+  /* O texto do teste chega a 4 linhas: menor, o teclado inteiro continua na tela */
+  .teste .texto {
+    font-size: 25px;
+    line-height: 1.5;
   }
 }
 </style>

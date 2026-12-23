@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { montarNaRota } from '@/__tests__/montar'
-import { progressoSalvo } from '@/__tests__/progresso'
+import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { AULA_FEITA, progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import type { Vocabulario } from '@/api/vocabulario'
 import { mascaraDasTeclas } from '@/curso/vocabulario'
-import { ETAPAS, PALAVRAS_EXEMPLO } from '@/motor/__tests__/dados'
+import { ETAPAS, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TreinoView from '../TreinoView.vue'
 
@@ -25,6 +25,7 @@ const DO_MODULO_1 = PALAVRAS_EXEMPLO.filter((texto) => /^[asdf]+$/u.test(texto))
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem(CHAVE_TECLADO, 'abnt2') // já passou pela checagem do teclado
+  salvarProgresso({ aulas: AULA_FEITA }) // e pela aula do módulo 1
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async (endereco) => {
@@ -38,7 +39,7 @@ afterEach(() => {
 })
 
 async function montarTreino() {
-  const { wrapper } = await montarNaRota(TreinoView, '/treino', { naPagina: true })
+  const { wrapper, router } = await montarNaRota(TreinoView, '/treino', { naPagina: true })
   await flushPromises()
   const texto = () => wrapper.get('.texto').element.textContent ?? ''
   /** Digita o texto inteiro da rodada, uma tecla a cada 300 ms. */
@@ -51,7 +52,7 @@ async function montarTreino() {
   const nivel = () => /nível (\d)/.exec(wrapper.get('.barra').text())![1]!
   /** Fecha o resumo e começa a rodada seguinte. */
   const maisUma = () => wrapper.get('.resumo button').trigger('click')
-  return { wrapper, texto, digitarTudo, nivel, maisUma }
+  return { wrapper, router, texto, digitarTudo, nivel, maisUma }
 }
 
 describe('TreinoView', () => {
@@ -223,7 +224,7 @@ describe('TreinoView com o progresso salvo (H17)', () => {
     const depois = await montarTreino()
     expect(depois.wrapper.get('.barra').text()).toContain('Rodada 1')
     expect(depois.nivel()).toBe('1')
-    expect(progressoSalvo()).toBeNull()
+    expect(progressoSalvo()?.sessoes).toEqual([])
   })
 
   it('o resumo guarda o nível de ajuda em que a rodada foi feita', async () => {
@@ -236,5 +237,71 @@ describe('TreinoView com o progresso salvo (H17)', () => {
       precisao: 1,
       erros: 0,
     })
+  })
+})
+
+describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
+  const NA_META = Object.fromEntries([...'asdf '].map((tecla) => [tecla, treinada()]))
+  const linkDoTeste = 'a[href="/teste"]'
+
+  it('sem a aula feita, vai para ela (P05)', async () => {
+    salvarProgresso({ aulas: { asdf: { partesFeitas: 3, concluida: false } } })
+    const { wrapper, router } = await montarTreino()
+    await esperarRota(router, 'aula')
+    expect(wrapper.find('.area').exists()).toBe(false)
+  })
+
+  it('o teste fica liberado durante a rodada e no resumo dela', async () => {
+    const { wrapper, digitarTudo } = await montarTreino()
+    expect(wrapper.get(linkDoTeste).text()).toBe('Tô pronto, ir pro teste')
+    await digitarTudo()
+    expect(wrapper.get(linkDoTeste).text()).toBe('Ir pro teste')
+    expect(wrapper.get(linkDoTeste).classes()).toContain('contorno') // o principal é treinar mais
+  })
+
+  it('com todas as teclas na meta, o teste vira o botão principal', async () => {
+    salvarProgresso({
+      aulas: AULA_FEITA,
+      aluno: { etapaAtual: 0, unidades: NA_META, etapas: {} },
+    })
+    const { wrapper, digitarTudo } = await montarTreino()
+    await digitarTudo()
+    expect(wrapper.get('.pronto').text()).toContain('Bora pro teste?')
+    expect(wrapper.get(linkDoTeste).classes()).toContain('primario')
+  })
+
+  it('depois de reprovar, o teste só libera no fim da rodada (DEC-119)', async () => {
+    salvarProgresso({ aulas: AULA_FEITA, sessoes: [TESTE_REPROVADO] })
+    const { wrapper, digitarTudo } = await montarTreino()
+    expect(wrapper.find(linkDoTeste).exists()).toBe(false)
+    expect(wrapper.text()).toContain('O teste libera de novo no fim desta rodada.')
+    await digitarTudo()
+    expect(wrapper.find(linkDoTeste).exists()).toBe(true)
+  })
+
+  it('módulo 1 dominado e o 2 ainda sem aula: continua treinando o 1, sem teste', async () => {
+    salvarProgresso({
+      aulas: AULA_FEITA,
+      aluno: {
+        etapaAtual: 1,
+        unidades: NA_META,
+        etapas: {
+          asdf: {
+            status: 'dominada',
+            sessoesQualificadas: ['2026-12-22', '2026-12-22'],
+            dominadaEm: '2026-12-22',
+            revisao: null,
+          },
+        },
+      },
+    })
+    const { wrapper, texto, nivel, digitarTudo } = await montarTreino()
+    expect(wrapper.get('h1').text()).toContain('Módulo 1')
+    expect(texto()).toMatch(/^[asdf ]+$/)
+    expect(nivel()).toBe('4')
+    expect(wrapper.find(linkDoTeste).exists()).toBe(false)
+    await digitarTudo()
+    expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'treino', etapaId: 'asdf' })
+    expect(progressoSalvo()?.aluno.etapaAtual).toBe(1)
   })
 })

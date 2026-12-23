@@ -17,6 +17,7 @@
 export { CONFIG_PADRAO, type ConfigMotor } from './config'
 export {
   digitarCaractere,
+  errosSeguidos,
   iniciarDigitacao,
   pausarDigitacao,
   terminouDigitacao,
@@ -33,9 +34,17 @@ export {
   registrarRevisao,
   registrarSessao,
   revisoesPendentes,
+  teclasInstaveis,
   type OpcoesSessao,
 } from './progressao'
-export { gerarExercicio, gerarTeste, type OpcoesExercicio, type OpcoesTeste } from './gerador'
+export {
+  gerarExercicio,
+  gerarPalavras,
+  gerarPratica,
+  gerarTeste,
+  type OpcoesExercicio,
+  type OpcoesTeste,
+} from './gerador'
 export { nivelDeAjuda } from './ajuda'
 export { diaDoAluno, embaralhar, nomeTecla, semAcento, somarDias } from './util'
 export type * from './tipos'

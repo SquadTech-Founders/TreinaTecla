@@ -29,6 +29,21 @@ export interface OpcoesSessao {
   tipo?: TipoSessao
   /** O aluno pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
   usouAjuda?: boolean
+  /**
+   * O módulo em que o treino foi feito. Padrão: o atual. Só vale no treino (dá para treinar
+   * de novo um módulo já dominado); o teste é sempre do módulo atual.
+   */
+  indice?: number
+}
+
+/**
+ * As teclas liberadas até o módulo que ainda não chegaram na precisão que o teste cobra de
+ * cada uma (RN14). Tecla nunca vista também conta.
+ */
+export function teclasInstaveis(ctx: ContextoMotor, estado: EstadoAluno, indice: number): string[] {
+  return teclasAte(ctx, indice).filter(
+    (tecla) => (estado.unidades[tecla]?.precisao ?? 0) < ctx.config.PRECISAO_POR_TECLA,
+  )
 }
 
 /** O que faltou para o teste valer. Lista vazia = aprovado. */
@@ -63,9 +78,7 @@ export function motivosParaNaoQualificar(
   if (etapa.semAjuda && usouAjuda) motivos.push({ tipo: 'usou_ajuda' }) // RN17
 
   // RN14: cada tecla avaliada precisa estar boa, não só a média
-  const instaveis = teclasAte(ctx, indiceEtapa).filter(
-    (tecla) => (estado.unidades[tecla]?.precisao ?? 0) < c.PRECISAO_POR_TECLA,
-  )
+  const instaveis = teclasInstaveis(ctx, estado, indiceEtapa)
   if (instaveis.length) motivos.push({ tipo: 'teclas_instaveis', teclas: instaveis })
   return motivos
 }
@@ -80,9 +93,9 @@ export function registrarSessao(
   estado: EstadoAluno,
   eventos: readonly Evento[],
   dia: Dia,
-  { tipo = 'teste', usouAjuda = false }: OpcoesSessao = {},
+  { tipo = 'teste', usouAjuda = false, indice: indiceDoTreino }: OpcoesSessao = {},
 ): { estado: EstadoAluno; resultado: ResultadoSessao } {
-  const indice = estado.etapaAtual
+  const indice = (tipo === 'treino' ? indiceDoTreino : undefined) ?? estado.etapaAtual
   const etapa = ctx.etapas[indice] // undefined = linha central já concluída
   const { observacoes, ...dados } = analisarSessao(ctx, eventos)
   const novo = aplicarObservacoes(ctx, estado, observacoes)
