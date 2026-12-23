@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPinia, setActivePinia } from 'pinia'
-import { progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
+import { progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 import { criarEstado } from '@/motor'
 import { CTX, digitar, estadoTreinado } from '@/motor/__tests__/dados'
 import {
@@ -145,6 +145,7 @@ describe('store do progresso: o dia e as rodadas de hoje', () => {
       taxaHesitacao: 0,
       duracaoMs: 180_000,
       qualificou: false,
+      dedoCerto: null,
       ...mudancas,
     })
     salvarProgresso({
@@ -160,6 +161,36 @@ describe('store do progresso: o dia e as rodadas de hoje', () => {
     expect(progresso.treinosNoDia('asdf', '2026-12-19')).toBe(2)
     expect(progresso.treinosNoDia('jklc', '2026-12-19')).toBe(1)
     expect(progresso.treinosNoDia('asdf', '2026-12-20')).toBe(0)
+  })
+})
+
+describe('store do progresso: "você usou o dedo certo?"', () => {
+  const respostas = () => progressoSalvo()?.sessoes.map((sessao) => sessao.dedoCerto)
+  const TREINO = { ...TESTE_REPROVADO, tipo: 'treino' as const }
+  const OUTRO_TESTE = { ...TESTE_REPROVADO, iniciadaEm: '2026-12-22T22:00:00.000Z' }
+
+  it('guarda a resposta só naquele teste, e dá para trocar', () => {
+    salvarProgresso({ sessoes: [TREINO, TESTE_REPROVADO, OUTRO_TESTE] })
+    const progresso = useProgressoStore()
+    progresso.responderDedo(TESTE_REPROVADO.iniciadaEm, 'as-vezes')
+    expect(respostas()).toEqual([null, 'as-vezes', null])
+    progresso.responderDedo(TESTE_REPROVADO.iniciadaEm, 'sim')
+    expect(respostas()).toEqual([null, 'sim', null])
+  })
+
+  it('só registra: a nota e as médias das teclas não mudam', () => {
+    salvarProgresso({ aluno: estadoTreinado(0), sessoes: [TESTE_REPROVADO] })
+    useProgressoStore().responderDedo(TESTE_REPROVADO.iniciadaEm, 'nao-reparei')
+    expect(progressoSalvo()?.aluno).toEqual(estadoTreinado(0))
+    expect(progressoSalvo()?.sessoes).toEqual([{ ...TESTE_REPROVADO, dedoCerto: 'nao-reparei' }])
+  })
+
+  it('outra aba salvou uma rodada enquanto a pergunta tava na tela: ela não some', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    salvarProgresso({ sessoes: [TESTE_REPROVADO, TREINO] })
+    progresso.responderDedo(TESTE_REPROVADO.iniciadaEm, 'sim')
+    expect(respostas()).toEqual(['sim', null])
   })
 })
 

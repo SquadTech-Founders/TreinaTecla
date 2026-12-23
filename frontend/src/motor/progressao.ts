@@ -9,6 +9,7 @@ import { analisarSessao } from './analise'
 import { classificarTecla } from './dominio'
 import { etapaNoIndice, registroDaEtapa, teclasAte } from './estado'
 import { aplicarObservacoes } from './metricas'
+import { resumirTeclas, transicoesLentas } from './resultado'
 import { somarDias } from './util'
 import type { ConfigMotor } from './config'
 import type {
@@ -99,11 +100,16 @@ export function registrarSessao(
   const etapa = ctx.etapas[indice] // undefined = linha central já concluída
   const { observacoes, ...dados } = analisarSessao(ctx, eventos)
   const novo = aplicarObservacoes(ctx, estado, observacoes)
+  const detalhes = {
+    porTecla: resumirTeclas(ctx, estado, novo, dados, indice),
+    transicoesLentas: transicoesLentas(ctx, dados),
+  }
 
   if (!etapa || tipo === 'treino') {
     // Treino (ou curso concluído): só alimenta as médias das teclas
     const resultado: ResultadoSessao = {
       ...dados,
+      ...detalhes,
       etapaId: etapa?.id ?? null,
       tipo,
       qualificou: false,
@@ -137,6 +143,7 @@ export function registrarSessao(
 
   const resultado: ResultadoSessao = {
     ...dados,
+    ...detalhes,
     etapaId: etapa.id,
     tipo,
     qualificou,

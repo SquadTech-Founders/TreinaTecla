@@ -19,6 +19,7 @@
 // na nova. Um app mais velho que encontra uma versão mais nova não grava por cima.
 //   versão 1 (H17)   comeco, aluno e sessoes
 //   versão 2 (H12a)  entrou o aulas
+//   versão 3 (H13)   entrou o dedoCerto em cada sessão
 import {
   criarEstado,
   type Dia,
@@ -41,7 +42,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 2
+export const VERSAO_PROGRESSO = 3
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -58,6 +59,10 @@ export interface AulaSalva {
   /** Chegou ao fim uma vez. Rever a aula não desfaz. */
   concluida: boolean
 }
+
+/** As respostas de "Você usou o dedo certo em cada tecla?", na ordem da tela. */
+export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
+export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
 /**
  * O resumo de uma sessão terminada: os mesmos campos da tabela sessao (V1), para a H19
@@ -85,6 +90,8 @@ export interface SessaoSalva {
   /** Duração ativa, em milissegundos inteiros (cada pausa conta no máximo PAUSA_MS). */
   duracaoMs: number
   qualificou: boolean
+  /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou é treino. */
+  dedoCerto: RespostaDedo | null
 }
 
 export interface ProgressoSalvo {
@@ -130,7 +137,7 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao1(lido)
+  const dados = daVersao2(daVersao1(lido))
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -158,6 +165,15 @@ export function lerProgresso(texto: string | null): Leitura {
 /** Versão 1 → 2: nenhuma aula feita, porque elas ainda não existiam. O resto fica igual. */
 function daVersao1(dados: Objeto): Objeto {
   return dados.versao === 1 ? { ...dados, versao: 2, aulas: {} } : dados
+}
+
+/** Versão 2 → 3: ninguém respondeu a pergunta do dedo, porque ela ainda não existia. */
+function daVersao2(dados: Objeto): Objeto {
+  if (dados.versao !== 2) return dados
+  const sessoes = Array.isArray(dados.sessoes)
+    ? dados.sessoes.map((sessao) => (ehObjeto(sessao) ? { ...sessao, dedoCerto: null } : sessao))
+    : dados.sessoes
+  return { ...dados, versao: 3, sessoes }
 }
 
 /**
@@ -195,6 +211,7 @@ export function resumirSessao(
     taxaHesitacao: arredondar(resultado.taxaHesitacao, 4),
     duracaoMs,
     qualificou: resultado.qualificou,
+    dedoCerto: null, // a pergunta vem depois, na tela de resultado
   }
 }
 
@@ -311,6 +328,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     ehNumero(valor.precisao, 0, 1) &&
     ehNumero(valor.taxaHesitacao, 0, 1) &&
     ehInteiro(valor.duracaoMs) &&
-    typeof valor.qualificou === 'boolean'
+    typeof valor.qualificou === 'boolean' &&
+    (valor.dedoCerto === null || RESPOSTAS_DEDO.some((resposta) => resposta === valor.dedoCerto))
   )
 }

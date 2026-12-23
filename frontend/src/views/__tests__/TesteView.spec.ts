@@ -62,17 +62,20 @@ describe('TesteView', () => {
   it('dois testes aprovados dominam o módulo (RN15)', async () => {
     const { wrapper, digitarTudo } = await montarTeste()
     await digitarTudo()
-    expect(wrapper.get('.resultado').text()).toContain('Passou!')
+    expect(wrapper.get('.resultado').text()).toContain('Teste aprovado.')
     expect(wrapper.get('.resultado').text()).toContain(
       '1 de 2 testes aprovados. Falta 1 pra dominar o módulo.',
     )
     expect(document.activeElement?.tagName).toBe('H2')
+    expect(wrapper.get('h1').text()).toBe('Resultado · Teste do Módulo 1')
 
     await wrapper.get('.resultado .primario').trigger('click')
     await flushPromises()
     expect(wrapper.get('.barra').text()).toContain('nível 4') // já tem teste aprovado
     await digitarTudo()
     expect(wrapper.get('.resultado h2').text()).toContain('Módulo 1 · ASDF dominado!')
+    expect(wrapper.get('.passo').text()).toContain('Módulo 2 · JKLÇ')
+    expect(wrapper.get('.passo').text()).toContain('fica pronta na próxima versão')
     expect(wrapper.get('.resultado .primario').attributes('href')).toBe('/jornada')
     expect(progressoSalvo()?.aluno.etapas.asdf?.status).toBe('dominada')
     expect(progressoSalvo()?.sessoes.map((s) => [s.tipo, s.qualificou])).toEqual([
@@ -88,6 +91,29 @@ describe('TesteView', () => {
     expect(wrapper.get('.faltou').text()).toContain('a meta é 96%')
     expect(wrapper.get('.resultado .primario').attributes('href')).toBe('/treino')
     expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'teste', qualificou: false })
+  })
+
+  it('"você usou o dedo certo?": marcou, salvou e deu a dica; o teste seguinte pergunta de novo', async () => {
+    const { wrapper, digitarTudo } = await montarTeste()
+    await digitarTudo()
+    const pergunta = () => wrapper.get('.pergunta-dedo')
+    const marcadas = () =>
+      wrapper
+        .findAll<HTMLInputElement>('.pergunta-dedo input')
+        .map((radio) => radio.element.checked)
+    expect(marcadas()).toEqual([false, false, false])
+    expect(pergunta().get('[role=status]').text()).toContain('O navegador não vê seus dedos')
+    expect(progressoSalvo()?.sessoes[0]?.dedoCerto).toBeNull() // responder é opcional
+
+    await pergunta().findAll('input')[1]!.setValue()
+    expect(marcadas()).toEqual([false, true, false])
+    expect(pergunta().get('[role=status]').text()).toContain('Normal no começo.')
+    expect(progressoSalvo()?.sessoes[0]).toMatchObject({ dedoCerto: 'as-vezes', qualificou: true })
+
+    await wrapper.get('.resultado button.primario').trigger('click')
+    await digitarTudo()
+    expect(marcadas()).toEqual([false, false, false])
+    expect(progressoSalvo()?.sessoes.map((s) => s.dedoCerto)).toEqual(['as-vezes', null])
   })
 
   it('depois de reprovar, pede uma rodada de treino antes (DEC-119)', async () => {
@@ -162,7 +188,7 @@ describe('TesteView', () => {
     const volta = 40 * 300 + 60_000 // um minuto depois
     letras.slice(40).forEach((letra, i) => teclar(campo, letra, { t: volta + i * 300 }))
     await flushPromises()
-    expect(wrapper.get('.resultado h2').text()).toContain('Passou!')
+    expect(wrapper.get('.resultado h2').text()).toContain('Teste aprovado.')
     expect(progressoSalvo()?.sessoes[0]?.taxaHesitacao).toBe(0)
   })
 

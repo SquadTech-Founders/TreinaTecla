@@ -1,0 +1,458 @@
+<script setup lang="ts">
+// A tela de resultado do teste (telas 11 e 12 dos mockups): passou ou não, os números com a
+// meta de cada um, o que faltou, tecla por tecla, a pergunta do dedo e o próximo passo.
+//
+// Só mostra: quem decide se passou é o motor, e quem salva é a TesteView.
+import { computed, onMounted, useTemplateRef } from 'vue'
+
+import type { Etapa } from '@/api/etapas'
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { nomeSemDetalhe } from '@/curso/modulos'
+import { textoDoMotivo } from '@/curso/motivos'
+import { fraseDoQuePassou, numerosDoTeste } from '@/curso/numeros'
+import { nomeTecla, type ConfigMotor, type ResultadoSessao } from '@/motor'
+import type { RespostaDedo } from '@/progresso/formato'
+import PerguntaDedo from './PerguntaDedo.vue'
+import TeclaPorTecla from './TeclaPorTecla.vue'
+
+const props = defineProps<{
+  resultado: ResultadoSessao
+  config: ConfigMotor
+  /** O módulo do teste. */
+  etapa: Etapa
+  usouAjuda: boolean
+  /** O módulo seguinte, e se a aula dele já existe. Só importa para quem dominou este. */
+  proximo?: { etapa: Etapa; aberto: boolean }
+}>()
+const emit = defineEmits<{ outroTeste: [] }>()
+const dedo = defineModel<RespostaDedo | null>('dedo', { required: true })
+
+// Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
+const TEXTOS = {
+  dominou: 'dominado! \u{1F389}',
+  passou: 'Mandou bem! Teste aprovado. \u{1F389}',
+  quase: 'Quase! Ainda não foi dessa vez.',
+  relaxa: 'Relaxa: você não precisa refazer o módulo.',
+  outraAba: 'Esse módulo já tava dominado',
+  outraAbaTexto: 'Ele foi fechado em outra aba. O que você digitou aqui entrou como treino.',
+  comAjuda: 'Feito com ajuda na tela. Neste módulo, vale do mesmo jeito.',
+  numeros: 'Os números do teste',
+  semMeta: 'sem meta neste módulo',
+  faltou: 'O que faltou',
+  proximoPasso: 'Próximo passo',
+  emBreve: 'A aula dele fica pronta na próxima versão. Até lá, dá pra continuar treinando.',
+  outro: 'Fazer o próximo teste',
+  caminho: 'O caminho de volta pro teste',
+  testeNovo: 'libera assim que a rodada terminar.',
+  treinar: 'Começar pelo treino',
+  erroConta: 'Erro corrigido também conta. É assim que a gente sabe o que treinar.',
+  depois: 'Fazer depois',
+  jornada: 'Voltar pra Jornada',
+}
+
+const fim = computed(() => {
+  if (props.resultado.tipo === 'treino') return 'outra-aba'
+  if (props.resultado.avancou) return 'dominou'
+  return props.resultado.qualificou ? 'passou' : 'quase'
+})
+
+/** A tecla mais longe da meta: ela aparece no recado e no treino que vem depois. */
+const maisFraca = computed(() => {
+  const [pior] = props.resultado.porTecla
+    .filter((item) => !item.naMeta)
+    .sort((a, b) => (a.precisao ?? 0) - (b.precisao ?? 0))
+  return pior ? nomeTecla(pior.tecla) : null
+})
+
+const titulo = computed(() => {
+  switch (fim.value) {
+    case 'dominou':
+      return `${nomeSemDetalhe(props.etapa)} ${TEXTOS.dominou}`
+    case 'passou':
+      return TEXTOS.passou
+    case 'quase':
+      return TEXTOS.quase
+    default:
+      return TEXTOS.outraAba
+  }
+})
+
+const texto = computed(() => {
+  switch (fim.value) {
+    case 'dominou':
+    case 'passou':
+      return quantosTestes()
+    case 'quase':
+      return maisFraca.value
+        ? `Eita, o ${maisFraca.value} tá te dando trabalho \u{1F605} ${TEXTOS.relaxa}`
+        : TEXTOS.relaxa
+    default:
+      return TEXTOS.outraAbaTexto
+  }
+})
+
+/** "1 de 2 testes aprovados. Falta 1 pra dominar o módulo." */
+function quantosTestes(): string {
+  const { progresso } = props.resultado
+  if (!progresso) return ''
+  const { testes, testesNecessarios, dias, diasNecessarios } = progresso
+  if (fim.value === 'dominou') return `Fechou os ${testes} testes que o módulo pede. Mandou muito!`
+  const faltam = testesNecessarios - testes
+  if (faltam > 0) {
+    const verbo = faltam === 1 ? 'Falta' : 'Faltam'
+    return `${testes} de ${testesNecessarios} testes aprovados. ${verbo} ${faltam} pra dominar o módulo.`
+  }
+  return `Já são ${testes} testes aprovados, mas eles precisam ser em ${diasNecessarios} dias diferentes (até agora: ${dias}).`
+}
+
+const numeros = computed(() => numerosDoTeste(props.resultado, props.etapa, props.config))
+const motivos = computed(() =>
+  props.resultado.motivos.map((motivo) => textoDoMotivo(motivo, props.config)),
+)
+const certo = computed(() => fraseDoQuePassou(numeros.value))
+
+// O foco vai para o título, não para um botão, porque um espaço apertado no embalo
+// começaria outra coisa sem querer
+const cabeca = useTemplateRef('cabeca')
+onMounted(() => cabeca.value?.focus())
+</script>
+
+<template>
+  <section class="resultado" :class="fim" aria-labelledby="titulo-resultado">
+    <div class="topo">
+      <span class="icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <template v-if="fim === 'quase'">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 7v6M12 16.5v.5" stroke-linecap="round" />
+          </template>
+          <path v-else d="M5 12l5 5 9-10" />
+        </svg>
+      </span>
+      <div>
+        <h2 id="titulo-resultado" ref="cabeca" tabindex="-1">{{ titulo }}</h2>
+        <p>{{ texto }}</p>
+        <p v-if="usouAjuda && resultado.qualificou" class="detalhe">{{ TEXTOS.comAjuda }}</p>
+      </div>
+    </div>
+
+    <div v-if="fim === 'quase'" class="painel faltou">
+      <h3>{{ TEXTOS.faltou }}</h3>
+      <ul>
+        <li v-for="motivo in motivos" :key="motivo.destaque">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+          <span
+            ><strong>{{ motivo.destaque }}</strong> · {{ motivo.meta }}</span
+          >
+        </li>
+        <li v-if="certo" class="certo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M5 12l5 5 9-10" />
+          </svg>
+          <span>{{ certo }}</span>
+        </li>
+      </ul>
+    </div>
+
+    <dl class="numeros" :aria-label="TEXTOS.numeros">
+      <div v-for="numero in numeros" :key="numero.nome" class="painel">
+        <dt>{{ numero.nome }}</dt>
+        <dd class="valor">{{ numero.valor }}</dd>
+        <!-- Fechado em outra aba, o teste virou treino: não há meta para cobrar -->
+        <template v-if="fim !== 'outra-aba'">
+          <dd v-if="numero.meta" class="meta" :class="numero.passou ? 'ok' : 'nao'">
+            {{ numero.meta }} · {{ numero.passou ? 'passou' : 'faltou' }}
+          </dd>
+          <dd v-else class="meta">{{ TEXTOS.semMeta }}</dd>
+        </template>
+      </div>
+    </dl>
+
+    <div class="colunas">
+      <TeclaPorTecla class="painel" :resultado="resultado" :config="config" />
+      <div v-if="fim === 'quase'" class="painel caminho">
+        <h3>{{ TEXTOS.caminho }}</h3>
+        <ol>
+          <li>
+            <strong>Uma rodada de treino:</strong>
+            {{ maisFraca ? `ela já puxa mais o ${maisFraca}.` : 'pra firmar a mão.' }}
+          </li>
+          <li><strong>Teste novo:</strong> {{ TEXTOS.testeNovo }}</li>
+        </ol>
+        <div class="botoes">
+          <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.treinar }}</BotaoAcao>
+          <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">
+            {{ TEXTOS.depois }}
+          </BotaoAcao>
+        </div>
+        <p class="detalhe">{{ TEXTOS.erroConta }}</p>
+      </div>
+      <PerguntaDedo v-if="fim !== 'outra-aba'" v-model="dedo" class="painel" />
+    </div>
+
+    <div v-if="fim !== 'quase'" class="passo">
+      <div>
+        <h3>{{ TEXTOS.proximoPasso }}</h3>
+        <template v-if="fim === 'passou'">
+          <p class="nome">Mais um teste do {{ nomeSemDetalhe(etapa) }}</p>
+        </template>
+        <template v-else-if="fim === 'dominou' && proximo">
+          <p class="nome">{{ nomeSemDetalhe(proximo.etapa) }}</p>
+          <p v-if="!proximo.aberto" class="detalhe">{{ TEXTOS.emBreve }}</p>
+        </template>
+        <p v-else class="nome">Tá na Jornada</p>
+      </div>
+      <div class="botoes">
+        <BotaoAcao v-if="fim === 'passou'" @click="emit('outroTeste')">
+          {{ TEXTOS.outro }}
+        </BotaoAcao>
+        <BotaoAcao v-else-if="fim === 'dominou' && proximo?.aberto" :to="{ name: 'aula' }">
+          Bora pro Módulo {{ proximo.etapa.modulo }}
+        </BotaoAcao>
+        <BotaoAcao
+          :to="{ name: 'jornada' }"
+          :variante="
+            fim === 'passou' || (fim === 'dominou' && proximo?.aberto) ? 'secundario' : 'primario'
+          "
+        >
+          {{ TEXTOS.jornada }}
+        </BotaoAcao>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+  padding: 28px;
+  border: 1px solid var(--sucesso);
+  border-radius: 18px;
+  background: var(--sucesso-fundo);
+}
+
+.quase .topo {
+  border-color: var(--aviso);
+  background: var(--aviso-fundo);
+}
+
+.topo > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--sucesso);
+  color: var(--painel);
+}
+
+.quase .icone {
+  background: var(--aviso);
+}
+
+.icone svg {
+  width: 40px;
+  height: 40px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+h2:focus {
+  outline: none; /* o foco aqui é só para o leitor de tela */
+}
+
+.topo p {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.topo .detalhe,
+.detalhe {
+  margin: 0;
+  color: var(--texto2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.painel {
+  padding: 22px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.faltou ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.faltou li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--raio-m);
+  background: var(--erro-fundo);
+  line-height: 1.5;
+}
+
+.faltou li.certo {
+  background: var(--sucesso-fundo);
+}
+
+.faltou svg {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.6;
+  color: var(--erro);
+}
+
+.faltou .certo svg {
+  color: var(--sucesso);
+}
+
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.numeros .painel {
+  padding: 18px;
+}
+
+dt {
+  color: var(--texto2);
+  font-size: 13px;
+}
+
+dd {
+  margin: 0;
+}
+
+.valor {
+  margin: 6px 0 2px;
+  font-family: var(--fonte-titulo);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.meta {
+  color: var(--texto2);
+  font-size: 13px;
+}
+
+.meta.ok {
+  color: var(--sucesso);
+  font-weight: 700;
+}
+
+.meta.nao {
+  color: var(--erro);
+  font-weight: 700;
+}
+
+.colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+
+.colunas > * {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.caminho {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 2px solid var(--roxo);
+}
+
+.caminho ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.passo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--roxo-borda);
+  border-radius: var(--raio-g);
+  background: var(--roxo-fundo);
+}
+
+.passo h3 {
+  color: var(--roxo);
+  font-family: var(--fonte-texto);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.nome {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Janela estreita: as colunas viram uma pilha sem estourar para o lado */
+@media (max-width: 480px) {
+  .colunas > * {
+    flex-basis: 100%;
+  }
+
+  h2 {
+    font-size: 28px;
+  }
+}
+</style>

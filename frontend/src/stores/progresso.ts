@@ -2,7 +2,8 @@
 // motor e o resumo de cada sessão, salvos no localStorage deste navegador. O formato, com o número
 // da versão, está em progresso/formato.ts.
 //
-// - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula e sessão.
+// - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula, sessão e a
+//   resposta de "usou o dedo certo?".
 //   Nunca por tecla: a rodada só entra quando termina.
 // - Duas abas abertas: antes de cada mudança, a store relê o que está salvo, e o evento
 //   "storage" avisa quando a outra aba gravou. Assim uma rodada nunca apaga a da outra.
@@ -39,6 +40,7 @@ import {
   VERSAO_PROGRESSO,
   type AulaSalva,
   type ProgressoSalvo,
+  type RespostaDedo,
   type SessaoSalva,
 } from '@/progresso/formato'
 
@@ -232,6 +234,20 @@ export const useProgressoStore = defineStore('progresso', () => {
     return registro.resultado
   }
 
+  /**
+   * Guarda a resposta de "Você usou o dedo certo?" no teste que começou neste instante. Só
+   * registra: não muda a nota nem as médias (doc 01, seção 15). Dá para trocar a resposta.
+   */
+  function responderDedo(iniciadaEm: string, resposta: RespostaDedo) {
+    sincronizar()
+    sessoes.value = sessoes.value.map((sessao) =>
+      sessao.tipo === 'teste' && sessao.iniciadaEm === iniciadaEm
+        ? { ...sessao, dedoCerto: resposta }
+        : sessao,
+    )
+    gravar()
+  }
+
   /** Quantas rodadas de treino o aluno já fechou no módulo, no dia dado. */
   function treinosNoDia(etapaId: string | null, dia: Dia): number {
     return sessoes.value.filter(
@@ -258,6 +274,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     concluirModulo0,
     salvarParteDaAula,
     salvarSessao,
+    responderDedo,
     treinosNoDia,
     precisaTreinar,
   }

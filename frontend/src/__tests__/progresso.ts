@@ -50,4 +50,5 @@ export const TESTE_REPROVADO: SessaoSalva = {
   taxaHesitacao: 0.05,
   duracaoMs: 160_000,
   qualificou: false,
+  dedoCerto: null,
 }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatarPpm, formatarPrecisao, formatarPrecisaoExata, formatarTempo } from '../formatos'
+import {
+  formatarPpm,
+  formatarPrecisao,
+  formatarPrecisaoExata,
+  formatarTempo,
+  formatarTravadas,
+} from '../formatos'
 
 describe('formatos', () => {
   it('precisão em porcentagem inteira', () => {
@@ -13,6 +19,13 @@ describe('formatos', () => {
     expect(formatarPrecisaoExata(0.96)).toBe('96%')
     expect(formatarPrecisaoExata(0.29)).toBe('29%') // 0.29 * 1000 dá 289.99999999999994
     expect(formatarPrecisaoExata(1)).toBe('100%')
+  })
+
+  it('travadas: uma casa, sempre para cima (8,04% já passou do máximo de 8%)', () => {
+    expect(formatarTravadas(0.0804)).toBe('8,1%')
+    expect(formatarTravadas(0.08)).toBe('8%')
+    expect(formatarTravadas(0.07)).toBe('7%') // 0.07 * 1000 dá 70.00000000000001
+    expect(formatarTravadas(0)).toBe('0%')
   })
 
   it('velocidade em PPM inteiro', () => {

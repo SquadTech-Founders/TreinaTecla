@@ -23,13 +23,14 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
-| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada e em qual o aluno treina), `motivos.ts` (o que faltou no teste, em português) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
-| `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das chaves de antes da H17 e o resumo de cada sessão |
+| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada e em qual o aluno treina), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números do teste, cada um com a meta) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
+| `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
-| `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` e `ResumoTeste` |
+| `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino` e `ResumoRodada` |
+| `components/resultado/` | `ResultadoTeste` (a tela de resultado do teste), `TeclaPorTecla` (também no fim do treino) e `PerguntaDedo` |
 | `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
 | `components/jornada/` | `CartaoModulo`: um módulo na Jornada |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
@@ -39,7 +40,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
 | `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, aulas, estado do motor e o resumo de cada sessão) |
-| `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
+| `formatos.ts` | Como os números aparecem na tela (precisão, travadas, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 

@@ -1,6 +1,6 @@
 // O que faltou no teste, em português claro. O motor diz O QUÊ faltou, com os números
 // (DEC-094); o texto e o tom são da tela.
-import { formatarPpm, formatarPrecisaoExata } from '@/formatos'
+import { formatarPpm, formatarPrecisaoExata, formatarTravadas } from '@/formatos'
 import { nomeTecla, type ConfigMotor, type Motivo } from '@/motor'
 
 export interface TextoDoMotivo {
@@ -29,12 +29,13 @@ export function textoDoMotivo(motivo: Motivo, config: ConfigMotor): TextoDoMotiv
     }
     case 'travadas':
       return {
-        destaque: `Travadas em ${formatarPrecisaoExata(motivo.taxa)} das teclas`,
+        destaque: `Travadas em ${formatarTravadas(motivo.taxa)} das teclas`,
         meta: `o máximo é ${formatarPrecisaoExata(motivo.maximo)}. Vai mais devagar, no mesmo ritmo`,
       }
     case 'velocidade':
       return {
-        destaque: `Velocidade ${formatarPpm(motivo.ppm)}`,
+        // Para baixo: 14,6 não pode virar "15 PPM · a meta é 15 PPM"
+        destaque: `Velocidade ${formatarPpm(Math.floor(motivo.ppm))}`,
         meta: `a meta é ${formatarPpm(motivo.meta)}`,
       }
     case 'teste_curto':
