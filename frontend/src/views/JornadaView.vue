@@ -175,10 +175,11 @@ h1 {
   line-height: 1.5;
 }
 
-/* A faixa discreta: informa sem disputar atenção com o Módulo 0 */
+/* A faixa discreta: informa sem disputar atenção com o Módulo 0. O ícone fica no meio da
+   altura da frase, quantas linhas ela tiver */
 .salvo {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   margin: 0;
   padding: 10px 14px;

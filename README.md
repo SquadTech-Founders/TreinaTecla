@@ -473,6 +473,22 @@ Para ver o primeiro endpoint, abra http://localhost:8080/api/etapas: a resposta
 
 > No Git Bash ou no Linux, use `./mvnw spring-boot:run`.
 
+#### Pelo IntelliJ
+
+Dá para editar e subir o backend pelo IntelliJ também. Duas configurações evitam problemas que
+já apareceram:
+
+1. **Acentos:** `File` → `Settings` → `Editor` → `File Encodings`. Deixe **Global Encoding**,
+   **Project Encoding** e **Default encoding for properties files** em `UTF-8`. Todos os arquivos
+   do projeto são UTF-8 (o `.editorconfig` diz isso, e o Maven compila em UTF-8); com o IntelliJ
+   em `windows-1252`, os comentários com acento ou cedilha aparecem quebrados (`Ã§` no lugar
+   de `ç`).
+2. **Maven:** em `Settings` → `Build, Execution, Deployment` → `Build Tools` → `Maven`, o
+   **Maven home path** em `Bundled (Maven 3)`; em `File` → `Project Structure` → `Project`, o
+   **SDK** em `temurin-21`. Depois, clique em **Reload All Maven Projects** (o botão de setas na
+   janela **Maven**). Com o projeto Maven carregado, o IntelliJ também lê do Maven que os
+   arquivos são UTF-8.
+
 ### 3. Frontend · http://localhost:5173
 
 ```powershell
@@ -811,6 +827,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
+| Comentários do Java com acento ou cedilha quebrados no IntelliJ (`Ã§` no lugar de `ç`) | O IntelliJ está lendo os arquivos como `windows-1252`, mas eles são UTF-8. Ajuste o **File Encodings** (veja [Pelo IntelliJ](#pelo-intellij)). Se algum arquivo continuar quebrado, clique na codificação no canto de baixo, à direita, escolha `UTF-8` e depois **Reload**. Nunca clique em **Convert**: ele grava o arquivo com os caracteres estragados. Depois, rode `git status`: se aparecer algum `.java` alterado sem você ter mexido, desfaça com `git restore <arquivo>`. |
 | O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com a conta (H19), ele vai para o servidor. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |
