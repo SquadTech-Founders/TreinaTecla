@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatarPpm,
+  listarTeclas,
   formatarPrecisao,
   formatarPrecisaoExata,
   formatarTempo,
@@ -37,4 +38,10 @@ describe('formatos', () => {
     expect(formatarTempo(5_400)).toBe('0:05')
     expect(formatarTempo(59_700)).toBe('1:00')
   })
+})
+
+it('lista de teclas em português', () => {
+  expect(listarTeclas(['f'])).toBe('F')
+  expect(listarTeclas(['a', 'ç'])).toBe('A e Ç')
+  expect(listarTeclas(['f', 'g', 'h', ' '])).toBe('F, G, H e espaço')
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { nivelDeAjuda } from '../ajuda'
+import { nivelDeAjuda, nivelDeAjudaNoTeste } from '../ajuda'
 import { criarEstado, teclasAte } from '../estado'
 import type { EstadoAluno } from '../tipos'
 import { CTX, estadoTreinado, treinada } from './dados'
@@ -58,5 +58,26 @@ describe('nivelDeAjuda num módulo já dominado (H12a)', () => {
     }
     expect(nivelDeAjuda(CTX, estado)).toBe(1)
     expect(nivelDeAjuda(CTX, estado, 0)).toBe(4)
+  })
+})
+
+describe('nivelDeAjudaNoTeste (RN17)', () => {
+  it('no módulo 5, nunca começa com o teclado na tela', () => {
+    expect(nivelDeAjuda(CTX, estadoTreinado(4, []))).toBe(1)
+    expect(nivelDeAjudaNoTeste(CTX, estadoTreinado(4, []))).toBe(3)
+    const parcial = estadoTreinado(4)
+    for (const metrica of Object.values(parcial.unidades)) metrica.precisao = 0.9
+    expect(nivelDeAjuda(CTX, parcial)).toBe(2)
+    expect(nivelDeAjudaNoTeste(CTX, parcial)).toBe(3)
+  })
+
+  it('nos outros, é o mesmo nível do treino', () => {
+    expect(nivelDeAjudaNoTeste(CTX, criarEstado())).toBe(1)
+    expect(nivelDeAjudaNoTeste(CTX, comPrecisao(0.9))).toBe(2)
+  })
+
+  it('curso concluído: só o texto, até num módulo antigo', () => {
+    expect(nivelDeAjuda(CTX, estadoTreinado(5), 4)).toBe(5)
+    expect(nivelDeAjuda(CTX, estadoTreinado(5), 0)).toBe(5)
   })
 })

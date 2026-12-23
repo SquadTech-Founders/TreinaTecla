@@ -32,6 +32,25 @@ export function indiceDaVez(etapas: readonly Etapa[], aluno: EstadoAluno): numbe
   return 0
 }
 
+/**
+ * O módulo que o endereço pede (/treino?modulo=2), para treinar de novo ou rever a aula de um
+ * já dominado. Sem pedido, ou pedindo um que ainda não abriu, vale o módulo da vez.
+ */
+export function moduloPedido(
+  etapas: readonly Etapa[],
+  aluno: EstadoAluno,
+  pedido: unknown,
+): number {
+  const daVez = indiceDaVez(etapas, aluno)
+  const indice = etapas.findIndex((etapa) => String(etapa.modulo) === pedido)
+  return indice >= 0 && indice < daVez ? indice : daVez
+}
+
+/** Passou em todos os módulos que existem (hoje, a linha central). */
+export function cursoConcluido(etapas: readonly Etapa[], aluno: EstadoAluno): boolean {
+  return etapas.length > 0 && aluno.etapaAtual >= etapas.length
+}
+
 function temAula(etapa: Etapa | undefined): boolean {
   return etapa !== undefined && etapa.id in AULAS
 }

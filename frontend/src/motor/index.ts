@@ -42,9 +42,10 @@ export {
   gerarPalavras,
   gerarPratica,
   gerarTeste,
+  palavrasDoModulo,
   type OpcoesExercicio,
   type OpcoesTeste,
 } from './gerador'
-export { nivelDeAjuda } from './ajuda'
+export { nivelDeAjuda, nivelDeAjudaNoTeste } from './ajuda'
 export { diaDoAluno, embaralhar, nomeTecla, semAcento, somarDias } from './util'
 export type * from './tipos'

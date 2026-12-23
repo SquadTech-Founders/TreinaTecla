@@ -248,6 +248,20 @@ export const useProgressoStore = defineStore('progresso', () => {
     gravar()
   }
 
+  /**
+   * As palavras do último treino de cada módulo, para o teste variar (RN08). Só na memória:
+   * se a página recarregar, o teste sorteia entre todas, e tudo bem.
+   */
+  const palavrasDoTreino = new Map<string, readonly string[]>()
+
+  function lembrarPalavras(etapaId: string, palavras: readonly string[]) {
+    palavrasDoTreino.set(etapaId, palavras)
+  }
+
+  function palavrasDoUltimoTreino(etapaId: string): readonly string[] {
+    return palavrasDoTreino.get(etapaId) ?? []
+  }
+
   /** Quantas rodadas de treino o aluno já fechou no módulo, no dia dado. */
   function treinosNoDia(etapaId: string | null, dia: Dia): number {
     return sessoes.value.filter(
@@ -275,6 +289,8 @@ export const useProgressoStore = defineStore('progresso', () => {
     salvarParteDaAula,
     salvarSessao,
     responderDedo,
+    lembrarPalavras,
+    palavrasDoUltimoTreino,
     treinosNoDia,
     precisaTreinar,
   }

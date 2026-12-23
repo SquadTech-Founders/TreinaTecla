@@ -21,7 +21,10 @@ const props = defineProps<{
   /** O módulo do teste. */
   etapa: Etapa
   usouAjuda: boolean
-  /** O módulo seguinte, e se a aula dele já existe. Só importa para quem dominou este. */
+  /**
+   * O módulo seguinte, e se a aula dele já existe. Só importa para quem dominou este: sem
+   * seguinte, era o último, e o resultado vira a festa da linha central.
+   */
   proximo?: { etapa: Etapa; aberto: boolean }
 }>()
 const emit = defineEmits<{ outroTeste: [] }>()
@@ -30,6 +33,10 @@ const dedo = defineModel<RespostaDedo | null>('dedo', { required: true })
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
   dominou: 'dominado! \u{1F389}',
+  linhaCentral: 'Linha central dominada! \u{1F3C6}',
+  proximasLetras: 'As próximas letras tão a caminho',
+  segurar: 'Até lá, um pouquinho de treino por dia segura o que você aprendeu.',
+  continuar: 'Continuar treinando',
   passou: 'Mandou bem! Teste aprovado. \u{1F389}',
   quase: 'Quase! Ainda não foi dessa vez.',
   relaxa: 'Relaxa: você não precisa refazer o módulo.',
@@ -56,6 +63,9 @@ const fim = computed(() => {
   return props.resultado.qualificou ? 'passou' : 'quase'
 })
 
+/** Dominou o último módulo do curso. */
+const fechouTudo = computed(() => fim.value === 'dominou' && !props.proximo)
+
 /** A tecla mais longe da meta: ela aparece no recado e no treino que vem depois. */
 const maisFraca = computed(() => {
   const [pior] = props.resultado.porTecla
@@ -67,6 +77,7 @@ const maisFraca = computed(() => {
 const titulo = computed(() => {
   switch (fim.value) {
     case 'dominou':
+      if (fechouTudo.value) return TEXTOS.linhaCentral
       return `${nomeSemDetalhe(props.etapa)} ${TEXTOS.dominou}`
     case 'passou':
       return TEXTOS.passou
@@ -96,6 +107,9 @@ function quantosTestes(): string {
   const { progresso } = props.resultado
   if (!progresso) return ''
   const { testes, testesNecessarios, dias, diasNecessarios } = progresso
+  if (fechouTudo.value) {
+    return `${testes} testes aprovados, em ${dias} dias diferentes${props.etapa.semAjuda ? ' e sem ajuda' : ''}. Seus dedos já sabem o caminho de casa!`
+  }
   if (fim.value === 'dominou') return `Fechou os ${testes} testes que o módulo pede. Mandou muito!`
   const faltam = testesNecessarios - testes
   if (faltam > 0) {
@@ -118,8 +132,19 @@ onMounted(() => cabeca.value?.focus())
 </script>
 
 <template>
-  <section class="resultado" :class="fim" aria-labelledby="titulo-resultado">
+  <section
+    class="resultado"
+    :class="[fim, { festa: fechouTudo }]"
+    aria-labelledby="titulo-resultado"
+  >
     <div class="topo">
+      <div v-if="fechouTudo" class="confete" aria-hidden="true">
+        <i
+          v-for="n in 24"
+          :key="n"
+          :style="{ left: `${4 * n}%`, animationDelay: `${((n * 7) % 12) * 0.12}s` }"
+        ></i>
+      </div>
       <span class="icone" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
           <template v-if="fim === 'quase'">
@@ -202,6 +227,10 @@ onMounted(() => cabeca.value?.focus())
           <p class="nome">{{ nomeSemDetalhe(proximo.etapa) }}</p>
           <p v-if="!proximo.aberto" class="detalhe">{{ TEXTOS.emBreve }}</p>
         </template>
+        <template v-else-if="fechouTudo">
+          <p class="nome">{{ TEXTOS.proximasLetras }}</p>
+          <p class="detalhe">{{ TEXTOS.segurar }}</p>
+        </template>
         <p v-else class="nome">Tá na Jornada</p>
       </div>
       <div class="botoes">
@@ -211,10 +240,15 @@ onMounted(() => cabeca.value?.focus())
         <BotaoAcao v-else-if="fim === 'dominou' && proximo?.aberto" :to="{ name: 'aula' }">
           Bora pro Módulo {{ proximo.etapa.modulo }}
         </BotaoAcao>
+        <BotaoAcao v-else-if="fechouTudo" :to="{ name: 'treino' }">
+          {{ TEXTOS.continuar }}
+        </BotaoAcao>
         <BotaoAcao
           :to="{ name: 'jornada' }"
           :variante="
-            fim === 'passou' || (fim === 'dominou' && proximo?.aberto) ? 'secundario' : 'primario'
+            fim === 'passou' || fechouTudo || (fim === 'dominou' && proximo?.aberto)
+              ? 'secundario'
+              : 'primario'
           "
         >
           {{ TEXTOS.jornada }}
@@ -247,7 +281,7 @@ onMounted(() => cabeca.value?.focus())
   background: var(--aviso-fundo);
 }
 
-.topo > div {
+.topo > div:not(.confete) {
   flex: 1 1 300px;
   min-width: 0;
 }
@@ -270,6 +304,54 @@ onMounted(() => cabeca.value?.focus())
 .icone svg {
   width: 40px;
   height: 40px;
+}
+
+/* A festa de quem fechou a linha central: papel picado que cai uma vez só */
+.festa .topo {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--roxo);
+  background: var(--roxo-fundo);
+}
+
+.festa .icone {
+  background: var(--roxo);
+}
+
+.confete {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confete i {
+  position: absolute;
+  top: -14px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--roxo);
+  animation: cair 2.4s ease-in both;
+}
+
+.confete i:nth-child(3n) {
+  background: var(--sucesso);
+}
+
+.confete i:nth-child(3n + 1) {
+  background: var(--aviso);
+}
+
+@keyframes cair {
+  to {
+    transform: translateY(320px) rotate(540deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confete {
+    display: none;
+  }
 }
 
 h2 {

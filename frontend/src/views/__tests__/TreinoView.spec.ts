@@ -2,11 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import {
+  AULA_FEITA,
+  aulasFeitasAte,
+  progressoSalvo,
+  salvarProgresso,
+  TESTE_REPROVADO,
+} from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import type { Vocabulario } from '@/api/vocabulario'
 import { mascaraDasTeclas } from '@/curso/vocabulario'
-import { ETAPAS, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
+import { estadoTreinado, ETAPAS, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
+import { useProgressoStore } from '@/stores/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TreinoView from '../TreinoView.vue'
 
@@ -38,8 +45,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function montarTreino() {
-  const { wrapper, router } = await montarNaRota(TreinoView, '/treino', { naPagina: true })
+async function montarTreino(endereco = '/treino') {
+  const { wrapper, router } = await montarNaRota(TreinoView, endereco, { naPagina: true })
   await flushPromises()
   const texto = () => wrapper.get('.texto').element.textContent ?? ''
   /** Digita o texto inteiro da rodada, uma tecla a cada 300 ms. */
@@ -282,9 +289,9 @@ describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
     expect(wrapper.find(linkDoTeste).exists()).toBe(true)
   })
 
-  it('módulo 1 dominado e o 2 ainda sem aula: continua treinando o 1, sem teste', async () => {
+  it('/treino?modulo=1 com o 1 já dominado: treina só as teclas dele, sem teste', async () => {
     salvarProgresso({
-      aulas: AULA_FEITA,
+      aulas: aulasFeitasAte(2),
       aluno: {
         etapaAtual: 1,
         unidades: NA_META,
@@ -298,7 +305,7 @@ describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
         },
       },
     })
-    const { wrapper, texto, nivel, digitarTudo } = await montarTreino()
+    const { wrapper, texto, nivel, digitarTudo } = await montarTreino('/treino?modulo=1')
     expect(wrapper.get('h1').text()).toContain('Módulo 1')
     expect(texto()).toMatch(/^[asdf ]+$/)
     expect(nivel()).toBe('4')
@@ -306,5 +313,42 @@ describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
     await digitarTudo()
     expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'treino', etapaId: 'asdf' })
     expect(progressoSalvo()?.aluno.etapaAtual).toBe(1)
+  })
+
+  it('sem pedir módulo, treina o da vez, com as teclas dos anteriores juntas', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(2), aluno: estadoTreinado(1) })
+    const { wrapper, texto } = await montarTreino()
+    expect(wrapper.get('h1').text()).toContain('Módulo 2')
+    expect(texto()).toMatch(/^[asdfjklç ]+$/)
+    expect(texto()).toMatch(/[asdf]/)
+    expect(texto()).toMatch(/[jklç]/)
+  })
+
+  it('módulo pedido sem a aula feita: vai para a aula dele, não para a da vez', async () => {
+    salvarProgresso({ aluno: estadoTreinado(1) })
+    const { router } = await montarTreino('/treino?modulo=1')
+    await esperarRota(router, '/aula?modulo=1')
+  })
+
+  it('pedir um módulo trancado não abre ele', async () => {
+    const { wrapper } = await montarTreino('/treino?modulo=4')
+    expect(wrapper.get('h1').text()).toContain('Módulo 1')
+  })
+
+  it('curso concluído: treina a linha central inteira, só com o texto', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(5), aluno: estadoTreinado(5) })
+    const { wrapper, nivel } = await montarTreino()
+    expect(wrapper.get('h1').text()).toContain('Módulo 5')
+    expect(nivel()).toBe('5')
+    expect(wrapper.find(linkDoTeste).exists()).toBe(false)
+  })
+
+  it('guarda as palavras da rodada, para o teste variar (RN08)', async () => {
+    const { wrapper, digitarTudo } = await montarTreino()
+    const palavras = wrapper.findAll('.item:not(.motor)').map((item) => item.text())
+    expect(useProgressoStore().palavrasDoUltimoTreino('asdf')).toEqual([])
+    await digitarTudo()
+    expect(useProgressoStore().palavrasDoUltimoTreino('asdf')).toEqual(palavras)
+    expect(useProgressoStore().palavrasDoUltimoTreino('jklc')).toEqual([])
   })
 })

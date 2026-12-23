@@ -1,5 +1,5 @@
 // Como os números da digitação aparecem na tela (padrão brasileiro).
-import type { NivelAjuda } from '@/motor'
+import { nomeTecla, type NivelAjuda } from '@/motor'
 
 const porcentagem = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 const umaCasa = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
@@ -37,6 +37,13 @@ export function formatarPpm(ppm: number): string {
 export function formatarTempo(ms: number): string {
   const segundos = Math.round(ms / 1000)
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
+}
+
+/** ['f', 'j', 'g'] → "F, J e G" */
+export function listarTeclas(teclas: readonly string[]): string {
+  const nomes = teclas.map(nomeTecla)
+  const ultima = nomes.pop() ?? ''
+  return nomes.length > 0 ? `${nomes.join(', ')} e ${ultima}` : ultima
 }
 
 /** O nível de ajuda no selo do treino e do teste: "Ajuda: completa (nível 1)". */
