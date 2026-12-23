@@ -4,8 +4,10 @@ import {
   CHAVE_PROGRESSO,
   lerProgresso,
   progressoVazio,
+  type AulaSalva,
   type Comeco,
   type ProgressoSalvo,
+  type SessaoSalva,
 } from '@/progresso/formato'
 
 /** Grava um progresso salvo: o de quem nunca fez nada, com o que mudar por cima. */
@@ -25,4 +27,27 @@ export function salvarProgresso(
 export function progressoSalvo(): ProgressoSalvo | null {
   const leitura = lerProgresso(localStorage.getItem(CHAVE_PROGRESSO))
   return leitura.tipo === 'ok' ? leitura.progresso : null
+}
+
+/** Quem já fez a aula do módulo 1: o treino e o teste abrem. */
+export const AULA_FEITA: Record<string, AulaSalva> = {
+  asdf: { partesFeitas: 9, concluida: true },
+}
+
+/** Um teste do módulo 1 que não passou. */
+export const TESTE_REPROVADO: SessaoSalva = {
+  tipo: 'teste',
+  etapaId: 'asdf',
+  iniciadaEm: '2026-12-22T21:00:00.000Z',
+  dia: '2026-12-22',
+  nivelAjuda: 3,
+  usouAjuda: false,
+  caracteres: 152,
+  acertos: 140,
+  erros: 12,
+  ppm: 11.2,
+  precisao: 0.9211,
+  taxaHesitacao: 0.05,
+  duracaoMs: 160_000,
+  qualificou: false,
 }

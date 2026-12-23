@@ -5,7 +5,8 @@
 //   1 completa      teclado, mãos, a frase com o dedo e a próxima tecla acesa
 //   2 parcial       teclado colorido, sem dizer qual é a próxima
 //   3 sob demanda   sem teclado; um botão traz ele de volta, igual ao nível 2
-//   4 e 5           só o texto (o nível 4 só existe com teste aprovado: H12)
+//   4 mínima        sem teclado; a dica do dedo só depois de errar seguido a mesma tecla
+//   5 independência só o texto
 import { computed, ref } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
@@ -24,14 +25,26 @@ const props = defineProps<{
   liberadas: readonly string[]
   /** Há um recado de erro no slot "recado": ele toma o lugar da dica. */
   temRecado: boolean
+  /** Errou seguido a mesma tecla: no nível 4, é a hora da dica. */
+  travou?: boolean
+  /** É um teste: os textos mudam, e pedir o teclado fica marcado. */
+  teste?: boolean
 }>()
+
+/** No nível 3, a pessoa pediu o teclado de volta. */
+const emit = defineEmits<{ pediu: [] }>()
 
 const TEXTOS = {
   proxima: 'Próxima:',
+  dica: 'Dica:',
   parcial: 'A próxima tecla não acende mais: agora é com os seus dedos.',
   sobDemanda: 'Você tá mandando bem, então o teclado saiu de cena.',
   mostrar: 'Mostrar o teclado',
   voltou: 'Tá na mão: ele fica aqui até o fim da rodada.',
+  testeSemTeclado: 'Sem teclado na tela agora. Confia nos dedos.',
+  testePedir: 'Preciso de ajuda',
+  testeVoltou: 'Tá na mão: ele fica aqui até o fim do teste.',
+  minima: 'Sem teclado agora. Se travar numa tecla, a dica aparece aqui.',
 }
 
 const maos = useMaosStore()
@@ -40,9 +53,16 @@ const maos = useMaosStore()
 const pediuTeclado = ref(false)
 const nivelNaTela = computed(() => (props.nivel === 3 && pediuTeclado.value ? 2 : props.nivel))
 const completa = computed(() => nivelNaTela.value === 1)
+const comDica = computed(() => props.nivel === 4 && props.travou)
+
+function pedir() {
+  pediuTeclado.value = true
+  emit('pediu')
+}
 
 const daVez = computed(() => {
-  const codigo = completa.value && props.proxima ? codigoDoCaractere(props.proxima) : null
+  const mostra = completa.value || comDica.value
+  const codigo = mostra && props.proxima ? codigoDoCaractere(props.proxima) : null
   const dono = codigo && dedoDaTecla(codigo)
   if (!props.proxima || !codigo || !dono) return null
   return { ...dono, codigo, tecla: nomeTecla(props.proxima) }
@@ -57,7 +77,11 @@ function aceso(mao: Mao) {
 /** A frase dos níveis que não dizem qual é a próxima tecla. */
 const frase = computed(() => {
   if (props.nivel === 2) return TEXTOS.parcial
-  if (props.nivel === 3) return pediuTeclado.value ? TEXTOS.voltou : TEXTOS.sobDemanda
+  if (props.nivel === 3 && pediuTeclado.value) {
+    return props.teste ? TEXTOS.testeVoltou : TEXTOS.voltou
+  }
+  if (props.nivel === 3) return props.teste ? TEXTOS.testeSemTeclado : TEXTOS.sobDemanda
+  if (props.nivel === 4) return TEXTOS.minima
   return null
 })
 
@@ -79,17 +103,18 @@ const descricao = computed(() =>
       <div class="textos">
         <div class="frase">
           <slot name="recado" />
-          <template v-if="!temRecado">
+          <!-- No nível 4, a dica aparece junto com o recado: ela só existe quando há erro -->
+          <template v-if="!temRecado || comDica">
             <p v-if="daVez" class="dica">
-              {{ TEXTOS.proxima }}
+              {{ comDica ? TEXTOS.dica : TEXTOS.proxima }}
               <strong :style="{ color: COR_DO_DEDO[daVez.dedo] }">{{ daVez.tecla }}</strong>
               · {{ descreverDedo(daVez) }}
             </p>
             <p v-else-if="frase" class="dica fraca">{{ frase }}</p>
           </template>
         </div>
-        <BotaoAcao v-if="nivelNaTela === 3" variante="secundario" @click="pediuTeclado = true">
-          {{ TEXTOS.mostrar }}
+        <BotaoAcao v-if="nivelNaTela === 3" variante="secundario" @click="pedir">
+          {{ teste ? TEXTOS.testePedir : TEXTOS.mostrar }}
         </BotaoAcao>
         <slot name="legenda" />
       </div>
@@ -135,7 +160,9 @@ const descricao = computed(() =>
 /* O recado do erro e a dica dividem o mesmo lugar: a tela não pula quando um troca o outro */
 .frase {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 4px 20px;
   min-height: 34px;
 }
 

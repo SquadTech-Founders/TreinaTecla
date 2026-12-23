@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatarPpm, formatarPrecisao, formatarTempo } from '../formatos'
+import { formatarPpm, formatarPrecisao, formatarPrecisaoExata, formatarTempo } from '../formatos'
 
 describe('formatos', () => {
   it('precisão em porcentagem inteira', () => {
     expect(formatarPrecisao(0.964)).toBe('96%')
     expect(formatarPrecisao(1)).toBe('100%')
+  })
+
+  it('precisão exata: uma casa, sempre para baixo (95,96% ainda não é 96%)', () => {
+    expect(formatarPrecisaoExata(0.9596)).toBe('95,9%')
+    expect(formatarPrecisaoExata(0.96)).toBe('96%')
+    expect(formatarPrecisaoExata(0.29)).toBe('29%') // 0.29 * 1000 dá 289.99999999999994
+    expect(formatarPrecisaoExata(1)).toBe('100%')
   })
 
   it('velocidade em PPM inteiro', () => {

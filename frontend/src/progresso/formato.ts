@@ -3,6 +3,7 @@
 // Uma chave só (treinatecla.progresso), com um JSON assim:
 //   versao   o número do formato. Sobe a cada mudança, até um campo ou um valor novo.
 //   comeco   papo reto visto e Módulo 0 concluído (antes, duas chaves soltas: DEC-143)
+//   aulas    até onde o aluno foi na aula de cada módulo (H12a, versão 2)
 //   aluno    o estado do motor: módulo atual, a foto de cada tecla e os testes aprovados
 //   sessoes  o resumo de cada sessão terminada, com os campos da tabela sessao (V1)
 //
@@ -16,6 +17,8 @@
 // Quando o formato mudar (a H19, por exemplo, vai marcar as sessões já enviadas), a
 // VERSAO_PROGRESSO sobe e o lerProgresso ganha a função que converte a versão anterior
 // na nova. Um app mais velho que encontra uma versão mais nova não grava por cima.
+//   versão 1 (H17)   comeco, aluno e sessoes
+//   versão 2 (H12a)  entrou o aulas
 import {
   criarEstado,
   type Dia,
@@ -38,7 +41,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 1
+export const VERSAO_PROGRESSO = 2
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -46,6 +49,14 @@ export interface Comeco {
   papoRetoVisto: boolean
   /** Chegou ao fim do Módulo 0 (ele não tem nota: concluir é ter feito as três partes). */
   modulo0Concluido: boolean
+}
+
+/** Até onde o aluno foi na aula de um módulo. */
+export interface AulaSalva {
+  /** Quantas partes já fechou: quem sai no meio volta na próxima. */
+  partesFeitas: number
+  /** Chegou ao fim uma vez. Rever a aula não desfaz. */
+  concluida: boolean
 }
 
 /**
@@ -79,6 +90,8 @@ export interface SessaoSalva {
 export interface ProgressoSalvo {
   versao: typeof VERSAO_PROGRESSO
   comeco: Comeco
+  /** 'asdf' → a aula do módulo ASDF. Sem a chave: ainda não começou. */
+  aulas: Record<string, AulaSalva>
   aluno: EstadoAluno
   sessoes: SessaoSalva[]
 }
@@ -98,6 +111,7 @@ export function progressoVazio(): ProgressoSalvo {
   return {
     versao: VERSAO_PROGRESSO,
     comeco: { papoRetoVisto: false, modulo0Concluido: false },
+    aulas: {},
     aluno: criarEstado(),
     sessoes: [],
   }
@@ -106,23 +120,24 @@ export function progressoVazio(): ProgressoSalvo {
 /** Lê o texto salvo no localStorage (null = a chave não existe). */
 export function lerProgresso(texto: string | null): Leitura {
   if (texto === null) return { tipo: 'vazio' }
-  let dados: unknown
+  let lido: unknown
   try {
-    dados = JSON.parse(texto)
+    lido = JSON.parse(texto)
   } catch {
     return { tipo: 'ilegivel' }
   }
-  if (!ehObjeto(dados)) return { tipo: 'ilegivel' }
-  if (ehInteiro(dados.versao, VERSAO_PROGRESSO + 1)) {
-    return { tipo: 'versao-nova', versao: dados.versao }
+  if (!ehObjeto(lido)) return { tipo: 'ilegivel' }
+  if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
+    return { tipo: 'versao-nova', versao: lido.versao }
   }
-  // Quando existir a versão 2, a conversão da 1 para a 2 entra aqui, antes da conferência
+  const dados = daVersao1(lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
   if (
     dados.versao !== VERSAO_PROGRESSO ||
     !ehComeco(dados.comeco) ||
+    !ehAulas(dados.aulas) ||
     !ehAluno(dados.aluno) ||
     !Array.isArray(dados.sessoes)
   ) {
@@ -133,10 +148,16 @@ export function lerProgresso(texto: string | null): Leitura {
     progresso: {
       versao: VERSAO_PROGRESSO,
       comeco: dados.comeco,
+      aulas: dados.aulas,
       aluno: dados.aluno,
       sessoes: dados.sessoes.filter(ehSessao),
     },
   }
+}
+
+/** Versão 1 → 2: nenhuma aula feita, porque elas ainda não existiam. O resto fica igual. */
+function daVersao1(dados: Objeto): Objeto {
+  return dados.versao === 1 ? { ...dados, versao: 2, aulas: {} } : dados
 }
 
 /**
@@ -213,6 +234,16 @@ function ehComeco(valor: unknown): valor is Comeco {
     ehObjeto(valor) &&
     typeof valor.papoRetoVisto === 'boolean' &&
     typeof valor.modulo0Concluido === 'boolean'
+  )
+}
+
+function ehAulas(valor: unknown): valor is Record<string, AulaSalva> {
+  return (
+    ehObjeto(valor) &&
+    Object.values(valor).every(
+      (aula) =>
+        ehObjeto(aula) && ehInteiro(aula.partesFeitas) && typeof aula.concluida === 'boolean',
+    )
   )
 }
 

@@ -38,6 +38,7 @@ function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
 const BASE: ProgressoSalvo = {
   versao: VERSAO_PROGRESSO,
   comeco: { papoRetoVisto: true, modulo0Concluido: true },
+  aulas: { asdf: { partesFeitas: 9, concluida: true } },
   aluno: {
     etapaAtual: 1,
     unidades: {
@@ -81,6 +82,7 @@ describe('progressoVazio', () => {
     expect(progressoVazio()).toEqual({
       versao: VERSAO_PROGRESSO,
       comeco: { papoRetoVisto: false, modulo0Concluido: false },
+      aulas: {},
       aluno: criarEstado(),
       sessoes: [],
     })
@@ -113,6 +115,7 @@ describe('lerProgresso', () => {
     const progresso: ProgressoSalvo = {
       versao: VERSAO_PROGRESSO,
       comeco: { papoRetoVisto: true, modulo0Concluido: true },
+      aulas: {},
       aluno: estado,
       sessoes,
     }
@@ -132,6 +135,12 @@ describe('lerProgresso', () => {
     },
   )
 
+  it('versão 1 (H17): vira a 2 sem perder nada, com nenhuma aula feita', () => {
+    const { aulas: _aulas, ...semAulas } = BASE
+    const leitura = lerProgresso(JSON.stringify({ ...semAulas, versao: 1 }))
+    expect(leitura).toEqual({ tipo: 'ok', progresso: { ...BASE, aulas: {} } })
+  })
+
   it('versão mais nova que a deste app: avisa, e com o número dela', () => {
     const texto = JSON.stringify({ versao: VERSAO_PROGRESSO + 1, qualquer: 'coisa' })
     expect(lerProgresso(texto)).toEqual({ tipo: 'versao-nova', versao: VERSAO_PROGRESSO + 1 })
@@ -143,6 +152,9 @@ describe('lerProgresso', () => {
     ['versão 0', 'versao', 0],
     ['sem o começo', 'comeco', undefined],
     ['papo reto que não é sim ou não', 'comeco.papoRetoVisto', 'visto'],
+    ['sem as aulas', 'aulas', undefined],
+    ['partes da aula em texto', 'aulas.asdf.partesFeitas', '9'],
+    ['aula concluída que não é sim ou não', 'aulas.asdf.concluida', 1],
     ['sem o estado do aluno', 'aluno', undefined],
     ['módulo negativo', 'aluno.etapaAtual', -1],
     ['módulo quebrado', 'aluno.etapaAtual', 1.5],

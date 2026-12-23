@@ -12,13 +12,19 @@ beforeEach(() => {
 
 function montarAjuda(
   nivel: NivelAjuda,
-  { proxima = 'd', temRecado = false, maos = 'lado' as PosicaoMaos } = {},
+  {
+    proxima = 'd',
+    temRecado = false,
+    maos = 'lado' as PosicaoMaos,
+    travou = false,
+    teste = false,
+  } = {},
 ) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useMaosStore().escolher(maos)
   const wrapper = mount(AjudaVisual, {
-    props: { nivel, proxima, temRecado, liberadas: [...'asdfjklç '] },
+    props: { nivel, proxima, temRecado, travou, teste, liberadas: [...'asdfjklç '] },
     slots: { recado: '<p class="recado"></p>' },
     global: { plugins: [pinia] },
   })
@@ -111,8 +117,30 @@ describe('a ajuda vai sumindo', () => {
     expect(wrapper.find('button').exists()).toBe(false)
   })
 
-  it.each([4, 5] as const)('nível %i: só o texto', (nivel) => {
-    const { wrapper } = montarAjuda(nivel)
+  it('nível 3 no teste: outro texto, e pedir ajuda avisa a tela', async () => {
+    const { wrapper, dica } = montarAjuda(3, { teste: true })
+    expect(dica()).toBe('Sem teclado na tela agora. Confia nos dedos.')
+    expect(wrapper.get('button').text()).toBe('Preciso de ajuda')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('pediu')).toHaveLength(1)
+    expect(dica()).toBe('Tá na mão: ele fica aqui até o fim do teste.')
+  })
+
+  it('nível 4: só o texto, até errar seguido a mesma tecla', () => {
+    const antes = montarAjuda(4)
+    expect(antes.wrapper.find('.teclado').exists()).toBe(false)
+    expect(antes.wrapper.find('button').exists()).toBe(false)
+    expect(antes.dica()).toContain('Sem teclado agora.')
+
+    // Travou: a dica aparece junto com o recado do erro, e o teclado continua fora
+    const depois = montarAjuda(4, { travou: true, temRecado: true })
+    expect(depois.dica()).toBe('Dica: D · dedo médio da mão esquerda')
+    expect(depois.wrapper.find('.recado').exists()).toBe(true)
+    expect(depois.wrapper.find('.teclado').exists()).toBe(false)
+  })
+
+  it('nível 5: só o texto, mesmo travando', () => {
+    const { wrapper } = montarAjuda(5, { travou: true })
     expect(wrapper.find('.teclado').exists()).toBe(false)
     expect(wrapper.find('.dica').exists()).toBe(false)
     expect(wrapper.find('button').exists()).toBe(false)

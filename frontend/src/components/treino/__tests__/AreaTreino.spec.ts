@@ -278,3 +278,20 @@ describe('foco e pausa', () => {
     expect(wrapper.emitted('terminou')).toHaveLength(1)
   })
 })
+
+describe('nível 4: dica só depois de errar seguido (H12a)', () => {
+  it('um erro mostra só o recado; o segundo na mesma tecla traz a dica, e acertar tira ela', async () => {
+    const { wrapper, digitar } = montarArea(CONTEUDO, 4)
+    const dica = () => wrapper.find('.dica strong')
+    await digitar('d')
+    expect(wrapper.get('.recado').text()).toContain('Saiu')
+    expect(dica().exists()).toBe(false)
+
+    await digitar('d')
+    expect(dica().text()).toBe('A')
+    expect(wrapper.get('.recado').text()).toContain('Saiu')
+
+    await digitar('a')
+    expect(dica().exists()).toBe(false)
+  })
+})

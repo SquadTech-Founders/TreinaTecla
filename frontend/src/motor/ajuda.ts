@@ -12,12 +12,17 @@ import { teclasAte } from './estado'
 import { soma } from './util'
 import type { ContextoMotor, EstadoAluno, NivelAjuda } from './tipos'
 
-export function nivelDeAjuda(ctx: ContextoMotor, estado: EstadoAluno): NivelAjuda {
+/** @param indice o módulo que vai ser treinado. Padrão: o atual do aluno. */
+export function nivelDeAjuda(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  indice = estado.etapaAtual,
+): NivelAjuda {
   const c = ctx.config
-  const etapa = ctx.etapas[estado.etapaAtual]
+  const etapa = ctx.etapas[indice]
   if (!etapa) return 5 // linha central concluída
 
-  const teclas = teclasAte(ctx, estado.etapaAtual)
+  const teclas = teclasAte(ctx, indice)
   const precisoes = teclas.map((tecla) => estado.unidades[tecla]?.precisao ?? c.PRECISAO_INICIAL)
   const media = soma(precisoes) / teclas.length
   const testesAprovados = estado.etapas[etapa.id]?.sessoesQualificadas.length ?? 0

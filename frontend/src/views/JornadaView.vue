@@ -1,18 +1,34 @@
 <script setup lang="ts">
-// Jornada provisória: o Módulo 0, a lista de módulos vinda da API (H02b) e o atalho para
-// experimentar o treino (H06).
-// A Jornada de verdade, com o progresso do aluno e as revisões, chega na H12a.
+// Jornada (tela 06 dos mockups): onde o aluno está no curso e o próximo passo dele.
+//
+// Só mostra o que já tem dado de verdade. A meta do dia (H36), as revisões (H15), o mapa de
+// calor (H21) e os jogos (H23) entram aqui nas histórias deles.
+//
+// O Módulo 0 é destacado, mas não tranca o Módulo 1 (DEC-171).
 //
 // No topo, onde o progresso mora (H17): uma faixa discreta no dia a dia e a caixa
 // amarela quando o navegador não deixa salvar.
-import ListaModulos from '@/components/ListaModulos.vue'
+import { computed, onMounted, shallowRef, ref } from 'vue'
+
+import { listarEtapas } from '@/api/etapas'
+import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import CartaoModulo from '@/components/jornada/CartaoModulo.vue'
+import { indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
+import { formatarPrecisao } from '@/formatos'
+import { CONFIG_PADRAO, nomeTecla, teclasInstaveis, type ContextoMotor } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
+  titulo: 'E aí! Bora treinar hoje? \u{1F4AA}',
+  porDia: 'Um pouquinho por dia rende mais que maratona.',
+  carregando: 'Buscando os módulos… \u23F3',
+  trabalho: 'Tá te dando trabalho',
+  aprendendo: 'ainda aprendendo',
+  quaseLa: 'quase lá',
   modulo0: 'Módulo 0 · Posicionamento das mãos',
   concluido: 'Concluído. F e J já são de casa.',
   rever: 'Rever',
@@ -36,6 +52,78 @@ const TEXTOS = {
 const teclado = useTecladoStore()
 const progresso = useProgressoStore()
 
+const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
+const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
+
+/** Busca os módulos na API. Roda ao abrir a página e no botão "Tentar de novo". */
+async function carregar() {
+  situacao.value = 'carregando'
+  try {
+    ctx.value = { etapas: await listarEtapas(), config: CONFIG_PADRAO }
+    situacao.value = 'pronto'
+  } catch {
+    situacao.value = 'erro'
+  }
+}
+onMounted(carregar)
+
+/** Quem foi direto para a aula do Módulo 1 já escolheu: o Módulo 0 sai do destaque. */
+const comecaPeloModulo0 = computed(
+  () => !progresso.modulo0Concluido && !Object.values(progresso.aulas).some((a) => a.concluida),
+)
+
+const daVez = computed(() => indiceDaVez(ctx.value.etapas, progresso.aluno))
+
+const modulos = computed(() =>
+  ctx.value.etapas.map((etapa, indice) => {
+    const modulo = situacaoDoModulo(ctx.value.etapas, progresso.aluno, indice)
+    return {
+      etapa,
+      situacao: modulo,
+      recado: recado(indice),
+      principal: modulo === 'atual' && !comecaPeloModulo0.value,
+      podeTreinar: modulo === 'dominada' && indice === daVez.value,
+    }
+  }),
+)
+
+/** O que o módulo trancado diz: o próximo conta como abre; os outros, o que vem por aí. */
+function recado(indice: number): string {
+  const etapa = ctx.value.etapas[indice]!
+  const anterior = ctx.value.etapas[indice - 1]
+  if (anterior && indice === progresso.aluno.etapaAtual + 1) {
+    const nome = anterior.teclasNovas.length > 0 ? nomeCurto(anterior) : `Módulo ${anterior.modulo}`
+    return `Libera quando você dominar o ${nome}`
+  }
+  if (etapa.id === 'gh') return 'Os indicadores vão dar uma esticadinha'
+  if (etapa.foco === 'alternancia') return 'As duas mãos trabalhando juntas'
+  if (etapa.foco === 'tudo') {
+    const { sessoesNecessarias: testes, diasNecessarios: dias } = etapa
+    return `O chefão: ${testes} testes em ${dias} dias diferentes${etapa.semAjuda ? ', sem ajuda' : ''}`
+  }
+  return `Teclas novas: ${etapa.teclasNovas.map(nomeTecla).join(', ')}`
+}
+
+/** As duas teclas mais fracas entre as que ele já treinou e que o teste ainda reprovaria. */
+const dandoTrabalho = computed(() => {
+  const { unidades } = progresso.aluno
+  return teclasInstaveis(ctx.value, progresso.aluno, daVez.value)
+    .flatMap((tecla) => {
+      const metrica = unidades[tecla]
+      return metrica ? [{ tecla: nomeTecla(tecla), precisao: metrica.precisao }] : []
+    })
+    .sort((a, b) => a.precisao - b.precisao)
+    .slice(0, 2)
+    .map(({ tecla, precisao }) => {
+      const aprendendo = precisao < ctx.value.config.PRECISAO_AQUISICAO
+      return {
+        tecla,
+        aprendendo,
+        texto: `${formatarPrecisao(precisao)} · ${aprendendo ? TEXTOS.aprendendo : TEXTOS.quaseLa}`,
+      }
+    })
+})
+
 function recarregar() {
   window.location.reload()
 }
@@ -44,11 +132,10 @@ function recarregar() {
 <template>
   <div class="jornada">
     <div class="titulo">
-      <h1>Jornada</h1>
+      <h1>{{ TEXTOS.titulo }}</h1>
       <p>
-        Por enquanto, a Jornada mostra o Módulo 0 e a lista dos módulos do curso. O resto do seu
-        progresso aparece aqui nas próximas versões, mas o treino do Módulo 1 já dá pra
-        experimentar.
+        {{ TEXTOS.porDia }}
+        <template v-if="dandoTrabalho[0]">Hoje o foco é: {{ dandoTrabalho[0].tecla }}.</template>
       </p>
     </div>
 
@@ -106,7 +193,10 @@ function recarregar() {
     </CaixaAviso>
 
     <!-- Módulo 0 (tela 06 dos mockups): sem nota, então é só feito ou não feito -->
-    <section class="modulo0" :class="{ concluido: progresso.modulo0Concluido }">
+    <section
+      class="modulo0"
+      :class="{ concluido: progresso.modulo0Concluido, destacado: comecaPeloModulo0 }"
+    >
       <span class="selo" aria-hidden="true">
         <svg
           v-if="progresso.modulo0Concluido"
@@ -125,20 +215,27 @@ function recarregar() {
       </div>
       <BotaoAcao
         :to="{ name: 'modulo-0' }"
-        :variante="progresso.modulo0Concluido ? 'secundario' : 'primario'"
+        :variante="comecaPeloModulo0 ? 'primario' : 'secundario'"
       >
         {{ progresso.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
       </BotaoAcao>
     </section>
 
-    <BotaoAcao
-      :to="{ name: 'treino' }"
-      :variante="progresso.modulo0Concluido ? 'primario' : 'secundario'"
-      class="treinar"
-    >
-      Experimentar o treino
-    </BotaoAcao>
-    <ListaModulos />
+    <p v-if="situacao === 'carregando'" class="espera" role="status">{{ TEXTOS.carregando }}</p>
+    <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
+    <template v-else>
+      <ol class="modulos">
+        <CartaoModulo v-for="modulo in modulos" :key="modulo.etapa.id" :ctx="ctx" v-bind="modulo" />
+      </ol>
+      <section v-if="dandoTrabalho.length > 0" class="trabalho" aria-labelledby="titulo-trabalho">
+        <h2 id="titulo-trabalho">{{ TEXTOS.trabalho }}</h2>
+        <ul>
+          <li v-for="item in dandoTrabalho" :key="item.tecla">
+            <kbd :class="{ aprendendo: item.aprendendo }">{{ item.tecla }}</kbd> {{ item.texto }}
+          </li>
+        </ul>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -158,9 +255,69 @@ function recarregar() {
   gap: 6px;
 }
 
-/* O botão do tamanho do texto, não da largura toda */
-.treinar {
-  align-self: flex-start;
+.espera {
+  margin: 0;
+  color: var(--texto2);
+}
+
+.modulos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trabalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+.trabalho h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.trabalho ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--texto2);
+  font-size: 14px;
+}
+
+.trabalho li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+kbd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--aviso);
+  border-radius: 9px;
+  color: var(--texto);
+  font-family: var(--fonte-digitacao);
+  font-weight: 700;
+}
+
+kbd.aprendendo {
+  border-color: var(--erro);
 }
 
 h1 {
@@ -197,13 +354,13 @@ h1 {
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border: 2px solid var(--roxo);
+  border: 1px solid var(--borda);
   border-radius: var(--raio-g);
   background: var(--painel);
 }
 
-.modulo0.concluido {
-  border: 1px solid var(--borda);
+.modulo0.destacado {
+  border: 2px solid var(--roxo);
 }
 
 .selo {

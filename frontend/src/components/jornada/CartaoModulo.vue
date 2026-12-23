@@ -1,0 +1,287 @@
+<script setup lang="ts">
+// Um módulo na Jornada (tela 06 dos mockups): dominado, o da vez (com as teclas e os
+// botões), à espera da aula ou trancado.
+import { computed } from 'vue'
+
+import type { Etapa } from '@/api/etapas'
+import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import type { SituacaoModulo } from '@/curso/modulos'
+import { formatarPrecisao } from '@/formatos'
+import { classificarTecla, nomeTecla, type ContextoMotor, type EstadoTecla } from '@/motor'
+import { useProgressoStore } from '@/stores/progresso'
+
+const props = defineProps<{
+  ctx: ContextoMotor
+  etapa: Etapa
+  situacao: SituacaoModulo
+  /** A frase do módulo que ainda não abriu. */
+  recado: string
+  /** O próximo passo do aluno é este módulo: o botão dele é o roxo. */
+  principal: boolean
+  /** Módulo dominado em que ainda dá para treinar. */
+  podeTreinar: boolean
+}>()
+
+const TEXTOS = {
+  voceTaAqui: 'Você tá aqui',
+  teclas: 'Teclas do módulo:',
+  comecarAula: 'Começar a aula',
+  continuarAula: 'Continuar a aula',
+  treinar: 'Continuar treino',
+  primeiroTreino: 'Começar o treino',
+  teste: 'Fazer o teste',
+  testeDepois: 'O teste libera de novo depois de uma rodada de treino.',
+  reverAula: 'Rever a aula',
+  treinarDeNovo: 'Treinar de novo',
+  emBreve: 'Chegou a vez dele! A aula fica pronta na próxima versão.',
+}
+
+const ESTADO_EM_TEXTO: Readonly<Record<EstadoTecla, string>> = {
+  aquisicao: 'ainda aprendendo',
+  desenvolvimento: 'quase lá',
+  estavel: 'boa',
+  consolidada: 'dominada',
+  recuperacao: 'precisa de atenção',
+}
+
+const progresso = useProgressoStore()
+
+const testes = computed(() => {
+  const feitos = progresso.aluno.etapas[props.etapa.id]?.sessoesQualificadas.length ?? 0
+  const pedidos = props.etapa.sessoesNecessarias
+  return { feitos, pedidos, texto: `${feitos} de ${pedidos} testes aprovados` }
+})
+const aula = computed(() => progresso.aulas[props.etapa.id])
+const treinou = computed(() => progresso.sessoes.some((s) => s.etapaId === props.etapa.id))
+
+/** Cada tecla nova com a precisão atual e a cor do estado dela. */
+const teclas = computed(() =>
+  props.etapa.teclasNovas.map((tecla) => {
+    const metrica = progresso.aluno.unidades[tecla]
+    const estado = classificarTecla(props.ctx, progresso.aluno, tecla)
+    return {
+      tecla,
+      nome: nomeTecla(tecla),
+      precisao: metrica ? formatarPrecisao(metrica.precisao) : '—',
+      classe: metrica ? estado : 'nova',
+      leitura: metrica ? ESTADO_EM_TEXTO[estado] : 'ainda não treinou',
+    }
+  }),
+)
+</script>
+
+<template>
+  <li class="modulo" :class="[situacao, { principal }]">
+    <div class="linha">
+      <span class="selo" aria-hidden="true">
+        <svg
+          v-if="situacao === 'dominada'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+        >
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+        <svg
+          v-else-if="situacao === 'trancada'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+        <template v-else>{{ etapa.modulo }}</template>
+      </span>
+      <div class="sobre">
+        <h2>{{ etapa.nome }}</h2>
+        <p v-if="situacao === 'dominada'">
+          Dominado · {{ testes.pedidos }} de {{ testes.pedidos }} testes aprovados
+        </p>
+        <p v-else-if="situacao === 'atual'">{{ TEXTOS.voceTaAqui }} · {{ testes.texto }}</p>
+        <p v-else-if="situacao === 'em-breve'">{{ TEXTOS.emBreve }}</p>
+        <p v-else>{{ recado }}</p>
+      </div>
+      <BotaoAcao v-if="podeTreinar" :to="{ name: 'treino' }" variante="secundario">
+        {{ TEXTOS.treinarDeNovo }}
+      </BotaoAcao>
+    </div>
+
+    <template v-if="situacao === 'atual'">
+      <div class="trilho" aria-hidden="true">
+        <div :style="{ width: `${(100 * testes.feitos) / testes.pedidos}%` }"></div>
+      </div>
+      <ul v-if="teclas.length > 0" class="teclas" :aria-label="TEXTOS.teclas">
+        <li class="rotulo" aria-hidden="true">{{ TEXTOS.teclas }}</li>
+        <li v-for="t in teclas" :key="t.tecla" class="tecla" :class="t.classe">
+          {{ t.nome }} {{ t.precisao }}
+          <span class="so-leitor">({{ t.leitura }})</span>
+        </li>
+      </ul>
+      <div class="botoes">
+        <template v-if="aula?.concluida">
+          <BotaoAcao :to="{ name: 'treino' }" :variante="principal ? 'primario' : 'secundario'">
+            {{ treinou ? TEXTOS.treinar : TEXTOS.primeiroTreino }}
+          </BotaoAcao>
+          <p v-if="progresso.precisaTreinar(etapa.id)">{{ TEXTOS.testeDepois }}</p>
+          <BotaoAcao v-else :to="{ name: 'teste' }" variante="secundario">
+            {{ TEXTOS.teste }}
+          </BotaoAcao>
+          <RouterLink :to="{ name: 'aula' }" class="rever">{{ TEXTOS.reverAula }}</RouterLink>
+        </template>
+        <BotaoAcao v-else :to="{ name: 'aula' }" :variante="principal ? 'primario' : 'secundario'">
+          {{ aula ? TEXTOS.continuarAula : TEXTOS.comecarAula }}
+        </BotaoAcao>
+      </div>
+    </template>
+  </li>
+</template>
+
+<style scoped>
+.modulo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+.modulo.principal {
+  padding: 20px;
+  border: 2px solid var(--roxo);
+}
+
+.trancada,
+.em-breve {
+  border-style: dashed;
+  background: transparent;
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.selo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--raio-m);
+  background: var(--painel2);
+  color: var(--texto2);
+  font-family: var(--fonte-titulo);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.atual .selo {
+  background: var(--roxo);
+  color: var(--texto-no-roxo);
+}
+
+.dominada .selo {
+  background: var(--sucesso-fundo);
+  color: var(--sucesso);
+}
+
+.selo svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sobre {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--fonte-texto);
+  font-size: 16px;
+}
+
+p {
+  margin: 0;
+  color: var(--texto2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sobre p {
+  margin-top: 3px;
+}
+
+.trilho {
+  height: 8px;
+  border-radius: 6px;
+  background: var(--painel2);
+}
+
+.trilho div {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--roxo);
+}
+
+.teclas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.rotulo {
+  color: var(--texto2);
+}
+
+.tecla {
+  padding: 5px 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-p);
+  font-family: var(--fonte-digitacao);
+  font-weight: 700;
+}
+
+.tecla.aquisicao,
+.tecla.recuperacao {
+  border-color: var(--erro);
+}
+
+.tecla.desenvolvimento {
+  border-color: var(--aviso);
+}
+
+.tecla.estavel {
+  border-color: var(--info);
+}
+
+.tecla.consolidada {
+  border-color: var(--sucesso);
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rever {
+  padding: 10px 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+</style>

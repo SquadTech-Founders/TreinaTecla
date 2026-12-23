@@ -46,3 +46,17 @@ describe('nivelDeAjuda (a ajuda visual vai sumindo)', () => {
     expect(nivelDeAjuda(CTX, estadoTreinado(1, ['a', 's', 'd', 'f', ' ']))).toBe(1)
   })
 })
+
+describe('nivelDeAjuda num módulo já dominado (H12a)', () => {
+  it('treinar de novo o módulo 1 não volta para a ajuda completa por causa do 2', () => {
+    const estado = estadoTreinado(1, ['a', 's', 'd', 'f', ' '])
+    estado.etapas.asdf = {
+      status: 'dominada',
+      sessoesQualificadas: ['2026-12-22', '2026-12-22'],
+      dominadaEm: '2026-12-22',
+      revisao: null,
+    }
+    expect(nivelDeAjuda(CTX, estado)).toBe(1)
+    expect(nivelDeAjuda(CTX, estado, 0)).toBe(4)
+  })
+})

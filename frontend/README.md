@@ -23,20 +23,22 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
-| `curso/` | Conteúdo das aulas que não passa pelo motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa") e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
+| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada e em qual o aluno treina), `motivos.ts` (o que faltou no teste, em português) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das chaves de antes da H17 e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
 | `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso` |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
-| `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` |
+| `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino`, `ResumoRodada` e `ResumoTeste` |
+| `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
+| `components/jornada/` | `CartaoModulo`: um módulo na Jornada |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
 | `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
-| `components/` | Componentes de assunto do curso (ex.: `ListaModulos`) e o `AvisoApi` |
-| `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) |
+| `components/` | `AvisoApi`: o aviso de API fora do ar |
+| `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo) e `useCurso` (busca os módulos e o vocabulário) |
 | `views/` | Uma tela por rota |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
-| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, estado do motor e o resumo de cada sessão) |
+| `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, aulas, estado do motor e o resumo de cada sessão) |
 | `formatos.ts` | Como os números aparecem na tela (precisão, PPM, tempo) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
@@ -49,9 +51,11 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/checar-teclado` | Checagem do teclado ABNT2 (passo 1 do onboarding) | público, com "Passo 1 de 2" |
 | `/papo-reto` | Papo reto antes de começar: a curva de adaptação (passo 2) | público, com "Passo 2 de 2" |
 | `/sem-teclado` | Aviso "Opa, cadê o teclado?" (no celular, no lugar da checagem e do treino) | público |
-| `/jornada` | Jornada provisória (o Módulo 0 e os módulos vindos da API) | com o menu do app |
+| `/jornada` | Jornada: o Módulo 0, os módulos do curso e o próximo passo do aluno | com o menu do app |
 | `/modulo-0` | Módulo 0 · Posicionamento das mãos (três partes, sem nota) | próprio, sem menu |
-| `/treino` | Treino do módulo 1 (linha corrida, com as palavras reais do vocabulário) | próprio, sem menu |
+| `/aula` | Aula do módulo: apresentação, aquisição, combinação e palavras reais | próprio, sem menu |
+| `/treino` | Treino do módulo da vez (linha corrida, com as palavras reais do vocabulário) | próprio, sem menu |
+| `/teste` | Teste de conclusão do módulo: o único que aprova | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |
 | qualquer outro | Página não encontrada | público |

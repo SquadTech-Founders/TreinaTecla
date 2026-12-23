@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { CONFIG_PADRAO } from '../config'
 import { criarEstado, teclasAte } from '../estado'
-import { gerarExercicio, gerarTeste, notaDaPalavra, separarRepetidos } from '../gerador'
+import {
+  gerarExercicio,
+  gerarPalavras,
+  gerarPratica,
+  gerarTeste,
+  notaDaPalavra,
+  separarRepetidos,
+} from '../gerador'
 import type { Conteudo, EstadoAluno, ItemConteudo } from '../tipos'
 import { comSemente, CTX, contextoCom, estadoTreinado, PALAVRAS_EXEMPLO, treinada } from './dados'
 
@@ -228,5 +235,45 @@ describe('gerarTeste (teste de conclusão)', () => {
         expect(teste.itens.length).toBeGreaterThanOrEqual(CONFIG_PADRAO.QTD_ITENS_PADRAO)
       }
     }
+  })
+})
+
+describe('gerarPratica (aula: aquisição e combinação)', () => {
+  const SEMENTES = Array.from({ length: 200 }, (_, i) => i + 1)
+
+  it('cada tecla aparece o número pedido de vezes, tudo como exercício motor (RN12)', () => {
+    for (const semente of SEMENTES) {
+      const { texto, itens } = gerarPratica(CTX, ['f', 'd', ' '], 12, comSemente(semente))
+      expect([...texto].filter((letra) => letra === 'f')).toHaveLength(12)
+      expect([...texto].filter((letra) => letra === 'd')).toHaveLength(12)
+      expect(itens.every((item) => item.tipo === 'motor')).toBe(true)
+      expect(texto).toBe(itens.map((item) => item.texto).join(' '))
+    }
+  })
+
+  it('nunca a mesma tecla três vezes seguidas, nem item curto ou comprido demais', () => {
+    for (const semente of SEMENTES) {
+      const { itens } = gerarPratica(CTX, ['f', 'd'], 12, comSemente(semente))
+      for (const { texto } of itens) {
+        expect(texto).not.toMatch(/(.)\1\1/)
+        expect(texto.length).toBeGreaterThanOrEqual(CONFIG_PADRAO.TAMANHO_MOTOR_MIN)
+        expect(texto.length).toBeLessThanOrEqual(
+          CONFIG_PADRAO.TAMANHO_MOTOR_MAX + CONFIG_PADRAO.TAMANHO_MOTOR_MIN - 1,
+        )
+      }
+    }
+  })
+})
+
+describe('gerarPalavras (aula: palavras reais)', () => {
+  it('as mais comuns que as teclas liberam, uma vez cada (RN01, RN10)', () => {
+    const lista = ['da', 'de', 'asa', 'sala', 'fada', 'assada']
+    const { itens } = gerarPalavras(lista, [...'asdf '], 3, comSemente(1))
+    expect(itens.map((item) => item.texto).sort()).toEqual(['asa', 'da', 'fada'])
+    expect(itens.every((item) => item.tipo === 'palavra')).toBe(true)
+  })
+
+  it('nenhuma palavra liberada: lista vazia', () => {
+    expect(gerarPalavras(['jaca'], [...'asdf '], 10)).toEqual({ texto: '', itens: [] })
   })
 })

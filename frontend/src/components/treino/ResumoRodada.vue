@@ -7,7 +7,11 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
 import type { DadosSessao } from '@/motor'
 
-defineProps<{ dados: DadosSessao }>()
+defineProps<{
+  dados: DadosSessao
+  /** Mostra o caminho para o teste. 'pronto': todas as teclas já chegaram na meta. */
+  teste?: 'liberado' | 'pronto'
+}>()
 const emit = defineEmits<{ maisUma: [] }>()
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
@@ -17,6 +21,8 @@ const TEXTOS = {
   velocidade: 'Velocidade',
   tempo: 'Tempo',
   maisUma: 'Mais uma rodada',
+  pronto: 'Todas as teclas do módulo já tão na meta. Bora pro teste?',
+  teste: 'Ir pro teste',
   voltar: 'Voltar pra Jornada',
 }
 
@@ -43,8 +49,22 @@ onMounted(() => titulo.value?.focus())
         <dd>{{ formatarTempo(dados.duracaoMs) }}</dd>
       </div>
     </dl>
+    <p v-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
+    <!-- Só um botão roxo: o próximo passo que faz mais sentido -->
     <div class="botoes">
-      <BotaoAcao @click="emit('maisUma')">{{ TEXTOS.maisUma }}</BotaoAcao>
+      <BotaoAcao
+        :variante="teste === 'pronto' ? 'secundario' : 'primario'"
+        @click="emit('maisUma')"
+      >
+        {{ TEXTOS.maisUma }}
+      </BotaoAcao>
+      <BotaoAcao
+        v-if="teste"
+        :to="{ name: 'teste' }"
+        :variante="teste === 'pronto' ? 'primario' : 'contorno'"
+      >
+        {{ TEXTOS.teste }}
+      </BotaoAcao>
       <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">{{ TEXTOS.voltar }}</BotaoAcao>
     </div>
   </section>
@@ -92,6 +112,12 @@ dd {
   margin: 4px 0 0;
   font-family: var(--fonte-titulo);
   font-size: 24px;
+  font-weight: 700;
+}
+
+.pronto {
+  margin: 0;
+  color: var(--sucesso);
   font-weight: 700;
 }
 

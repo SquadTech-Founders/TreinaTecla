@@ -1,11 +1,22 @@
 // Como os números da digitação aparecem na tela (padrão brasileiro).
+import type { NivelAjuda } from '@/motor'
 
 const porcentagem = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
+const umaCasa = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
 const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 
 /** 0.964 → "96%" */
 export function formatarPrecisao(precisao: number): string {
   return porcentagem.format(precisao)
+}
+
+/**
+ * 0.9527 → "95,2%". Arredonda para baixo: com 95,96%, a tela não pode dizer "96%" para quem
+ * reprovou porque a meta é 96%.
+ */
+export function formatarPrecisaoExata(precisao: number): string {
+  // O 1e-9 corrige contas como 0.29 * 1000 = 289.99999999999994
+  return umaCasa.format(Math.floor(precisao * 1000 + 1e-9) / 1000)
 }
 
 /** 13.6 → "14 PPM" */
@@ -17,4 +28,13 @@ export function formatarPpm(ppm: number): string {
 export function formatarTempo(ms: number): string {
   const segundos = Math.round(ms / 1000)
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
+}
+
+/** O nível de ajuda no selo do treino e do teste: "Ajuda: completa (nível 1)". */
+export const NOME_DA_AJUDA: Readonly<Record<NivelAjuda, string>> = {
+  1: 'completa (nível 1)',
+  2: 'parcial (nível 2)',
+  3: 'sob demanda (nível 3)',
+  4: 'mínima (nível 4)',
+  5: 'só o texto (nível 5)',
 }

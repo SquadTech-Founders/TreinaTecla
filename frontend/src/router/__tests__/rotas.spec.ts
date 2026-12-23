@@ -30,7 +30,9 @@ describe('rotas', () => {
       '/missoes',
       '/configuracoes',
       '/modulo-0',
+      '/aula',
       '/treino',
+      '/teste',
       '/:caminho(.*)*',
     ])
   })
@@ -56,8 +58,8 @@ describe('rotas', () => {
       'sem-teclado',
       'nao-encontrada',
     ])
-    // A aula e o treino trazem o próprio cabeçalho
-    expect(daArea('treino')).toEqual(['modulo-0', 'treino'])
+    // A aula, o treino e o teste trazem o próprio cabeçalho
+    expect(daArea('treino')).toEqual(['modulo-0', 'aula', 'treino', 'teste'])
   })
 
   it('o onboarding tem dois passos: a checagem do teclado e o papo reto', () => {
@@ -91,7 +93,7 @@ describe('checagem do teclado antes do primeiro treino', () => {
     setActivePinia(createPinia())
   })
 
-  it.each(['treino', 'modulo-0'])(
+  it.each(['treino', 'modulo-0', 'aula', 'teste'])(
     'sem checagem, /%s desvia pra ela e lembra de onde a pessoa veio',
     async (nome) => {
       const router = criarRouter(createMemoryHistory())
@@ -139,7 +141,7 @@ describe('sem teclado físico (celular e tablet)', () => {
     return router.currentRoute.value.fullPath
   }
 
-  it.each(['checar-teclado', 'modulo-0', 'treino'])(
+  it.each(['checar-teclado', 'modulo-0', 'aula', 'treino', 'teste'])(
     '%s não abre: aparece o aviso, que lembra de onde a pessoa veio',
     async (nome) => {
       expect(await abrir(`/${nome}`)).toBe(`/sem-teclado?depois=${nome}`)

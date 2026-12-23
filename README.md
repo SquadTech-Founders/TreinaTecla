@@ -14,7 +14,8 @@ Em andamento: **M1 — Primeira demo**, com a **H05** (motor de digitação em T
 **H06** (área de treino), a **H07** (acentos e checagem do teclado ABNT2), a **H08**
 (teclado colorido por dedo, mãos e ajuda visual), a **H09** (aviso de teclado físico
 ausente), a **H11** (Módulo 0 e "Papo reto antes de começar"), a **H10** (vocabulário
-de palavras reais e `GET /api/vocabulario`) e a **H17** (progresso salvo no navegador) prontas.
+de palavras reais e `GET /api/vocabulario`), a **H17** (progresso salvo no navegador) e a
+**H12a** (módulo 1 do começo ao fim: aula, treino e teste, mais a Jornada) prontas.
 
 ---
 
@@ -26,16 +27,17 @@ TreinaTecla/
 │  └─ src/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
-│     ├─ curso/         Conteúdo das aulas que não passa pelo motor (o Módulo 0) e o filtro do vocabulário
+│     ├─ curso/         O roteiro das aulas, a situação de cada módulo, o texto de quem não passou e o filtro do vocabulário
 │     ├─ progresso/     O formato do progresso salvo no navegador: versão, conferência e conversão
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario)
-│     ├─ composables/   useCapturaTeclas.ts: transforma o teclado em caracteres com tempo
+│     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo) e useCurso.ts (busca módulos e vocabulário)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
-│     │                 treino/ (área de treino, cabeçalho do treino, resumo da rodada),
+│     │                 treino/ (área de treino, cabeçalho, resumo da rodada e do teste),
+│     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa")
-│     ├─ views/         Uma tela por rota (Início, Checagem, Papo reto, Módulo 0, Jornada, Treino...)
+│     ├─ views/         Uma tela por rota (Início, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
 │     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
@@ -96,7 +98,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `metricas.ts` | Média móvel de cada tecla e bigrama (a "foto atual") |
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
-| `gerador.ts` | Treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço) |
+| `gerador.ts` | Prática da aula, treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço) |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
 
@@ -121,6 +123,44 @@ estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
 - **Os achados da simulação viraram testes:** um aluno fictício (`__tests__/simulacao.ts`)
   faz o curso com 12 sementes diferentes, e os testes conferem que a linha central sai
   em cerca de 4 semanas e que o J e o K não travam o aluno no módulo 2.
+
+### O caminho do módulo (`/aula`, `/treino` e `/teste`)
+
+Cada módulo tem seis passos (doc 01, seção 7). A aula cuida dos quatro primeiros:
+
+```
+aula: apresentação → aquisição → combinação → palavras reais  ──►  treino  ──►  teste
+      (F D, depois S A)        (as quatro)                       (quantos     (2 aprovados
+                                                                  quiser)      dominam o módulo 1)
+```
+
+- **Aula em duplas (DEC-109):** apresenta duas teclas, com o dedo e o movimento de cada uma,
+  pratica só com elas e segue. Cada dupla pronta ganha um "feito" verde no topo. O roteiro está em
+  `src/curso/aula.ts`: para abrir o próximo módulo, é só escrever a aula dele ali.
+- **A aula não tem nota:** a prática não entra nas médias nem no histórico, porque com duas teclas
+  na tela é fácil demais acertar. O que fica salvo é a parte em que a pessoa parou.
+- **Sem a aula feita,** `/treino` e `/teste` mandam para ela: nenhuma tecla aparece sem orientação.
+- **Teste sempre liberado depois da aula.** Se alguma tecla ainda não chegou na meta, a tela diz
+  qual é e deixa ir mesmo assim. Quem não passa faz uma rodada de treino, e o teste libera de novo.
+- **Ajuda no teste:** fazer com o teclado na tela (níveis 1 e 2) ou clicar em **Preciso de ajuda**
+  (nível 3) marca o teste como "com ajuda". No módulo 1 ele vale do mesmo jeito; no 5, não.
+- **Perdeu o foco no teste,** ele espera e volta de onde parou. A espera fica fora da nota.
+- **Módulo sem aula escrita não abre.** Hoje só o módulo 1 tem. Quem domina ele continua treinando
+  nele, e o módulo 2 aparece na Jornada como "Chegou a vez dele!".
+
+#### Conferir à mão (critério da H12a)
+
+1. Numa janela anônima, abra http://localhost:5173, clique em **Bora começar** e vá até a Jornada.
+2. **Começar a aula** e faça a primeira dupla (F e D). Feche a aba no meio da segunda, abra
+   http://localhost:5173/jornada de novo e clique em **Continuar a aula**: volta onde parou, com
+   o "F D" verde.
+3. Termine a aula e clique em **Ir pro treino**. Faça uma rodada.
+4. Clique em **Ir pro teste** logo depois da primeira rodada: aparece o aviso com as teclas que ainda
+   não chegaram na meta.
+5. Faça o teste errando de propósito. A tela diz o que faltou, e a Jornada tira o botão do teste
+   até a próxima rodada de treino.
+6. Treine até todas as teclas ficarem em 95% ou mais e passe em dois testes: o módulo 1 vira
+   "Dominado", e o módulo 2 avisa que a aula está chegando.
 
 ### Área de treino (`/treino`)
 
@@ -168,7 +208,8 @@ o `AjudaVisual.vue`:
 | 1 · completa | Teclado colorido, mãos, próxima tecla acesa e a frase "Próxima: D · dedo médio da mão esquerda" | Média abaixo de 85% |
 | 2 · parcial | Só o teclado colorido, sem dizer qual é a próxima | Abaixo de 92% |
 | 3 · sob demanda | Sem teclado. **Mostrar o teclado** traz ele de volta até o fim da rodada | De 92% para cima, sem teste aprovado |
-| 4 e 5 | Só o texto | Com teste aprovado (chega na H12) |
+| 4 · mínima | Só o texto. A dica do dedo aparece depois de 2 erros seguidos na mesma tecla (`ERROS_PARA_DICA`) | Com teste aprovado no módulo |
+| 5 · independência | Só o texto | Linha central concluída |
 
 - **Só muda entre uma rodada e outra:** o teclado nunca some no meio da digitação.
 - **Dedo de cada tecla:** fica em `teclado/dedos.ts`, e um teste confere que é igual às
@@ -295,8 +336,9 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
 
   ```json
   {
-    "versao": 1,
+    "versao": 2,
     "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
+    "aulas": { "asdf": { "partesFeitas": 9, "concluida": true } },
     "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
     "sessoes": [{ "tipo": "treino", "etapaId": "asdf", "dia": "2026-12-19", "ppm": 9.8, "...": "..." }]
   }
@@ -305,10 +347,11 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
   | Parte | O que guarda |
   |---|---|
   | `comeco` | Papo reto visto e Módulo 0 concluído |
+  | `aulas` | Até que parte o aluno foi na aula de cada módulo |
   | `aluno` | O estado do motor: módulo atual, a foto de cada tecla e bigrama, os testes aprovados e as revisões |
   | `sessoes` | O resumo de cada rodada, com os campos da tabela `sessao` (dia, tipo, nível de ajuda, PPM, precisão, travadas, se aprovou) e a duração. Nada tecla por tecla |
 
-- **Quando grava:** quando a rodada termina (nunca a cada tecla), ao clicar em "Entendi" no
+- **Quando grava:** quando a rodada, o teste ou uma parte da aula termina (nunca a cada tecla), ao clicar em "Entendi" no
   papo reto e ao concluir o Módulo 0. Rodada fechada no meio não conta.
 - **O que fica de fora:** o tema, o layout do teclado e a posição das mãos têm chaves próprias
   (`treinatecla.tema`, `treinatecla.teclado` e `treinatecla.maos`), porque são do computador,
@@ -316,9 +359,9 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
 - **Versão do formato:** cada mudança no formato, até um campo ou um valor novo, sobe a
   `versao`, e o app ganha a conversão da versão anterior para a nova. Um app mais velho que
   encontra uma versão mais nova (outra aba com o app já atualizado) não grava por cima e pede
-  para recarregar a página.
+  para recarregar a página. A versão 1 (H17) vira a 2 sozinha, sem perder nada: só entra o `aulas`.
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
-  `treinatecla.modulo0` viram a versão 1 e são apagadas.
+  `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
   do navegador avisa quando a outra aba gravou. Uma rodada nunca apaga a da outra aba.
 - **Quando dá problema:** tudo o que vem do `localStorage` é conferido campo por campo. Estado
@@ -499,8 +542,8 @@ npm run dev
 
 Abre a página inicial. O botão **Bora começar** leva para a **checagem do teclado** na
 primeira vez e, depois dela, para a **Jornada** (http://localhost:5173/jornada), que
-mostra os 5 módulos do curso buscados no backend. Nela, **Experimentar o treino** abre a área de treino
-(http://localhost:5173/treino). Se aparecer "Opa, a API não respondeu", o banco ou
+mostra os 5 módulos do curso buscados no backend e o próximo passo do aluno: o Módulo 0, a aula, o
+treino ou o teste (veja [O caminho do módulo](#o-caminho-do-módulo-aula-treino-e-teste)). Se aparecer "Opa, a API não respondeu", o banco ou
 o backend não estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
 
 > Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
@@ -697,7 +740,9 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
-| Frontend | `ListaModulos.spec.ts` | Módulos, teclas e regras vindos da API (simulada), carregando e erro |
+| Módulo 1 | `AulaView.spec.ts`, `aula.spec.ts` | A aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
+| Módulo 1 | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, pausa sem mexer na nota |
+| Módulo 1 | `JornadaView.spec.ts`, `modulos.spec.ts` | O próximo passo em cada situação, a precisão de cada tecla, as mais fracas, módulos trancados, dominados e à espera da aula |
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |

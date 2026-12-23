@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
 import { criarEstado } from '@/motor'
-import { CTX, digitar } from '@/motor/__tests__/dados'
+import { CTX, digitar, estadoTreinado } from '@/motor/__tests__/dados'
 import {
   CHAVE_COPIA,
   CHAVE_PROGRESSO,
@@ -309,5 +309,51 @@ describe('store do progresso: duas abas abertas', () => {
     salvarProgresso({ comeco: { papoRetoVisto: true } })
     avisarOutraAba()
     expect(abaB.papoRetoVisto).toBe(false)
+  })
+})
+
+describe('store do progresso: aula e teste (H12a)', () => {
+  it('guarda até onde a aula foi, e rever não apaga nada', () => {
+    useProgressoStore().salvarParteDaAula('asdf', 4, false)
+    expect(abrirDeNovo().aulas).toEqual({ asdf: { partesFeitas: 4, concluida: false } })
+
+    useProgressoStore().salvarParteDaAula('asdf', 9, true)
+    useProgressoStore().salvarParteDaAula('asdf', 1, false) // está revendo o começo
+    expect(abrirDeNovo().aulas).toEqual({ asdf: { partesFeitas: 9, concluida: true } })
+  })
+
+  it('reprovou: precisa treinar, e um treino depois já libera (DEC-119)', () => {
+    const progresso = useProgressoStore()
+    expect(progresso.precisaTreinar('asdf')).toBe(false)
+    const resultado = progresso.salvarSessao(CTX, digitar('asdf'), { tipo: 'teste', nivelAjuda: 1 })
+    expect(resultado.qualificou).toBe(false)
+    expect(progresso.precisaTreinar('asdf')).toBe(true)
+    expect(progresso.precisaTreinar('jklc')).toBe(false)
+    treinar()
+    expect(progresso.precisaTreinar('asdf')).toBe(false)
+  })
+
+  it('passou: o próximo teste já fica liberado', () => {
+    salvarProgresso({ aluno: estadoTreinado(0) })
+    const progresso = useProgressoStore()
+    const resultado = progresso.salvarSessao(CTX, digitar('asdf '.repeat(40)), {
+      tipo: 'teste',
+      nivelAjuda: 3,
+    })
+    expect(resultado.qualificou).toBe(true)
+    expect(progresso.precisaTreinar('asdf')).toBe(false)
+  })
+
+  it('outra aba fechou o módulo no meio do teste: ele não vale para o módulo seguinte', () => {
+    const progresso = useProgressoStore()
+    salvarProgresso({ aluno: estadoTreinado(1) })
+    const resultado = progresso.salvarSessao(CTX, digitar('asdf '.repeat(40)), {
+      tipo: 'teste',
+      nivelAjuda: 4,
+      indice: 0,
+    })
+    expect(resultado).toMatchObject({ tipo: 'treino', etapaId: 'asdf', qualificou: false })
+    expect(progresso.aluno.etapaAtual).toBe(1)
+    expect(progresso.aluno.etapas.jklc?.sessoesQualificadas ?? []).toEqual([])
   })
 })
