@@ -11,10 +11,10 @@ import { useRouter } from 'vue-router'
 import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import ResultadoTeste from '@/components/resultado/ResultadoTeste.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
-import ResumoTeste from '@/components/treino/ResumoTeste.vue'
 import { useCurso } from '@/composables/useCurso'
 import { nomeSemDetalhe, situacaoDoModulo } from '@/curso/modulos'
 import { palavrasLiberadas } from '@/curso/vocabulario'
@@ -30,6 +30,7 @@ import {
   type NivelAjuda,
   type ResultadoSessao,
 } from '@/motor'
+import type { RespostaDedo } from '@/progresso/formato'
 import { useProgressoStore } from '@/stores/progresso'
 
 // Emoji escritos como código (\u...), para o arquivo ter só caracteres comuns
@@ -66,7 +67,6 @@ const fase = ref<'antes' | 'digitando' | 'fim'>('antes')
 /** O módulo do teste. Não muda no meio, nem se outra aba fechar o módulo. */
 const indice = ref(0)
 const etapa = computed(() => ctx.value.etapas[indice.value])
-const modulo = computed(() => (etapa.value ? nomeSemDetalhe(etapa.value) : ''))
 
 const nivel = ref<NivelAjuda>(1)
 const pediuAjuda = ref(false)
@@ -78,7 +78,25 @@ const conteudo = shallowRef<Conteudo>({ texto: '', itens: [] })
 const feitos = ref(0)
 const total = computed(() => [...conteudo.value.texto].length)
 const resultado = shallowRef<ResultadoSessao | null>(null)
+/** Quando o teste começou: é por aqui que a store acha ele para guardar a resposta do dedo. */
+const iniciadaEm = ref('')
+/** A resposta de "Você usou o dedo certo?". Marcou, salvou: não tem botão de enviar. */
+const dedo = ref<RespostaDedo | null>(null)
 const gravando = ref(false)
+
+const titulo = computed(() => {
+  if (!etapa.value) return 'Teste'
+  if (fase.value === 'fim') return `Resultado · Teste do Módulo ${etapa.value.modulo}`
+  return `Teste do ${nomeSemDetalhe(etapa.value)}`
+})
+
+/** O módulo seguinte, para o "próximo passo" de quem dominou este. */
+const proximo = computed(() => {
+  const seguinte = ctx.value.etapas[indice.value + 1]
+  if (!seguinte) return undefined
+  const situacao = situacaoDoModulo(ctx.value.etapas, progresso.aluno, indice.value + 1)
+  return { etapa: seguinte, aberto: situacao === 'atual' }
+})
 
 const liberadas = computed(() => teclasAte(ctx.value, indice.value))
 const instaveis = computed(() => teclasInstaveis(ctx.value, progresso.aluno, indice.value))
@@ -121,6 +139,7 @@ function comecar() {
   pediuAjuda.value = false
   feitos.value = 0
   resultado.value = null
+  dedo.value = null
   chaveTeste.value++
   fase.value = 'digitando'
 }
@@ -136,14 +155,20 @@ function terminar(eventos: readonly Evento[]) {
     usouAjuda: usouAjuda.value,
     indice: indice.value,
   })
+  iniciadaEm.value = progresso.sessoes[progresso.sessoes.length - 1]?.iniciadaEm ?? ''
   fase.value = 'fim'
+}
+
+function responderDedo(resposta: RespostaDedo | null) {
+  dedo.value = resposta
+  if (resposta) progresso.responderDedo(iniciadaEm.value, resposta)
 }
 </script>
 
 <template>
   <div>
     <CabecalhoTreino
-      :titulo="modulo ? `Teste do ${modulo}` : 'Teste'"
+      :titulo="titulo"
       :sair="fase === 'digitando' ? TEXTOS.desistir : TEXTOS.jornada"
       :gravando="gravando"
       :em-rodada="false"
@@ -154,12 +179,15 @@ function terminar(eventos: readonly Evento[]) {
       <p v-if="situacao === 'carregando'" class="nota" role="status">{{ TEXTOS.carregando }}</p>
       <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
 
-      <ResumoTeste
-        v-else-if="fase === 'fim' && resultado"
+      <ResultadoTeste
+        v-else-if="fase === 'fim' && resultado && etapa"
         :resultado="resultado"
         :config="ctx.config"
-        :modulo="modulo"
+        :etapa="etapa"
         :usou-ajuda="usouAjuda"
+        :proximo="proximo"
+        :dedo="dedo"
+        @update:dedo="responderDedo"
         @outro-teste="comecar"
       />
 

@@ -19,6 +19,15 @@ export function formatarPrecisaoExata(precisao: number): string {
   return umaCasa.format(Math.floor(precisao * 1000 + 1e-9) / 1000)
 }
 
+/**
+ * 0.0804 → "8,1%". Arredonda para cima, porque travada tem máximo: com 8,04%, a tela não
+ * pode dizer "8%" para quem reprovou porque o máximo é 8%.
+ */
+export function formatarTravadas(taxa: number): string {
+  // O max evita o "-0%" de quem não travou nenhuma vez
+  return umaCasa.format(Math.max(0, Math.ceil(taxa * 1000 - 1e-9)) / 1000)
+}
+
 /** 13.6 → "14 PPM" */
 export function formatarPpm(ppm: number): string {
   return `${inteiro.format(ppm)} PPM`

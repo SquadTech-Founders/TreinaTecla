@@ -116,6 +116,9 @@ describe('TreinoView', () => {
     expect(wrapper.find('.area').exists()).toBe(false)
     expect(wrapper.get('.resumo').text()).toContain('Fechou a rodada!')
     expect(wrapper.findAll('.resumo dd')[0]?.text()).toBe('100%')
+    expect(wrapper.findAll('.tecla-por-tecla li')).toHaveLength(5)
+    expect(wrapper.get('.tecla-por-tecla').text()).toContain('sem erro nesta rodada')
+    expect(wrapper.find('.pergunta-dedo').exists()).toBe(false) // só no teste
 
     await wrapper.get('.resumo button').trigger('click')
     expect(wrapper.get('.barra').text()).toContain('Rodada 2')

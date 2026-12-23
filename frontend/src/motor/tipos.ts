@@ -133,7 +133,7 @@ export type TipoSessao = 'treino' | 'teste'
 
 /**
  * O que faltou para um teste valer. O motor só diz O QUÊ faltou, com os números;
- * a tela de resultado (H13) transforma em texto, no tom do app.
+ * a tela de resultado transforma em texto, no tom do app (curso/motivos.ts).
  */
 export type Motivo =
   | { tipo: 'teste_curto'; caracteres: number; minimo: number }
@@ -153,6 +153,20 @@ export interface ProgressoEtapa {
   diasNecessarios: number
 }
 
+/** Como ficou uma tecla depois da sessão (o "tecla por tecla" da tela de resultado). */
+export interface ResultadoTecla {
+  tecla: string
+  /** A média da tecla antes desta sessão. null = primeira vez que ela aparece. */
+  antes: number | null
+  /** A média depois da sessão: é ela que o teste cobra (RN14). null = nunca treinou. */
+  precisao: number | null
+  /** Quantas vezes caiu nesta sessão, e em quantas errou. */
+  tentativas: number
+  erros: number
+  /** Chegou na precisão que o teste cobra de cada tecla. */
+  naMeta: boolean
+}
+
 export interface ResultadoSessao extends DadosSessao {
   /** Módulo em que a sessão foi feita. null = linha central já concluída. */
   etapaId: string | null
@@ -165,6 +179,10 @@ export interface ResultadoSessao extends DadosSessao {
   avancou: boolean
   /** Só no teste. */
   progresso: ProgressoEtapa | null
+  /** Todas as teclas liberadas até o módulo da sessão, na ordem do curso. */
+  porTecla: ResultadoTecla[]
+  /** Os bigramas mais lentos da sessão, do pior para o melhor. Vazio = nenhum destoou. */
+  transicoesLentas: string[]
 }
 
 export interface RevisaoPendente {

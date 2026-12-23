@@ -30,6 +30,7 @@ function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
     taxaHesitacao: 0.05,
     duracaoMs: 180_000,
     qualificou: false,
+    dedoCerto: null,
     ...mudancas,
   }
 }
@@ -135,10 +136,25 @@ describe('lerProgresso', () => {
     },
   )
 
-  it('versão 1 (H17): vira a 2 sem perder nada, com nenhuma aula feita', () => {
+  /** A sessão como era antes da H13, sem a pergunta do dedo. */
+  const { dedoCerto: _dedo, ...sessaoAntiga } = sessao()
+
+  it('versão 1 (H17): vira a atual sem perder nada, com nenhuma aula feita', () => {
     const { aulas: _aulas, ...semAulas } = BASE
-    const leitura = lerProgresso(JSON.stringify({ ...semAulas, versao: 1 }))
-    expect(leitura).toEqual({ tipo: 'ok', progresso: { ...BASE, aulas: {} } })
+    const texto = JSON.stringify({ ...semAulas, versao: 1, sessoes: [sessaoAntiga] })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: { ...BASE, aulas: {} } })
+  })
+
+  it('versão 2 (H12a): vira a 3 sem perder nada, com a pergunta do dedo sem resposta', () => {
+    const texto = JSON.stringify({ ...BASE, versao: 2, sessoes: [sessaoAntiga, 'torta'] })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: BASE })
+    const semLista = JSON.stringify({ ...BASE, versao: 2, sessoes: 'x' })
+    expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it.each(['sim', 'as-vezes', 'nao-reparei'] as const)('lê a resposta do dedo: %s', (dedoCerto) => {
+    const progresso = { ...BASE, sessoes: [sessao({ tipo: 'teste', dedoCerto })] }
+    expect(lerProgresso(JSON.stringify(progresso))).toEqual({ tipo: 'ok', progresso })
   })
 
   it('versão mais nova que a deste app: avisa, e com o número dela', () => {
@@ -183,6 +199,7 @@ describe('lerProgresso', () => {
     ['dia torto', 'dia', '19/12/2026'],
     ['duração quebrada', 'duracaoMs', 1.5],
     ['sem os erros', 'erros', undefined],
+    ['resposta do dedo que não existe', 'dedoCerto', 'talvez'],
   ])('sessão com %s: só ela fica de fora', (_nome, campo, valor) => {
     const estranha = { ...sessao(), [campo]: valor }
     const texto = JSON.stringify({
@@ -238,6 +255,8 @@ describe('resumirSessao', () => {
     motivos: [],
     avancou: false,
     progresso: null,
+    porTecla: [],
+    transicoesLentas: [],
   }
 
   it('guarda os campos da tabela sessao, arredondados como no banco, e nada por tecla', () => {
@@ -259,6 +278,7 @@ describe('resumirSessao', () => {
       taxaHesitacao: 0.1235,
       duracaoMs: 1500,
       qualificou: false,
+      dedoCerto: null, // a pergunta vem depois do teste
     })
   })
 

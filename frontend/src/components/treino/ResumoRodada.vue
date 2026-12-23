@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// Resumo simples do fim da rodada (provisório). A tela de resultado completa,
-// com as teclas fracas e o próximo passo, é a H13.
+// O fim da rodada de treino: curto, para emendar outra. Mostra os números e como cada tecla
+// ficou. As metas, o que faltou e a pergunta do dedo são só do teste (ResultadoTeste).
 import { onMounted, useTemplateRef } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import TeclaPorTecla from '@/components/resultado/TeclaPorTecla.vue'
 import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
-import type { DadosSessao } from '@/motor'
+import type { ConfigMotor, ResultadoSessao } from '@/motor'
 
 defineProps<{
-  dados: DadosSessao
+  resultado: ResultadoSessao
+  config: ConfigMotor
   /** Mostra o caminho para o teste. 'pronto': todas as teclas já chegaram na meta. */
   teste?: 'liberado' | 'pronto'
 }>()
@@ -38,17 +40,18 @@ onMounted(() => titulo.value?.focus())
     <dl class="numeros">
       <div>
         <dt>{{ TEXTOS.precisao }}</dt>
-        <dd>{{ formatarPrecisao(dados.precisao) }}</dd>
+        <dd>{{ formatarPrecisao(resultado.precisao) }}</dd>
       </div>
       <div>
         <dt>{{ TEXTOS.velocidade }}</dt>
-        <dd>{{ formatarPpm(dados.ppm) }}</dd>
+        <dd>{{ formatarPpm(resultado.ppm) }}</dd>
       </div>
       <div>
         <dt>{{ TEXTOS.tempo }}</dt>
-        <dd>{{ formatarTempo(dados.duracaoMs) }}</dd>
+        <dd>{{ formatarTempo(resultado.duracaoMs) }}</dd>
       </div>
     </dl>
+    <TeclaPorTecla :resultado="resultado" :config="config" />
     <p v-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
     <!-- Só um botão roxo: o próximo passo que faz mais sentido -->
     <div class="botoes">

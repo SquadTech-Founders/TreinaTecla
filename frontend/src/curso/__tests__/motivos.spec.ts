@@ -21,7 +21,11 @@ describe('textoDoMotivo', () => {
       { tipo: 'travadas', taxa: 0.123, maximo: 0.08 },
       'Travadas em 12,3% das teclas · o máximo é 8%. Vai mais devagar, no mesmo ritmo',
     ],
-    [{ tipo: 'velocidade', ppm: 12.2, meta: 15 }, 'Velocidade 12 PPM · a meta é 15 PPM'],
+    [
+      { tipo: 'travadas', taxa: 0.0804, maximo: 0.08 },
+      'Travadas em 8,1% das teclas · o máximo é 8%. Vai mais devagar, no mesmo ritmo',
+    ],
+    [{ tipo: 'velocidade', ppm: 14.6, meta: 15 }, 'Velocidade 14 PPM · a meta é 15 PPM'],
     [
       { tipo: 'teste_curto', caracteres: 90, minimo: 150 },
       'Teste curto: 90 caracteres · o mínimo é 150',

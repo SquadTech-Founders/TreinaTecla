@@ -169,7 +169,8 @@ function terminarRodada(todos: readonly Evento[]) {
 
         <ResumoRodada
           v-if="resultado"
-          :dados="resultado"
+          :resultado="resultado"
+          :config="ctx.config"
           :teste="teste === 'bloqueado' ? undefined : teste"
           @mais-uma="novaRodada"
         />

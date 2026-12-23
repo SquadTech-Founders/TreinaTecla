@@ -96,6 +96,14 @@ export const CONFIG_PADRAO = {
   /** Quantas palavras reais a aula mostra: as mais comuns que já dá para digitar (RN10). */
   AULA_PALAVRAS: 10,
 
+  // --- Tela de resultado (H13) ----------------------------------------------
+  /** Transição (bigrama) só entra na conta das lentas com tantos acertos na sessão. */
+  MIN_ACERTOS_TRANSICAO: 3,
+  /** Quantas transições lentas a tela mostra, no máximo. */
+  QTD_TRANSICOES_LENTAS: 2,
+  /** Tecla que chegou na meta subindo pelo menos isso na sessão ganha destaque (0,03 = 3 pontos). */
+  GANHO_DESTAQUE: 0.03,
+
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
   HORA_VIRADA_DIA: 4,
