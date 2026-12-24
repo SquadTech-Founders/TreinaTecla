@@ -7,17 +7,19 @@ import { computed, onMounted, useTemplateRef } from 'vue'
 
 import type { Etapa } from '@/api/etapas'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CarimbosDias from '@/components/base/CarimbosDias.vue'
+import { carimbosDosDias, POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe } from '@/curso/modulos'
 import { textoDoMotivo } from '@/curso/motivos'
 import { fraseDoQuePassou, numerosDoTeste } from '@/curso/numeros'
-import { nomeTecla, type ConfigMotor, type ResultadoSessao } from '@/motor'
+import { nomeTecla, type ContextoMotor, type ResultadoSessao } from '@/motor'
 import type { RespostaDedo } from '@/progresso/formato'
 import PerguntaDedo from './PerguntaDedo.vue'
 import TeclaPorTecla from './TeclaPorTecla.vue'
 
 const props = defineProps<{
   resultado: ResultadoSessao
-  config: ConfigMotor
+  ctx: ContextoMotor
   /** O módulo do teste. */
   etapa: Etapa
   usouAjuda: boolean
@@ -49,6 +51,9 @@ const TEXTOS = {
   proximoPasso: 'Próximo passo',
   emBreve: 'A aula dele fica pronta na próxima versão. Até lá, dá pra continuar treinando.',
   outro: 'Fazer o próximo teste',
+  treinarMais: 'Treinar mais um pouco',
+  outroMesmoAssim: 'Fazer outro teste mesmo assim',
+  hojeVale: 'E o teste que você já passou hoje continua valendo.',
   caminho: 'O caminho de volta pro teste',
   testeNovo: 'libera assim que a rodada terminar.',
   treinar: 'Começar pelo treino',
@@ -74,6 +79,16 @@ const maisFraca = computed(() => {
   return pior ? nomeTecla(pior.tecla) : null
 })
 
+/** O resultado é uma foto: vale a hora em que o teste terminou. */
+const quando = proximoDia(props.ctx, new Date())
+/** O dia de hoje já contou, e os que faltam só vêm em outros dias (RN15). */
+const espera = computed(() => props.resultado.progresso?.esperaOutroDia ?? false)
+const carimbos = computed(() => {
+  const { progresso, qualificou } = props.resultado
+  if (!progresso || !qualificou || progresso.diasNecessarios < 2) return null
+  return carimbosDosDias(props.ctx, progresso, new Date())
+})
+
 const titulo = computed(() => {
   switch (fim.value) {
     case 'dominou':
@@ -93,10 +108,12 @@ const texto = computed(() => {
     case 'dominou':
     case 'passou':
       return quantosTestes()
-    case 'quase':
+    case 'quase': {
+      const relaxa = espera.value ? `${TEXTOS.relaxa} ${TEXTOS.hojeVale}` : TEXTOS.relaxa
       return maisFraca.value
-        ? `Eita, o ${maisFraca.value} tá te dando trabalho \u{1F605} ${TEXTOS.relaxa}`
-        : TEXTOS.relaxa
+        ? `Eita, o ${maisFraca.value} tá te dando trabalho \u{1F605} ${relaxa}`
+        : relaxa
+    }
     default:
       return TEXTOS.outraAbaTexto
   }
@@ -110,18 +127,20 @@ function quantosTestes(): string {
   if (fechouTudo.value) {
     return `${testes} testes aprovados, em ${dias} dias diferentes${props.etapa.semAjuda ? ' e sem ajuda' : ''}. Seus dedos já sabem o caminho de casa!`
   }
-  if (fim.value === 'dominou') return `Fechou os ${testes} testes que o módulo pede. Mandou muito!`
-  const faltam = testesNecessarios - testes
-  if (faltam > 0) {
-    const verbo = faltam === 1 ? 'Falta' : 'Faltam'
-    return `${testes} de ${testesNecessarios} testes aprovados. ${verbo} ${faltam} pra dominar o módulo.`
+  if (fim.value === 'dominou') {
+    return `Fechou os ${testesNecessarios} testes que o módulo pede. Mandou muito!`
   }
-  return `Já são ${testes} testes aprovados, mas eles precisam ser em ${diasNecessarios} dias diferentes (até agora: ${dias}).`
+  if (espera.value) {
+    return `O dia de hoje já contou: ${dias} de ${diasNecessarios} dias. O próximo teste que conta é ${quando}.`
+  }
+  const faltam = testesNecessarios - testes
+  const verbo = faltam === 1 ? 'Falta' : 'Faltam'
+  return `${testes} de ${testesNecessarios} testes aprovados. ${verbo} ${faltam} pra dominar o módulo.`
 }
 
-const numeros = computed(() => numerosDoTeste(props.resultado, props.etapa, props.config))
+const numeros = computed(() => numerosDoTeste(props.resultado, props.etapa, props.ctx.config))
 const motivos = computed(() =>
-  props.resultado.motivos.map((motivo) => textoDoMotivo(motivo, props.config)),
+  props.resultado.motivos.map((motivo) => textoDoMotivo(motivo, props.ctx.config)),
 )
 const certo = computed(() => fraseDoQuePassou(numeros.value))
 
@@ -157,6 +176,7 @@ onMounted(() => cabeca.value?.focus())
       <div>
         <h2 id="titulo-resultado" ref="cabeca" tabindex="-1">{{ titulo }}</h2>
         <p>{{ texto }}</p>
+        <CarimbosDias v-if="carimbos" class="dias" :carimbos="carimbos" />
         <p v-if="usouAjuda && resultado.qualificou" class="detalhe">{{ TEXTOS.comAjuda }}</p>
       </div>
     </div>
@@ -196,7 +216,7 @@ onMounted(() => cabeca.value?.focus())
     </dl>
 
     <div class="colunas">
-      <TeclaPorTecla class="painel" :resultado="resultado" :config="config" />
+      <TeclaPorTecla class="painel" :resultado="resultado" :config="ctx.config" />
       <div v-if="fim === 'quase'" class="painel caminho">
         <h3>{{ TEXTOS.caminho }}</h3>
         <ol>
@@ -204,7 +224,8 @@ onMounted(() => cabeca.value?.focus())
             <strong>Uma rodada de treino:</strong>
             {{ maisFraca ? `ela já puxa mais o ${maisFraca}.` : 'pra firmar a mão.' }}
           </li>
-          <li><strong>Teste novo:</strong> {{ TEXTOS.testeNovo }}</li>
+          <li v-if="espera"><strong>Teste novo:</strong> o próximo que conta é {{ quando }}.</li>
+          <li v-else><strong>Teste novo:</strong> {{ TEXTOS.testeNovo }}</li>
         </ol>
         <div class="botoes">
           <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.treinar }}</BotaoAcao>
@@ -220,7 +241,11 @@ onMounted(() => cabeca.value?.focus())
     <div v-if="fim !== 'quase'" class="passo">
       <div>
         <h3>{{ TEXTOS.proximoPasso }}</h3>
-        <template v-if="fim === 'passou'">
+        <template v-if="fim === 'passou' && espera">
+          <p class="nome">Próximo teste: {{ quando }}</p>
+          <p class="detalhe">{{ POR_QUE_OUTRO_DIA }}</p>
+        </template>
+        <template v-else-if="fim === 'passou'">
           <p class="nome">Mais um teste do {{ nomeSemDetalhe(etapa) }}</p>
         </template>
         <template v-else-if="fim === 'dominou' && proximo">
@@ -234,7 +259,13 @@ onMounted(() => cabeca.value?.focus())
         <p v-else class="nome">Tá na Jornada</p>
       </div>
       <div class="botoes">
-        <BotaoAcao v-if="fim === 'passou'" @click="emit('outroTeste')">
+        <template v-if="fim === 'passou' && espera">
+          <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.treinarMais }}</BotaoAcao>
+          <BotaoAcao variante="secundario" @click="emit('outroTeste')">
+            {{ TEXTOS.outroMesmoAssim }}
+          </BotaoAcao>
+        </template>
+        <BotaoAcao v-else-if="fim === 'passou'" @click="emit('outroTeste')">
           {{ TEXTOS.outro }}
         </BotaoAcao>
         <BotaoAcao v-else-if="fim === 'dominou' && proximo?.aberto" :to="{ name: 'aula' }">
@@ -525,6 +556,15 @@ dd {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.dias {
+  margin-top: 14px;
+}
+
+/* O próximo passo com explicação: o texto divide a linha com os botões */
+.passo > div:first-child {
+  flex: 1 1 360px;
 }
 
 /* Janela estreita: as colunas viram uma pilha sem estourar para o lado */

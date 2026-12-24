@@ -20,12 +20,15 @@ import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
+import { useAgora } from '@/composables/useAgora'
 import { useCurso } from '@/composables/useCurso'
+import { proximoDia } from '@/curso/dias'
 import { moduloPedido } from '@/curso/modulos'
 import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarTempo, NOME_DA_AJUDA } from '@/formatos'
 import {
   analisarSessao,
+  avancoDaEtapa,
   diaDoAluno,
   gerarExercicio,
   nivelDeAjuda,
@@ -55,6 +58,7 @@ const TEXTOS = {
 const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
+const agora = useAgora()
 const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
 
 /** O módulo em treino. Muda só entre uma rodada e outra. */
@@ -90,6 +94,9 @@ const liberadas = computed(() => teclasAte(ctx.value, indice.value))
 const teste = computed(() => {
   if (!etapa.value || indice.value !== progresso.aluno.etapaAtual) return undefined
   if (progresso.precisaTreinar(etapa.value.id)) return 'bloqueado'
+  const aprovados = progresso.aluno.etapas[etapa.value.id]?.sessoesQualificadas ?? []
+  const hoje = diaDoAluno(ctx.value, agora.value)
+  if (avancoDaEtapa(etapa.value, aprovados, hoje).esperaOutroDia) return 'espera'
   const instaveis = teclasInstaveis(ctx.value, progresso.aluno, indice.value)
   return instaveis.length === 0 ? 'pronto' : 'liberado'
 })
@@ -178,6 +185,7 @@ function terminarRodada(todos: readonly Evento[]) {
           :resultado="resultado"
           :config="ctx.config"
           :teste="teste === 'bloqueado' ? undefined : teste"
+          :proximo-dia="proximoDia(ctx, agora)"
           @mais-uma="novaRodada"
         />
         <AreaTreino

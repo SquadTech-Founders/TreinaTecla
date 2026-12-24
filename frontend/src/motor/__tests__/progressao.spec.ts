@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { mapaDeCalor } from '../dominio'
 import {
+  avancoDaEtapa,
   motivosParaNaoQualificar,
   registrarRevisao,
   registrarSessao,
@@ -41,7 +42,14 @@ describe('registrarSessao', () => {
       tipo: 'teste',
       qualificou: true,
       avancou: false,
-      progresso: { testes: 1, testesNecessarios: 2, dias: 1, diasNecessarios: 1 },
+      progresso: {
+        testes: 1,
+        testesNecessarios: 2,
+        dias: 1,
+        diasNecessarios: 1,
+        diasAprovados: [HOJE],
+        esperaOutroDia: false,
+      },
     })
 
     const segundo = registrarSessao(CTX, primeiro.estado, PERFEITO, HOJE)
@@ -116,6 +124,50 @@ describe('registrarSessao', () => {
     const antes = structuredClone(estado)
     registrarSessao(CTX, estado, PERFEITO, HOJE)
     expect(estado).toEqual(antes)
+  })
+})
+
+describe('avancoDaEtapa: X testes em Y dias (RN15, critério da H14)', () => {
+  const [D1, D2, D3] = [HOJE, somarDias(HOJE, 1), somarDias(HOJE, 5)]
+  const pedindo = (testes: number, dias: number) => ({
+    ...CTX.etapas[4]!,
+    sessoesNecessarias: testes,
+    diasNecessarios: dias,
+  })
+
+  it('o módulo 5 exige 3 dias diferentes: 5 testes num dia só não fecham', () => {
+    const chefao = CTX.etapas[4]!
+    expect(avancoDaEtapa(chefao, [D1, D1, D1, D1, D1], D1)).toMatchObject({
+      testes: 5,
+      dias: 1,
+      diasAprovados: [D1],
+      esperaOutroDia: true,
+      fechou: false,
+    })
+    expect(avancoDaEtapa(chefao, [D1, D2, D2], D2).fechou).toBe(false)
+    // Os dias não precisam ser seguidos
+    expect(avancoDaEtapa(chefao, [D1, D2, D3], D3)).toMatchObject({
+      esperaOutroDia: false,
+      fechou: true,
+    })
+  })
+
+  it('só espera outro dia se hoje já contou', () => {
+    expect(avancoDaEtapa(pedindo(3, 3), [], D1).esperaOutroDia).toBe(false)
+    expect(avancoDaEtapa(pedindo(3, 3), [D1], D1).esperaOutroDia).toBe(true)
+    expect(avancoDaEtapa(pedindo(3, 3), [D1], D2).esperaOutroDia).toBe(false)
+  })
+
+  it('módulo de um dia só nunca espera', () => {
+    expect(avancoDaEtapa(pedindo(2, 1), [D1], D1)).toMatchObject({
+      esperaOutroDia: false,
+      fechou: false,
+    })
+  })
+
+  it('pedindo mais testes que dias, outro teste hoje ainda adianta', () => {
+    expect(avancoDaEtapa(pedindo(4, 2), [D1], D1).esperaOutroDia).toBe(false)
+    expect(avancoDaEtapa(pedindo(4, 2), [D1, D1, D1], D1).esperaOutroDia).toBe(true)
   })
 })
 

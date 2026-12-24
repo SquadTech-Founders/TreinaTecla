@@ -12,7 +12,8 @@ import {
 import { teclar } from '@/__tests__/teclado'
 import type { Vocabulario } from '@/api/vocabulario'
 import { mascaraDasTeclas } from '@/curso/vocabulario'
-import { estadoTreinado, ETAPAS, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
+import { diaDoAluno } from '@/motor'
+import { CTX, estadoTreinado, ETAPAS, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
 import { useProgressoStore } from '@/stores/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TreinoView from '../TreinoView.vue'
@@ -287,6 +288,25 @@ describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
     expect(wrapper.text()).toContain('O teste libera de novo no fim desta rodada.')
     await digitarTudo()
     expect(wrapper.find(linkDoTeste).exists()).toBe(true)
+  })
+
+  it('o teste de hoje já contou: treinar vira o principal, e o teste continua ali (H14)', async () => {
+    const aluno = estadoTreinado(2)
+    aluno.etapas.integracao = {
+      status: 'em_treino',
+      sessoesQualificadas: [diaDoAluno(CTX)],
+      dominadaEm: null,
+      revisao: null,
+    }
+    salvarProgresso({ aulas: aulasFeitasAte(3), aluno })
+    const { wrapper, digitarTudo } = await montarTreino()
+    await digitarTudo()
+    expect(wrapper.get('.resumo .espera').text()).toMatch(
+      /^O teste de hoje já contou. O próximo que conta é (hoje|amanhã), a partir das 4h.$/,
+    )
+    expect(wrapper.find('.pronto').exists()).toBe(false)
+    expect(wrapper.get('.resumo .primario').text()).toBe('Mais uma rodada')
+    expect(wrapper.get(linkDoTeste).classes()).toContain('contorno')
   })
 
   it('/treino?modulo=1 com o 1 já dominado: treina só as teclas dele, sem teste', async () => {

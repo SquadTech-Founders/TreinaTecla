@@ -11,8 +11,8 @@ import {
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
-import type { EstadoAluno } from '@/motor'
-import { estadoTreinado, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
+import { diaDoAluno, type EstadoAluno } from '@/motor'
+import { CTX, estadoTreinado, PALAVRAS_EXEMPLO, treinada } from '@/motor/__tests__/dados'
 import { useProgressoStore } from '@/stores/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import TesteView from '../TesteView.vue'
@@ -261,6 +261,32 @@ describe('TesteView no Módulo 5, em que ajuda não vale (RN17)', () => {
     expect(wrapper.get('.resultado h2').text()).toContain('Teste aprovado.')
     expect(wrapper.find('.confete').exists()).toBe(false)
     expect(wrapper.findAll('.resultado .primario')).toHaveLength(1)
+  })
+
+  it('o teste de hoje já contou: explica por que não adianta, e deixa fazer (H14)', async () => {
+    const { wrapper, digitarTudo } = await montarChefao(estadoTreinado(4), [diaDoAluno(CTX)])
+    expect(wrapper.find('.area').exists()).toBe(false)
+    const aviso = wrapper.get('.caixa-aviso').text()
+    expect(aviso).toContain('O teste de hoje já contou')
+    expect(aviso).toContain('testes em 3 dias diferentes')
+    expect(aviso).toContain('uma noite de sono no meio')
+    expect(wrapper.get('.acoes .primario').attributes('href')).toBe('/treino')
+
+    await wrapper.get('.acoes button').trigger('click') // "fazer o teste mesmo assim"
+    await digitarTudo()
+    expect(wrapper.get('.resultado h2').text()).toContain('Teste aprovado.')
+    expect(wrapper.get('.topo').text()).toContain('1 de 3 dias')
+    expect(progressoSalvo()?.aluno.etapaAtual).toBe(4)
+    expect(progressoSalvo()?.aluno.etapas.linha_central?.sessoesQualificadas).toHaveLength(2)
+
+    // "Fazer outro teste mesmo assim": já explicado, começa direto
+    await wrapper.get('.passo button').trigger('click')
+    expect(wrapper.find('.area').exists()).toBe(true)
+  })
+
+  it('no dia seguinte, o teste abre direto', async () => {
+    const { wrapper } = await montarChefao(estadoTreinado(4), ['2026-12-01'])
+    expect(wrapper.find('.area').exists()).toBe(true)
   })
 
   it('o último teste, no terceiro dia, fecha a linha central', async () => {

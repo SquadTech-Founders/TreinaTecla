@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Teste de conclusão do módulo (tela 10 dos mockups): o único passo que aprova (RN03).
 //
-// Fica sempre liberado depois da aula, com dois cuidados antes de começar:
+// Fica sempre liberado depois da aula, com três cuidados antes de começar:
+//   - o teste de hoje já contou, e o módulo pede outros dias (RN15): explica que não adianta o
+//     módulo e por quê, e deixa fazer mesmo assim;
 //   - tecla que ainda não chegou na meta: avisa qual é e deixa ir mesmo assim;
 //   - último teste não passou: primeiro uma rodada de treino (DEC-119).
 // Não tem botão Pausar. Perdeu o foco, espera, e volta de onde parou sem mexer na nota.
@@ -15,11 +17,15 @@ import ResultadoTeste from '@/components/resultado/ResultadoTeste.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
+import { useAgora } from '@/composables/useAgora'
 import { useCurso } from '@/composables/useCurso'
+import { POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe, situacaoDoModulo } from '@/curso/modulos'
 import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarPrecisaoExata, NOME_DA_AJUDA } from '@/formatos'
 import {
+  avancoDaEtapa,
+  diaDoAluno,
   gerarTeste,
   nivelDeAjudaNoTeste,
   nomeTecla,
@@ -52,6 +58,10 @@ const TEXTOS = {
   cedoTitulo: 'Dá pra fazer, mas ainda tá cedo',
   cedo: (teclas: string, meta: string) =>
     `Ainda não chegaram lá: ${teclas}. O teste cobra ${meta} em cada tecla, e mais um treino ajuda bastante.`,
+  esperaTitulo: 'O teste de hoje já contou',
+  espera: (dias: number, quando: string) =>
+    `Este módulo pede testes em ${dias} dias diferentes, e o próximo que conta é ${quando}. ` +
+    `Se fizer outro agora, ele mexe nas suas médias, mas não adianta o módulo. ${POR_QUE_OUTRO_DIA}`,
   treinarMais: 'Treinar mais um pouco',
   irMesmoAssim: 'Fazer o teste mesmo assim',
   treinoAntesTitulo: 'Primeiro, uma rodada de treino',
@@ -62,9 +72,10 @@ const TEXTOS = {
 
 const router = useRouter()
 const progresso = useProgressoStore()
+const agora = useAgora()
 const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
 
-/** 'antes': o aviso (teclas ou treino) · 'digitando' · 'fim': o resultado. */
+/** 'antes': o aviso (treino, dia ou teclas) · 'digitando' · 'fim': o resultado. */
 const fase = ref<'antes' | 'digitando' | 'fim'>('antes')
 /** O módulo do teste. Não muda no meio, nem se outra aba fechar o módulo. */
 const indice = ref(0)
@@ -121,6 +132,24 @@ const teclasCedo = computed(() =>
     .join(', '),
 )
 const bloqueado = computed(() => !!etapa.value && progresso.precisaTreinar(etapa.value.id))
+const espera = computed(() => {
+  if (!etapa.value) return false
+  const aprovados = progresso.aluno.etapas[etapa.value.id]?.sessoesQualificadas ?? []
+  return avancoDaEtapa(etapa.value, aprovados, diaDoAluno(ctx.value, agora.value)).esperaOutroDia
+})
+
+/** O aviso antes do teste, do que mais importa para o que menos importa. */
+const aviso = computed(() => {
+  if (bloqueado.value) return { titulo: TEXTOS.treinoAntesTitulo, texto: TEXTOS.treinoAntes }
+  if (espera.value) {
+    const quando = proximoDia(ctx.value, agora.value)
+    return {
+      titulo: TEXTOS.esperaTitulo,
+      texto: TEXTOS.espera(etapa.value!.diasNecessarios, quando),
+    }
+  }
+  return { titulo: TEXTOS.cedoTitulo, texto: TEXTOS.cedo(teclasCedo.value, metaPorTecla.value) }
+})
 
 /** Chegaram os módulos e as palavras: vê se há teste para fazer. */
 function abrir() {
@@ -134,7 +163,7 @@ function abrir() {
     router.replace({ name: 'aula' })
     return false
   }
-  if (!bloqueado.value && instaveis.value.length === 0) comecar()
+  if (!bloqueado.value && !espera.value && instaveis.value.length === 0) comecar()
   return true
 }
 
@@ -192,7 +221,7 @@ function responderDedo(resposta: RespostaDedo | null) {
       <ResultadoTeste
         v-else-if="fase === 'fim' && resultado && etapa"
         :resultado="resultado"
-        :config="ctx.config"
+        :ctx="ctx"
         :etapa="etapa"
         :usou-ajuda="usouAjuda"
         :proximo="proximo"
@@ -201,18 +230,14 @@ function responderDedo(resposta: RespostaDedo | null) {
         @outro-teste="comecar"
       />
 
-      <CaixaAviso
-        v-else-if="fase === 'antes'"
-        :titulo="bloqueado ? TEXTOS.treinoAntesTitulo : TEXTOS.cedoTitulo"
-        tag-titulo="h2"
-      >
+      <CaixaAviso v-else-if="fase === 'antes'" :titulo="aviso.titulo" tag-titulo="h2">
         <template #icone>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
             <circle cx="12" cy="13" r="8" />
             <path d="M12 9v4l3 2M9 2h6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </template>
-        {{ bloqueado ? TEXTOS.treinoAntes : TEXTOS.cedo(teclasCedo, metaPorTecla) }}
+        {{ aviso.texto }}
         <template #acoes>
           <BotaoAcao :to="{ name: 'treino' }">
             {{ bloqueado ? TEXTOS.treinar : TEXTOS.treinarMais }}

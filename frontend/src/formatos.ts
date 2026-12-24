@@ -1,5 +1,5 @@
 // Como os números da digitação aparecem na tela (padrão brasileiro).
-import { nomeTecla, type NivelAjuda } from '@/motor'
+import { nomeTecla, type Dia, type NivelAjuda } from '@/motor'
 
 const porcentagem = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 const umaCasa = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
@@ -37,6 +37,12 @@ export function formatarPpm(ppm: number): string {
 export function formatarTempo(ms: number): string {
   const segundos = Math.round(ms / 1000)
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
+}
+
+/** '2026-12-28' → "28/12" */
+export function formatarDia(dia: Dia): string {
+  const [, mes, diaDoMes] = dia.split('-')
+  return `${diaDoMes}/${mes}`
 }
 
 /** ['f', 'j', 'g'] → "F, J e G" */

@@ -30,6 +30,7 @@ export { aplicarObservacoes } from './metricas'
 export { classificarTecla, mapaDeCalor } from './dominio'
 export { criarEstado, teclasAte } from './estado'
 export {
+  avancoDaEtapa,
   motivosParaNaoQualificar,
   registrarRevisao,
   registrarSessao,

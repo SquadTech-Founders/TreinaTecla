@@ -5,9 +5,19 @@ import { computed } from 'vue'
 
 import type { Etapa } from '@/api/etapas'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CarimbosDias from '@/components/base/CarimbosDias.vue'
+import { useAgora } from '@/composables/useAgora'
+import { carimbosDosDias, proximoDia } from '@/curso/dias'
 import type { SituacaoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
-import { classificarTecla, nomeTecla, type ContextoMotor, type EstadoTecla } from '@/motor'
+import {
+  avancoDaEtapa,
+  classificarTecla,
+  diaDoAluno,
+  nomeTecla,
+  type ContextoMotor,
+  type EstadoTecla,
+} from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{
@@ -43,21 +53,29 @@ const ESTADO_EM_TEXTO: Readonly<Record<EstadoTecla, string>> = {
 }
 
 const progresso = useProgressoStore()
+const agora = useAgora()
 
+const avanco = computed(() =>
+  avancoDaEtapa(
+    props.etapa,
+    progresso.aluno.etapas[props.etapa.id]?.sessoesQualificadas ?? [],
+    diaDoAluno(props.ctx, agora.value),
+  ),
+)
 const testes = computed(() => {
-  const aprovados = progresso.aluno.etapas[props.etapa.id]?.sessoesQualificadas ?? []
-  const { sessoesNecessarias: pedidos, diasNecessarios } = props.etapa
+  const pedidos = props.etapa.sessoesNecessarias
   // Passou em mais testes que o pedido, mas em poucos dias: não vira "3 de 2"
-  const feitos = Math.min(aprovados.length, pedidos)
-  const dias = Math.min(new Set(aprovados).size, diasNecessarios)
+  const feitos = Math.min(avanco.value.testes, pedidos)
   return {
     pedidos,
-    fracao: Math.min(feitos / pedidos, dias / diasNecessarios),
-    texto:
-      `${feitos} de ${pedidos} testes aprovados` +
-      (diasNecessarios > 1 ? ` · ${dias} de ${diasNecessarios} dias` : ''),
+    fracao: feitos / pedidos,
+    texto: `${feitos} de ${pedidos} testes aprovados`,
   }
 })
+/** Só nos módulos que pedem dias diferentes: entram no lugar da barra. */
+const carimbos = computed(() =>
+  props.etapa.diasNecessarios > 1 ? carimbosDosDias(props.ctx, avanco.value, agora.value) : null,
+)
 const aula = computed(() => progresso.aulas[props.etapa.id])
 const treinou = computed(() => progresso.sessoes.some((s) => s.etapaId === props.etapa.id))
 
@@ -130,7 +148,13 @@ const teclas = computed(() =>
     </div>
 
     <template v-if="situacao === 'atual'">
-      <div class="trilho" aria-hidden="true">
+      <template v-if="carimbos">
+        <CarimbosDias :carimbos="carimbos" />
+        <p v-if="avanco.esperaOutroDia" class="espera">
+          O teste de hoje já contou. O próximo que conta é {{ proximoDia(ctx, agora) }}.
+        </p>
+      </template>
+      <div v-else class="trilho" aria-hidden="true">
         <div :style="{ width: `${100 * testes.fracao}%` }"></div>
       </div>
       <ul v-if="teclas.length > 0" class="teclas" :aria-label="TEXTOS.teclas">
