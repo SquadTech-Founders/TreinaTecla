@@ -195,6 +195,8 @@ export interface ResultadoSessao extends DadosSessao {
   porTecla: ResultadoTecla[]
   /** Os bigramas mais lentos da sessão, do pior para o melhor. Vazio = nenhum destoou. */
   transicoesLentas: string[]
+  /** As teclas que uma recuperação miraria agora (teclasParaRecuperar). Vazio = nenhuma fraca. */
+  paraRecuperar: string[]
 }
 
 export interface RevisaoPendente {
@@ -226,14 +228,18 @@ export interface ResultadoRevisao extends DadosSessao {
   /** Os mesmos detalhes do ResultadoSessao. */
   porTecla: ResultadoTecla[]
   transicoesLentas: string[]
+  paraRecuperar: string[]
 }
 
 // ---------------------------------------------------------------------------
-// Conteúdo gerado (treino e teste)
+// Conteúdo gerado (treino, teste e recuperação)
 // ---------------------------------------------------------------------------
 
 /** De qual fatia do teste o item veio (60% novo, 25% revisão, 15% reforço). */
 export type GrupoTeste = 'novo' | 'revisao' | 'reforco' | 'motor'
+
+/** As partes da recuperação: com as teclas da mesma mão, com as da outra e em palavras reais. */
+export type ParteRecuperacao = 'vizinhas' | 'maos' | 'palavras'
 
 export interface ItemConteudo {
   texto: string
@@ -241,6 +247,8 @@ export interface ItemConteudo {
   tipo: 'palavra' | 'motor'
   /** Só no teste. */
   grupo?: GrupoTeste
+  /** Só na recuperação. */
+  parte?: ParteRecuperacao
 }
 
 export interface Conteudo {

@@ -9,6 +9,7 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CarimbosDias from '@/components/base/CarimbosDias.vue'
 import { textoDoMotivo } from '@/curso/motivos'
 import { fraseDoQuePassou, numerosDaRevisao } from '@/curso/numeros'
+import { tituloDaRecuperacao } from '@/curso/recuperacao'
 import { degrausDaRevisao, quandoRevisar } from '@/curso/revisao'
 import type { ContextoMotor, ResultadoRevisao } from '@/motor'
 import TeclaPorTecla from './TeclaPorTecla.vue'
@@ -41,8 +42,10 @@ const TEXTOS = {
   faltou: 'O que faltou',
   caminho: 'O caminho de volta pra escada',
   rodada: 'ela já puxa as teclas que mais te deram trabalho.',
-  revisao: 'libera assim que a rodada terminar. Pode ser hoje mesmo.',
+  recuperacao: 'uns 3 minutos, só com o que tá te travando, e fecha com palavras reais.',
+  revisao: (depoisDe: string) => `libera assim que a ${depoisDe} terminar. Pode ser hoje mesmo.`,
   treinar: 'Começar pelo treino',
+  recuperar: 'Fazer a recuperação',
   depois: 'Fazer depois',
   proximoPasso: 'Próximo passo',
   semAjuda: 'A revisão, agora sem ajuda',
@@ -100,7 +103,9 @@ const motivos = computed(() =>
   props.resultado.motivos.map((motivo) => textoDoMotivo(motivo, props.ctx.config)),
 )
 const certo = computed(() => fraseDoQuePassou(numeros.value))
-const treino = computed(() => ({ name: 'treino', query: { modulo: props.etapa.modulo } }))
+const query = computed(() => ({ modulo: props.etapa.modulo }))
+/** Com tecla fraca, a rodada de treino vira a recuperação: continua um passo só. */
+const recupera = computed(() => props.resultado.paraRecuperar.length > 0)
 
 // O foco vai para o título, não para um botão, porque um espaço apertado no embalo
 // começaria outra coisa sem querer
@@ -171,11 +176,20 @@ onMounted(() => cabeca.value?.focus())
       <div v-if="fim === 'quase'" class="painel caminho">
         <h3>{{ TEXTOS.caminho }}</h3>
         <ol>
-          <li><strong>Uma rodada de treino:</strong> {{ TEXTOS.rodada }}</li>
-          <li><strong>Revisão de novo:</strong> {{ TEXTOS.revisao }}</li>
+          <li v-if="recupera">
+            <strong>{{ tituloDaRecuperacao(resultado.paraRecuperar) }}:</strong>
+            {{ TEXTOS.recuperacao }}
+          </li>
+          <li v-else><strong>Uma rodada de treino:</strong> {{ TEXTOS.rodada }}</li>
+          <li>
+            <strong>Revisão de novo:</strong>
+            {{ TEXTOS.revisao(recupera ? 'recuperação' : 'rodada') }}
+          </li>
         </ol>
         <div class="botoes">
-          <BotaoAcao :to="treino">{{ TEXTOS.treinar }}</BotaoAcao>
+          <BotaoAcao :to="{ name: recupera ? 'recuperacao' : 'treino', query }">
+            {{ recupera ? TEXTOS.recuperar : TEXTOS.treinar }}
+          </BotaoAcao>
           <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">
             {{ TEXTOS.depois }}
           </BotaoAcao>
@@ -192,7 +206,9 @@ onMounted(() => cabeca.value?.focus())
       <div class="botoes">
         <template v-if="fim === 'pratica'">
           <BotaoAcao @click="emit('deNovo')">{{ TEXTOS.valendo }}</BotaoAcao>
-          <BotaoAcao :to="treino" variante="secundario">{{ TEXTOS.treinarMais }}</BotaoAcao>
+          <BotaoAcao :to="{ name: 'treino', query }" variante="secundario">{{
+            TEXTOS.treinarMais
+          }}</BotaoAcao>
         </template>
         <BotaoAcao
           :to="{ name: 'jornada' }"

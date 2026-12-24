@@ -32,6 +32,7 @@ describe('rotas', () => {
       '/modulo-0',
       '/aula',
       '/treino',
+      '/recuperacao',
       '/teste',
       '/revisao',
       '/:caminho(.*)*',
@@ -60,7 +61,14 @@ describe('rotas', () => {
       'nao-encontrada',
     ])
     // A aula, o treino e o teste trazem o próprio cabeçalho
-    expect(daArea('treino')).toEqual(['modulo-0', 'aula', 'treino', 'teste', 'revisao'])
+    expect(daArea('treino')).toEqual([
+      'modulo-0',
+      'aula',
+      'treino',
+      'recuperacao',
+      'teste',
+      'revisao',
+    ])
   })
 
   it('o onboarding tem dois passos: a checagem do teclado e o papo reto', () => {

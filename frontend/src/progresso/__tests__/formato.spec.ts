@@ -30,6 +30,7 @@ function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
     taxaHesitacao: 0.05,
     duracaoMs: 180_000,
     qualificou: false,
+    teclaFraca: false,
     dedoCerto: null,
     ...mudancas,
   }
@@ -136,8 +137,10 @@ describe('lerProgresso', () => {
     },
   )
 
-  /** A sessão como era antes da H13, sem a pergunta do dedo. */
-  const { dedoCerto: _dedo, ...sessaoAntiga } = sessao()
+  /** A sessão como era antes da H16, sem dizer se sobrou tecla fraca. */
+  const { teclaFraca: _fraca, ...sessaoDaV4 } = sessao()
+  /** E antes da H13, sem a pergunta do dedo. */
+  const { dedoCerto: _dedo, ...sessaoAntiga } = sessaoDaV4
 
   it('versão 1 (H17): vira a atual sem perder nada, com nenhuma aula feita', () => {
     const { aulas: _aulas, ...semAulas } = BASE
@@ -154,14 +157,21 @@ describe('lerProgresso', () => {
 
   it('versão 3 (H13): vira a atual sem perder nada, com nenhuma falha na revisão', () => {
     const antiga = JSON.parse(estragar('aluno.etapas.asdf.revisao.falhas', undefined))
-    const texto = JSON.stringify({ ...antiga, versao: 3 })
+    const texto = JSON.stringify({ ...antiga, versao: 3, sessoes: [sessaoDaV4] })
     expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: BASE })
     const semEtapas = JSON.stringify({ ...BASE, versao: 3, aluno: { etapaAtual: 0 } })
     expect(lerProgresso(semEtapas)).toEqual({ tipo: 'ilegivel' })
   })
 
-  it('lê a sessão de revisão (H15)', () => {
-    const progresso = { ...BASE, sessoes: [sessao({ tipo: 'revisao' })] }
+  it('versão 4 (H15): vira a atual sem perder nada, e nenhuma sessão antiga pede recuperação', () => {
+    const texto = JSON.stringify({ ...BASE, versao: 4, sessoes: [sessaoDaV4, 'torta'] })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: BASE })
+    const semLista = JSON.stringify({ ...BASE, versao: 4, sessoes: 'x' })
+    expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it.each(['revisao', 'recuperacao'] as const)('lê a sessão do tipo %s', (tipo) => {
+    const progresso = { ...BASE, sessoes: [sessao({ tipo, teclaFraca: true })] }
     expect(lerProgresso(JSON.stringify(progresso))).toEqual({ tipo: 'ok', progresso })
   })
 
@@ -214,6 +224,7 @@ describe('lerProgresso', () => {
     ['duração quebrada', 'duracaoMs', 1.5],
     ['sem os erros', 'erros', undefined],
     ['resposta do dedo que não existe', 'dedoCerto', 'talvez'],
+    ['tecla fraca que não é sim ou não', 'teclaFraca', 'K'],
   ])('sessão com %s: só ela fica de fora', (_nome, campo, valor) => {
     const estranha = { ...sessao(), [campo]: valor }
     const texto = JSON.stringify({
@@ -271,6 +282,7 @@ describe('resumirSessao', () => {
     progresso: null,
     porTecla: [],
     transicoesLentas: [],
+    paraRecuperar: ['f'],
   }
 
   it('guarda os campos da tabela sessao, arredondados como no banco, e nada por tecla', () => {
@@ -292,8 +304,14 @@ describe('resumirSessao', () => {
       taxaHesitacao: 0.1235,
       duracaoMs: 1500,
       qualificou: false,
+      teclaFraca: true, // só que sobrou, nunca qual
       dedoCerto: null, // a pergunta vem depois do teste
     })
+  })
+
+  it('sem tecla para recuperar, não sobrou fraca', () => {
+    const extras = { fim: new Date(), dia: '2026-12-19', nivelAjuda: 1, usouAjuda: false } as const
+    expect(resumirSessao({ ...resultado, paraRecuperar: [] }, extras).teclaFraca).toBe(false)
   })
 
   it('o resumo é aceito na leitura', () => {

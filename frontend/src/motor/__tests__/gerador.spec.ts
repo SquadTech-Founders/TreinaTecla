@@ -6,13 +6,23 @@ import {
   gerarExercicio,
   gerarPalavras,
   gerarPratica,
+  gerarRecuperacao,
   gerarTeste,
   notaDaPalavra,
   palavrasDoModulo,
   separarRepetidos,
 } from '../gerador'
+import { registrarSessao, teclasInstaveis, teclasParaRecuperar } from '../progressao'
 import type { Conteudo, ContextoMotor, EstadoAluno, ItemConteudo } from '../tipos'
-import { comSemente, CTX, contextoCom, estadoTreinado, PALAVRAS_EXEMPLO, treinada } from './dados'
+import {
+  comSemente,
+  contextoCom,
+  CTX,
+  digitar,
+  estadoTreinado,
+  PALAVRAS_EXEMPLO,
+  treinada,
+} from './dados'
 
 const MODULOS = [0, 1, 2, 3, 4]
 
@@ -418,5 +428,125 @@ describe('palavrasDoModulo (as que são a cara do módulo)', () => {
     expect(doModulo(2)).toEqual(['sala', 'ala', 'laje', 'haja'])
     expect(doModulo(3)).toEqual(['haja', 'saga'])
     expect(doModulo(4)).toEqual(lista)
+  })
+})
+
+describe('gerarRecuperacao (H16)', () => {
+  const SORTEIOS = Array.from({ length: 100 }, (_, i) => i + 1)
+  const contar = (textos: string[], letra: string) => textos.join('').split(letra).length - 1
+  const ESQUERDA = 'asdfg'
+
+  function gerar(indice: number, alvos: string[], semente = 1, palavras = PALAVRAS_EXEMPLO) {
+    const opcoes = { alvos, teclas: teclasAte(CTX, indice), rng: comSemente(semente) }
+    const conteudo = gerarRecuperacao(CTX, palavras, opcoes)
+    const da = (parte: string) => conteudo.itens.filter((item) => item.parte === parte)
+    const textos = (parte: string) => da(parte).map((item) => item.texto)
+    return { ...conteudo, da, textos }
+  }
+
+  it('critério da H16: mira as teclas fracas, e quem acerta tudo sai com elas na meta', () => {
+    for (const semente of SORTEIOS) {
+      for (const [indice, fracas] of [
+        [0, ['s', 'f']],
+        [1, ['k']],
+        [3, ['g', 'h']],
+        [4, ['k', 'ç']],
+      ] as const) {
+        const estado = estadoTreinado(indice)
+        for (const tecla of fracas) estado.unidades[tecla] = treinada({ precisao: 0.9 })
+        const alvos = teclasParaRecuperar(CTX, estado, indice)
+        expect(alvos).toEqual([...fracas])
+        const { texto } = gerar(indice, alvos, semente)
+        const opcoes = { tipo: 'treino', indice } as const
+        const depois = registrarSessao(CTX, estado, digitar(texto), '2026-12-28', opcoes).estado
+        expect(teclasInstaveis(CTX, depois, indice)).toEqual([])
+      }
+    }
+  })
+
+  it('três partes, na ordem: vizinhas, a outra mão e palavras', () => {
+    const { itens, texto } = gerar(4, ['k', 'j'])
+    const partes = itens.map((item) => item.parte)
+    expect([...new Set(partes)]).toEqual(['vizinhas', 'maos', 'palavras'])
+    expect(partes).toEqual([...partes].sort((a, b) => partes.indexOf(a) - partes.indexOf(b)))
+    expect(texto).toBe(itens.map((item) => item.texto).join(' '))
+  })
+
+  it('cada tecla fraca aparece o mínimo de vezes em cada parte, com as companheiras certas', () => {
+    for (const semente of SORTEIOS) {
+      const { da, textos } = gerar(4, ['k', 'd'], semente)
+      for (const alvo of ['k', 'd']) {
+        expect(contar(textos('vizinhas'), alvo)).toBeGreaterThanOrEqual(
+          CONFIG_PADRAO.RECUPERACAO_VEZES,
+        )
+        expect(contar(textos('maos'), alvo)).toBeGreaterThanOrEqual(CONFIG_PADRAO.RECUPERACAO_VEZES)
+      }
+      for (const { texto, tipo } of [...da('vizinhas'), ...da('maos')]) {
+        expect(tipo).toBe('motor') // RN12
+        expect(texto).toMatch(/[kd]/)
+      }
+      const naEsquerda = (texto: string) => [...texto].filter((l) => ESQUERDA.includes(l)).length
+      for (const texto of textos('vizinhas')) expect([0, texto.length]).toContain(naEsquerda(texto))
+      for (const texto of textos('maos')) {
+        expect(naEsquerda(texto)).toBeGreaterThan(0)
+        expect(naEsquerda(texto)).toBeLessThan(texto.length)
+      }
+    }
+  })
+
+  it('no módulo 1 só existe uma mão: duas partes, com as mesmas repetições no total', () => {
+    const { itens, textos } = gerar(0, ['s'])
+    expect([...new Set(itens.map((item) => item.parte))]).toEqual(['vizinhas', 'palavras'])
+    expect(contar(textos('vizinhas'), 's')).toBeGreaterThanOrEqual(
+      2 * CONFIG_PADRAO.RECUPERACAO_VEZES,
+    )
+  })
+
+  it('fecha com palavras reais: as da tecla fraca ou, para o K, metade de outras', () => {
+    const vocabulario = new Set(PALAVRAS_EXEMPLO)
+    for (const semente of SORTEIOS) {
+      const comPalavras = gerar(4, ['l', 'g'], semente).da('palavras')
+      expect(comPalavras).toHaveLength(CONFIG_PADRAO.RECUPERACAO_PALAVRAS)
+      for (const { texto, tipo } of comPalavras) {
+        expect(tipo).toBe('palavra')
+        expect(vocabulario).toContain(texto)
+        expect(texto).toMatch(/[lg]/)
+      }
+      expect(new Set(comPalavras.map((item) => item.texto)).size).toBe(comPalavras.length)
+
+      const semPalavras = gerar(4, ['k'], semente).da('palavras')
+      const exercicios = semPalavras.filter((item) => item.tipo === 'motor')
+      expect(semPalavras).toHaveLength(10)
+      expect(exercicios).toHaveLength(5)
+      for (const { texto } of exercicios) expect(texto).toContain('k')
+    }
+  })
+
+  it('RN01 em todos os módulos; a mesma tecla nunca vem duas vezes seguidas no exercício', () => {
+    for (const indice of MODULOS) {
+      const liberadas = teclasAte(CTX, indice)
+      for (const alvo of liberadas.filter((tecla) => tecla !== ' ')) {
+        const { itens, da, texto } = gerar(indice, [alvo], indice + 1)
+        for (const letra of texto) expect(liberadas).toContain(letra)
+        for (const { texto: exercicio } of itens.filter((item) => item.tipo === 'motor')) {
+          expect(exercicio).not.toMatch(/(.)\1/u)
+        }
+        for (const parte of ['vizinhas', 'maos', 'palavras']) {
+          expect(temRepeticaoColada(da(parte))).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('sem vocabulário nenhum, a última parte é toda de exercício (RN13)', () => {
+    const { da } = gerar(1, ['j', 'l'], 1, [])
+    expect(da('palavras')).toHaveLength(10)
+    expect(da('palavras').every((item) => item.tipo === 'motor')).toBe(true)
+  })
+
+  it('é curta: uns 3 minutos para quem está começando (10 PPM = 50 caracteres por minuto)', () => {
+    for (const semente of SORTEIOS) {
+      expect(gerar(4, ['k', 'ç'], semente).texto.length).toBeLessThanOrEqual(175)
+    }
   })
 })

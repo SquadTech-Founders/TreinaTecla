@@ -7,6 +7,7 @@ import {
   AULA_FEITA,
   aulasFeitasAte,
   progressoSalvo,
+  REPROVADO_COM_FRACA,
   salvarProgresso,
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
@@ -142,6 +143,27 @@ describe('TesteView', () => {
       sessoes: [TESTE_REPROVADO, { ...TESTE_REPROVADO, tipo: 'treino' }],
     })
     expect((await abrirTeste()).wrapper.find('.area').exists()).toBe(true)
+  })
+
+  it('reprovou com tecla fraca: o teste espera o treino e a recuperação (H16)', async () => {
+    const aluno = estadoTreinado(0)
+    aluno.unidades.s = treinada({ precisao: 0.8 })
+    const sessoes = [REPROVADO_COM_FRACA]
+    salvarProgresso({ aulas: AULA_FEITA, aluno, sessoes })
+    const antes = await abrirTeste()
+    expect(antes.wrapper.get('.caixa-aviso').text()).toContain(
+      'Faz uma rodada pra aquecer e a recuperação do S, e o teste libera de novo.',
+    )
+    expect(antes.wrapper.get('.acoes a').attributes('href')).toBe('/treino')
+    antes.wrapper.unmount()
+
+    sessoes.push({ ...REPROVADO_COM_FRACA, tipo: 'treino' })
+    salvarProgresso({ aulas: AULA_FEITA, aluno, sessoes })
+    const { wrapper } = await abrirTeste()
+    expect(wrapper.find('.area').exists()).toBe(false)
+    expect(wrapper.get('.caixa-aviso h2').text()).toBe('Agora, a recuperação do S')
+    const botoes = wrapper.findAll('.acoes > *').map((b) => [b.text(), b.attributes('href')])
+    expect(botoes).toEqual([['Fazer a recuperação', '/recuperacao']])
   })
 
   it('tecla abaixo da meta: avisa qual é e deixa ir mesmo assim', async () => {

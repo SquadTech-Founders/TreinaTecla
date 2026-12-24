@@ -22,6 +22,7 @@ function resultado(mudancas: Partial<ResultadoSessao> = {}): ResultadoSessao {
     progresso: null,
     porTecla: [],
     transicoesLentas: [],
+    paraRecuperar: [],
     ...mudancas,
   }
 }

@@ -54,7 +54,7 @@ export function comRevisao(revisao: Revisao): Pick<ProgressoSalvo, 'aulas' | 'al
   return { aulas: aulasFeitasAte(5), aluno }
 }
 
-/** Um teste do módulo 1 que não passou. */
+/** Um teste do módulo 1 que não passou, sem deixar tecla fraca (só errou espalhado). */
 export const TESTE_REPROVADO: SessaoSalva = {
   tipo: 'teste',
   etapaId: 'asdf',
@@ -70,5 +70,9 @@ export const TESTE_REPROVADO: SessaoSalva = {
   taxaHesitacao: 0.05,
   duracaoMs: 160_000,
   qualificou: false,
+  teclaFraca: false,
   dedoCerto: null,
 }
+
+/** O mesmo, mas com tecla fraca no fim: a volta passa pela recuperação (H16). */
+export const REPROVADO_COM_FRACA: SessaoSalva = { ...TESTE_REPROVADO, teclaFraca: true }

@@ -6,6 +6,7 @@ import {
   AULA_FEITA,
   aulasFeitasAte,
   progressoSalvo,
+  REPROVADO_COM_FRACA,
   salvarProgresso,
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
@@ -288,6 +289,37 @@ describe('TreinoView no caminho aula, treino e teste (H12a)', () => {
     expect(wrapper.text()).toContain('O teste libera de novo no fim desta rodada.')
     await digitarTudo()
     expect(wrapper.find(linkDoTeste).exists()).toBe(true)
+  })
+
+  it('reprovou com tecla fraca: depois da rodada, o próximo passo é a recuperação (H16)', async () => {
+    const aluno = estadoTreinado(0)
+    aluno.unidades.s = treinada({ precisao: 0.1 }) // uma rodada não resolve
+    salvarProgresso({ aulas: AULA_FEITA, aluno, sessoes: [REPROVADO_COM_FRACA] })
+    const { wrapper, digitarTudo, maisUma } = await montarTreino()
+    expect(wrapper.get('.rodape').text()).toContain(
+      'Depois desta rodada vem a recuperação do S, e o teste libera de novo.',
+    )
+    expect(wrapper.find('a[href="/recuperacao"]').exists()).toBe(false)
+    await digitarTudo()
+    expect(wrapper.find(linkDoTeste).exists()).toBe(false)
+    expect(wrapper.get('.resumo .pronto').text()).toContain('Agora vem a recuperação do S')
+    const roxos = wrapper.findAll('.resumo .primario').map((b) => b.attributes('href'))
+    expect(roxos).toEqual(['/recuperacao'])
+
+    // Quem emenda outra rodada continua vendo o que falta
+    await maisUma()
+    expect(wrapper.get('.rodape').text()).toContain('Pro teste liberar, falta a recuperação do S.')
+    expect(wrapper.get('.rodape a').attributes('href')).toBe('/recuperacao')
+  })
+
+  it('a rodada já resolveu a tecla fraca: o teste libera direto (H16)', async () => {
+    const aluno = estadoTreinado(0)
+    aluno.unidades.s = treinada({ precisao: 0.94 })
+    salvarProgresso({ aulas: AULA_FEITA, aluno, sessoes: [REPROVADO_COM_FRACA] })
+    const { wrapper, digitarTudo } = await montarTreino()
+    await digitarTudo()
+    expect(wrapper.find('a[href="/recuperacao"]').exists()).toBe(false)
+    expect(wrapper.get(linkDoTeste).classes()).toContain('primario')
   })
 
   it('o teste de hoje já contou: treinar vira o principal, e o teste continua ali (H14)', async () => {

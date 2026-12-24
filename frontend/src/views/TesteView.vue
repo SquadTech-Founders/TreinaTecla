@@ -5,7 +5,8 @@
 //   - o teste de hoje já contou, e o módulo pede outros dias (RN15): explica que não adianta o
 //     módulo e por quê, e deixa fazer mesmo assim;
 //   - tecla que ainda não chegou na meta: avisa qual é e deixa ir mesmo assim;
-//   - último teste não passou: primeiro uma rodada de treino (DEC-119).
+//   - último teste não passou: primeiro uma rodada de treino e, se sobrou tecla fraca, a
+//     recuperação (DEC-034).
 // Não tem botão Pausar. Perdeu o foco, espera, e volta de onde parou sem mexer na nota.
 import { computed, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -21,6 +22,7 @@ import { useAgora } from '@/composables/useAgora'
 import { useCurso } from '@/composables/useCurso'
 import { POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe, situacaoDoModulo } from '@/curso/modulos'
+import { recuperacaoDe } from '@/curso/recuperacao'
 import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, formatarPrecisaoExata, NOME_DA_AJUDA } from '@/formatos'
 import {
@@ -31,6 +33,7 @@ import {
   nomeTecla,
   teclasAte,
   teclasInstaveis,
+  teclasParaRecuperar,
   type Conteudo,
   type Evento,
   type NivelAjuda,
@@ -67,7 +70,13 @@ const TEXTOS = {
   treinoAntesTitulo: 'Primeiro, uma rodada de treino',
   treinoAntes:
     'O último teste não passou. Uma rodada já puxa as teclas mais fracas, e o teste libera de novo.',
+  treinoERecuperacao: (recuperacao: string) =>
+    `O último teste não passou. Faz uma rodada pra aquecer e a ${recuperacao}, e o teste libera de novo.`,
   treinar: 'Fazer uma rodada de treino',
+  recuperacaoTitulo: (recuperacao: string) => `Agora, a ${recuperacao}`,
+  recuperacao:
+    'O aquecimento já foi. Falta este treino curtinho, só com o que tá te travando, e o teste libera de novo.',
+  recuperar: 'Fazer a recuperação',
 }
 
 const router = useRouter()
@@ -131,7 +140,10 @@ const teclasCedo = computed(() =>
     })
     .join(', '),
 )
-const bloqueado = computed(() => !!etapa.value && progresso.precisaTreinar(etapa.value.id))
+/** O que falta para liberar, se o último teste não passou. */
+const caminho = computed(() => progresso.caminhoDeVolta(ctx.value, indice.value))
+const bloqueado = computed(() => caminho.value.length > 0)
+const faltaRecuperacao = computed(() => caminho.value[0] === 'recuperacao')
 const espera = computed(() => {
   if (!etapa.value) return false
   const aprovados = progresso.aluno.etapas[etapa.value.id]?.sessoesQualificadas ?? []
@@ -140,7 +152,17 @@ const espera = computed(() => {
 
 /** O aviso antes do teste, do que mais importa para o que menos importa. */
 const aviso = computed(() => {
-  if (bloqueado.value) return { titulo: TEXTOS.treinoAntesTitulo, texto: TEXTOS.treinoAntes }
+  if (bloqueado.value) {
+    const nome = recuperacaoDe(teclasParaRecuperar(ctx.value, progresso.aluno, indice.value))
+    if (faltaRecuperacao.value) {
+      return { titulo: TEXTOS.recuperacaoTitulo(nome), texto: TEXTOS.recuperacao }
+    }
+    const comRecuperacao = caminho.value.includes('recuperacao')
+    return {
+      titulo: TEXTOS.treinoAntesTitulo,
+      texto: comRecuperacao ? TEXTOS.treinoERecuperacao(nome) : TEXTOS.treinoAntes,
+    }
+  }
   if (espera.value) {
     const quando = proximoDia(ctx.value, agora.value)
     return {
@@ -239,7 +261,10 @@ function responderDedo(resposta: RespostaDedo | null) {
         </template>
         {{ aviso.texto }}
         <template #acoes>
-          <BotaoAcao :to="{ name: 'treino' }">
+          <BotaoAcao v-if="faltaRecuperacao" :to="{ name: 'recuperacao' }">
+            {{ TEXTOS.recuperar }}
+          </BotaoAcao>
+          <BotaoAcao v-else :to="{ name: 'treino' }">
             {{ bloqueado ? TEXTOS.treinar : TEXTOS.treinarMais }}
           </BotaoAcao>
           <BotaoAcao v-if="!bloqueado" variante="secundario" @click="comecar">

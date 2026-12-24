@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPinia, setActivePinia } from 'pinia'
-import { progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import {
+  progressoSalvo,
+  REPROVADO_COM_FRACA,
+  salvarProgresso,
+  TESTE_REPROVADO,
+} from '@/__tests__/progresso'
 import { criarEstado } from '@/motor'
-import { CTX, digitar, estadoTreinado } from '@/motor/__tests__/dados'
+import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import {
   CHAVE_COPIA,
   CHAVE_PROGRESSO,
@@ -145,6 +150,7 @@ describe('store do progresso: o dia e as rodadas de hoje', () => {
       taxaHesitacao: 0,
       duracaoMs: 180_000,
       qualificou: false,
+      teclaFraca: false,
       dedoCerto: null,
       ...mudancas,
     })
@@ -153,6 +159,7 @@ describe('store do progresso: o dia e as rodadas de hoje', () => {
         sessao({}),
         sessao({}),
         sessao({ tipo: 'teste' }),
+        sessao({ tipo: 'recuperacao' }),
         sessao({ etapaId: 'jklc' }),
         sessao({ dia: '2026-12-18' }),
       ],
@@ -353,17 +360,6 @@ describe('store do progresso: aula e teste (H12a)', () => {
     expect(abrirDeNovo().aulas).toEqual({ asdf: { partesFeitas: 9, concluida: true } })
   })
 
-  it('reprovou: precisa treinar, e um treino depois já libera (DEC-119)', () => {
-    const progresso = useProgressoStore()
-    expect(progresso.precisaTreinar('asdf')).toBe(false)
-    const resultado = progresso.salvarSessao(CTX, digitar('asdf'), { tipo: 'teste', nivelAjuda: 1 })
-    expect(resultado.qualificou).toBe(false)
-    expect(progresso.precisaTreinar('asdf')).toBe(true)
-    expect(progresso.precisaTreinar('jklc')).toBe(false)
-    treinar()
-    expect(progresso.precisaTreinar('asdf')).toBe(false)
-  })
-
   it('passou: o próximo teste já fica liberado', () => {
     salvarProgresso({ aluno: estadoTreinado(0) })
     const progresso = useProgressoStore()
@@ -372,7 +368,7 @@ describe('store do progresso: aula e teste (H12a)', () => {
       nivelAjuda: 3,
     })
     expect(resultado.qualificou).toBe(true)
-    expect(progresso.precisaTreinar('asdf')).toBe(false)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
   })
 
   it('outra aba fechou o módulo no meio do teste: ele não vale para o módulo seguinte', () => {
@@ -386,5 +382,101 @@ describe('store do progresso: aula e teste (H12a)', () => {
     expect(resultado).toMatchObject({ tipo: 'treino', etapaId: 'asdf', qualificou: false })
     expect(progresso.aluno.etapaAtual).toBe(1)
     expect(progresso.aluno.etapas.jklc?.sessoesQualificadas ?? []).toEqual([])
+  })
+})
+
+describe('store do progresso: o caminho de volta pro teste (H16)', () => {
+  /** Quem já treinou o módulo 1, com a média do S em 90%: fraca, mas quase lá. */
+  function comSFraco(sessoes: SessaoSalva[] = []) {
+    const aluno = estadoTreinado(0)
+    aluno.unidades.s = treinada({ precisao: 0.9 })
+    salvarProgresso({ aluno, sessoes })
+    return abrirDeNovo()
+  }
+  const digitarNo = (
+    progresso: ReturnType<typeof useProgressoStore>,
+    tipo: 'treino' | 'teste' | 'recuperacao',
+    texto: string,
+  ) => progresso.salvarSessao(CTX, digitar(texto), { tipo, nivelAjuda: 1, indice: 0 })
+  /** Um treino sem S: a média dele não sai do lugar. */
+  const SEM_S = 'fada fad '
+  /** Um treino que leva o S de 90% para mais de 95%. */
+  const COM_S = 'asa '.repeat(30)
+  /** Uma rodada em que o S sai errado cinco vezes, e a média dele cai da meta. */
+  function errarOS(progresso: ReturnType<typeof useProgressoStore>) {
+    const eventos = digitar('sasasasas').flatMap((e) =>
+      e.esperado === 's' ? [{ ...e, digitado: 'x', t: e.t - 50 }, e] : [e],
+    )
+    progresso.salvarSessao(CTX, eventos, { tipo: 'treino', nivelAjuda: 1, indice: 0 })
+  }
+
+  it('sem teste ainda, ou só com treino, não falta nada', () => {
+    const progresso = comSFraco()
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
+    digitarNo(progresso, 'treino', SEM_S)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
+  })
+
+  it('reprovou com tecla fraca: treino, recuperação e aí o teste (DEC-034)', () => {
+    const progresso = comSFraco()
+    expect(digitarNo(progresso, 'teste', SEM_S).qualificou).toBe(false)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+    expect(progresso.caminhoDeVolta(CTX, 1)).toEqual([]) // é só do módulo do teste
+
+    digitarNo(progresso, 'treino', SEM_S)
+    expect(abrirDeNovo().caminhoDeVolta(CTX, 0)).toEqual(['recuperacao']) // e fica salvo
+    // Outra rodada normal não troca a recuperação
+    digitarNo(useProgressoStore(), 'treino', SEM_S)
+    expect(useProgressoStore().caminhoDeVolta(CTX, 0)).toEqual(['recuperacao'])
+
+    // A recuperação libera, mesmo que a tecla ainda não tenha chegado na meta
+    digitarNo(useProgressoStore(), 'recuperacao', 'asa')
+    expect(useProgressoStore().aluno.unidades.s!.precisao).toBeLessThan(0.95)
+    expect(useProgressoStore().caminhoDeVolta(CTX, 0)).toEqual([])
+  })
+
+  it('a rodada já resolveu: o teste libera direto, e não tranca de novo se a tecla cair', () => {
+    const progresso = comSFraco()
+    digitarNo(progresso, 'teste', SEM_S)
+    digitarNo(progresso, 'treino', COM_S)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
+
+    errarOS(progresso)
+    expect(progresso.sessoes[2]?.teclaFraca).toBe(true)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
+  })
+
+  it('reprovou sem tecla fraca: só a rodada, mesmo se uma tecla cair nela', () => {
+    salvarProgresso({ aluno: estadoTreinado(0), sessoes: [TESTE_REPROVADO] })
+    const progresso = abrirDeNovo()
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino'])
+    errarOS(progresso)
+    expect(progresso.sessoes[1]?.teclaFraca).toBe(true)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual([])
+  })
+
+  it('a tecla ficou boa treinando outro módulo: não há mais o que recuperar', () => {
+    const treino: SessaoSalva = { ...REPROVADO_COM_FRACA, tipo: 'treino' }
+    salvarProgresso({ aluno: estadoTreinado(0), sessoes: [REPROVADO_COM_FRACA, treino] })
+    expect(abrirDeNovo().caminhoDeVolta(CTX, 0)).toEqual([])
+  })
+
+  it('vale o último teste: reprovou de novo depois da recuperação, o caminho recomeça', () => {
+    const progresso = comSFraco([
+      REPROVADO_COM_FRACA,
+      { ...REPROVADO_COM_FRACA, tipo: 'treino' },
+      { ...REPROVADO_COM_FRACA, tipo: 'recuperacao' },
+      REPROVADO_COM_FRACA,
+    ])
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+  })
+
+  it('a recuperação mexe nas médias, nunca aprova e fica no histórico com o nome dela', () => {
+    const progresso = comSFraco()
+    const resultado = digitarNo(progresso, 'recuperacao', 'asdf '.repeat(40))
+    expect(resultado).toMatchObject({ tipo: 'treino', qualificou: false, avancou: false })
+    expect(progresso.aluno.unidades.s!.precisao).toBeGreaterThan(0.95)
+    expect(progresso.aluno.etapas.asdf?.sessoesQualificadas ?? []).toEqual([])
+    expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'recuperacao', etapaId: 'asdf' })
   })
 })

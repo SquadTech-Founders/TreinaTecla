@@ -22,6 +22,7 @@ import {
   diaDoAluno,
   registrarRevisao,
   registrarSessao,
+  teclasParaRecuperar,
   type ContextoMotor,
   type Dia,
   type EstadoAluno,
@@ -52,8 +53,12 @@ import {
  */
 export type SituacaoProgresso = 'ok' | 'bloqueado' | 'versao-nova'
 
+/** Os passos entre um teste que não passou e o próximo (DEC-034). */
+export type PassoDeVolta = 'treino' | 'recuperacao'
+
 export interface OpcoesSalvarSessao {
-  tipo: TipoSessao
+  /** A recuperação é um treino para o motor: mexe nas médias e nunca aprova. */
+  tipo: TipoSessao | 'recuperacao'
   /** O nível de ajuda em que a sessão foi feita. */
   nivelAjuda: NivelAjuda
   /** Pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
@@ -219,7 +224,7 @@ export const useProgressoStore = defineStore('progresso', () => {
   ): ResultadoSessao {
     sincronizar()
     const mudouDeModulo = indice !== undefined && indice !== aluno.value.etapaAtual
-    const tipo = pedido === 'teste' && mudouDeModulo ? 'treino' : pedido
+    const tipo = pedido === 'teste' && !mudouDeModulo ? 'teste' : 'treino'
     const fim = new Date()
     const dia = diaDoAluno(ctx, fim)
     const registro = registrarSessao(ctx, aluno.value, eventos, dia, {
@@ -230,7 +235,10 @@ export const useProgressoStore = defineStore('progresso', () => {
     aluno.value = registro.estado
     sessoes.value = [
       ...sessoes.value,
-      resumirSessao(registro.resultado, { fim, dia, nivelAjuda, usouAjuda }),
+      resumirSessao(
+        { ...registro.resultado, tipo: pedido === 'recuperacao' ? pedido : tipo },
+        { fim, dia, nivelAjuda, usouAjuda },
+      ),
     ]
     gravar()
     return registro.resultado
@@ -299,16 +307,31 @@ export const useProgressoStore = defineStore('progresso', () => {
     ).length
   }
 
-  /** O último teste do módulo não passou, e ainda não teve treino depois dele (DEC-119). */
-  function precisaTreinar(etapaId: string): boolean {
-    const doModulo = sessoes.value.filter((sessao) => sessao.etapaId === etapaId)
-    const ultima = doModulo[doModulo.length - 1]
-    return ultima?.tipo === 'teste' && !ultima.qualificou
+  /**
+   * O que ainda falta para o teste do módulo liberar, na ordem, depois de um que não passou: uma
+   * rodada de treino e, se sobrou tecla fraca, a recuperação. Vazio = o teste tá liberado.
+   *
+   * O caminho nunca fica maior do que a tela do resultado prometeu: só há recuperação se já havia
+   * tecla fraca no fim do teste. E a rodada que resolve todas libera o teste de vez.
+   */
+  function caminhoDeVolta(ctx: ContextoMotor, indice: number): PassoDeVolta[] {
+    const doModulo = sessoes.value.filter((s) => s.etapaId === ctx.etapas[indice]?.id)
+    const teste = doModulo.map((s) => s.tipo).lastIndexOf('teste')
+    const desdeOTeste = doModulo.slice(teste)
+    if (teste === -1 || desdeOTeste[0]?.qualificou) return []
+    const passos: PassoDeVolta[] = []
+    if (!desdeOTeste.some((s) => s.tipo === 'treino')) passos.push('treino')
+    const sobrou = desdeOTeste.every((s) => s.teclaFraca && s.tipo !== 'recuperacao')
+    // A média também muda no treino de outro módulo, que não está nesta lista
+    if (sobrou && teclasParaRecuperar(ctx, aluno.value, indice).length > 0) {
+      passos.push('recuperacao')
+    }
+    return passos
   }
 
   /**
-   * A última revisão do módulo não passou, e ainda não teve treino depois dela: primeiro
-   * treina, depois tenta de novo.
+   * A última revisão do módulo não passou, e ainda não teve treino nem recuperação depois dela:
+   * primeiro treina, depois tenta de novo.
    */
   function precisaTreinarParaRevisar(etapaId: string): boolean {
     if (!aluno.value.etapas[etapaId]?.revisao?.falhas) return false
@@ -333,7 +356,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     lembrarPalavras,
     palavrasDoUltimoTreino,
     treinosNoDia,
-    precisaTreinar,
+    caminhoDeVolta,
     precisaTreinarParaRevisar,
   }
 })

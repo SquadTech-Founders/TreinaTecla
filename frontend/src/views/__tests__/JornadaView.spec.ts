@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, aulasFeitasAte, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import {
+  AULA_FEITA,
+  aulasFeitasAte,
+  REPROVADO_COM_FRACA,
+  salvarProgresso,
+  TESTE_REPROVADO,
+} from '@/__tests__/progresso'
 import { criarEstado, type EstadoAluno } from '@/motor'
 import { estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import { CHAVE_PROGRESSO, VERSAO_PROGRESSO } from '@/progresso/formato'
@@ -105,6 +111,28 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     })
     expect(acoes(1).map(([texto]) => texto)).toEqual(['Continuar treino', 'Rever a aula'])
     expect(modulo(1).text()).toContain('O teste libera de novo depois de uma rodada de treino.')
+  })
+
+  it('reprovou com tecla fraca: primeiro o treino, depois a recuperação vira o botão roxo (H16)', async () => {
+    const aluno = estadoTreinado(0)
+    aluno.unidades.s = treinada({ precisao: 0.8 })
+    const antes = await montarJornada({ aulas: AULA_FEITA, aluno, sessoes: [REPROVADO_COM_FRACA] })
+    expect(antes.acoes(1).map(([texto]) => texto)).toEqual(['Continuar treino', 'Rever a aula'])
+    expect(antes.modulo(1).text()).toContain(
+      'depois de uma rodada de treino e da recuperação do S.',
+    )
+
+    const { modulo, acoes } = await montarJornada({
+      aulas: AULA_FEITA,
+      aluno,
+      sessoes: [REPROVADO_COM_FRACA, { ...REPROVADO_COM_FRACA, tipo: 'treino' }],
+    })
+    expect(acoes(1)).toEqual([
+      ['Fazer a recuperação', '/recuperacao', true],
+      ['Continuar treino', '/treino', false],
+      ['Rever a aula', '/aula', false],
+    ])
+    expect(modulo(1).text()).toContain('Falta a recuperação do S, e o teste libera de novo.')
   })
 
   it('mostra a precisão e o estado de cada tecla, e as duas mais fracas', async () => {

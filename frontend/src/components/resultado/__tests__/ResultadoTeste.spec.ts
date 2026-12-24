@@ -51,16 +51,19 @@ describe('ResultadoTeste', () => {
     expect(itens[2]).toBe('Travadas (0%) e tamanho (171 caracteres) passaram de boa')
   })
 
-  it('não passou: a tecla mais fraca aparece no recado e no caminho de volta (DEC-119)', () => {
+  it('não passou com tecla fraca: treino, recuperação e teste novo (DEC-034)', () => {
     const estado = estadoTreinado(0)
     estado.unidades.a = treinada({ precisao: 0.8 }) // também abaixo, mas menos
     estado.unidades.s = treinada({ precisao: 0.1 })
     const wrapper = montar(testar(estado).resultado)
     expect(wrapper.get('.topo').text()).toContain('Eita, o S tá te dando trabalho')
     expect(wrapper.findAll('.caminho li').map((li) => li.text())).toEqual([
-      'Uma rodada de treino: ela já puxa mais o S.',
-      'Teste novo: libera assim que a rodada terminar.',
+      'Uma rodada de treino normal, pra aquecer. Se ela já resolver, o teste libera direto.',
+      'Recuperação do S e do A: uns 3 minutos, só com o que tá te travando, e fecha com palavras reais.',
+      'Teste novo: libera assim que a recuperação terminar.',
     ])
+    expect(wrapper.get('.topo').text()).toContain('É só uma recuperação rapidinha')
+    expect(wrapper.get('.caminho .chamada').text()).toBe('Feito sob medida pra você')
     expect(principais(wrapper)).toEqual(['Começar pelo treino'])
     expect(links(wrapper)).toEqual([
       ['Começar pelo treino', { name: 'treino' }],
@@ -73,7 +76,22 @@ describe('ResultadoTeste', () => {
     const wrapper = montar(resultado)
     expect(wrapper.get('.topo').text()).toContain('Relaxa: você não precisa refazer o módulo.')
     expect(wrapper.text()).not.toContain('Eita')
-    expect(wrapper.get('.caminho').text()).toContain('pra firmar a mão')
+    // Sem tecla fraca não há o que recuperar: só a rodada de treino (H16)
+    expect(wrapper.text()).not.toContain('ecuperação')
+    expect(wrapper.findAll('.caminho li').map((li) => li.text())).toEqual([
+      'Uma rodada de treino: pra firmar a mão.',
+      'Teste novo: libera assim que a rodada terminar.',
+    ])
+  })
+
+  it('só o espaço fraco: a rodada de treino já cuida dele', () => {
+    const estado = estadoTreinado(0)
+    estado.unidades[' '] = treinada({ precisao: 0.2 })
+    const wrapper = montar(testar(estado).resultado)
+    expect(wrapper.findAll('.caminho li').map((li) => li.text())).toEqual([
+      'Uma rodada de treino: ela já puxa mais o espaço.',
+      'Teste novo: libera assim que a rodada terminar.',
+    ])
   })
 
   it('os quatro números, cada um com a meta', () => {

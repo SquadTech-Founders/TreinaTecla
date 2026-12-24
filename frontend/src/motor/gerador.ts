@@ -1,5 +1,5 @@
-// Geração de conteúdo (doc 02, seção 9): a prática da aula, o treino adaptativo e o teste
-// de conclusão.
+// Geração de conteúdo (doc 02, seção 9): a prática da aula, o treino adaptativo, a
+// recuperação e o teste de conclusão.
 //
 // Regras que valem sempre:
 //   RN01 - só entra palavra que usa teclas já liberadas;
@@ -21,6 +21,7 @@ import type {
   GrupoTeste,
   ItemConteudo,
   MetricaUnidade,
+  ParteRecuperacao,
 } from './tipos'
 
 // Mão de cada letra no ABNT2 (para achar as palavras que alternam as mãos)
@@ -32,6 +33,14 @@ export interface OpcoesExercicio {
   teclas?: readonly string[]
   /** Quantos itens. Padrão: QTD_ITENS_PADRAO. */
   quantidade?: number
+  rng?: Aleatorio
+}
+
+export interface OpcoesRecuperacao {
+  /** As teclas fracas (teclasParaRecuperar): pelo menos uma. */
+  alvos: readonly string[]
+  /** As teclas já liberadas: nada fora delas aparece (RN01). */
+  teclas: readonly string[]
   rng?: Aleatorio
 }
 
@@ -154,6 +163,90 @@ export function gerarExercicio(
   })
   separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/**
+ * RECUPERAÇÃO de quem reprovou (doc 01, seção 13): um treino curto, feito só em cima das teclas
+ * fracas, em três partes:
+ *   vizinhas  cada tecla fraca com as outras da mesma mão ("kj", "lk", "kçk");
+ *   maos      cada uma alternando com a outra mão ("kd", "skf");
+ *   palavras  palavras reais com elas.
+ * No módulo 1 só existe uma mão: a primeira parte fica com as repetições da segunda.
+ * Tecla sem palavra suficiente (o K, na linha central) completa a última parte com exercício
+ * com ela e palavras das outras teclas, meio a meio, para terminar digitando de verdade.
+ */
+export function gerarRecuperacao(
+  ctx: ContextoMotor,
+  palavras: readonly string[],
+  { alvos, teclas, rng = Math.random }: OpcoesRecuperacao,
+): Conteudo {
+  const c = ctx.config
+  const letras = teclas.filter((tecla) => tecla !== ' ')
+  const duasMaos = alternaMaos(letras.join(''))
+
+  const exercicios = (parte: ParteRecuperacao, mesmaMao: boolean, vezes: number) => {
+    const itens: ItemConteudo[] = []
+    for (const alvo of alvos) {
+      const pares = letras.filter(
+        (letra) =>
+          letra !== alvo && (MAO_ESQUERDA.has(letra) === MAO_ESQUERDA.has(alvo)) === mesmaMao,
+      )
+      let feitas = 0
+      while (feitas < vezes) {
+        const texto = sequenciaAlternada(c, alvo, pares, rng)
+        feitas += contarLetras(texto).get(alvo) ?? 0
+        itens.push({ texto, tipo: 'motor', parte })
+      }
+    }
+    return embaralhar(itens, rng)
+  }
+
+  const partes = [
+    exercicios('vizinhas', true, c.RECUPERACAO_VEZES * (duasMaos ? 1 : 2)),
+    duasMaos ? exercicios('maos', false, c.RECUPERACAO_VEZES) : [],
+    embaralhar(palavrasDaRecuperacao(c, palavras, alvos, letras, rng), rng),
+  ]
+  partes.forEach(separarRepetidos)
+  const itens = partes.flat()
+  return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/** A última parte da recuperação, dividida por igual entre as teclas fracas. */
+function palavrasDaRecuperacao(
+  c: ConfigMotor,
+  palavras: readonly string[],
+  alvos: readonly string[],
+  letras: readonly string[],
+  rng: Aleatorio,
+): ItemConteudo[] {
+  const validas = palavrasLiberadas(palavras, letras)
+  const itens: ItemConteudo[] = []
+  const usadas = new Set<string>()
+  const porPalavras = (lista: readonly string[], n: number) => {
+    // Prefere as que ainda não saíram: "faça" serve para o F e para o Ç
+    const novas = lista.filter((palavra) => !usadas.has(palavra))
+    const escolhidas = sortearSemRepetir(c, novas.length > 0 ? novas : lista, n, rng)
+    for (const texto of escolhidas) {
+      usadas.add(texto)
+      itens.push({ texto, tipo: 'palavra', parte: 'palavras' })
+    }
+  }
+
+  alvos.forEach((alvo, i) => {
+    const comeco = itens.length
+    const cota = Math.ceil((c.RECUPERACAO_PALAVRAS - i) / alvos.length)
+    const faltam = () => cota - (itens.length - comeco)
+    porPalavras(
+      validas.filter((palavra) => palavra.includes(alvo)),
+      cota,
+    )
+    porPalavras(validas, Math.floor(faltam() / 2))
+    while (faltam() > 0) {
+      const texto = sequenciaAlternada(c, alvo, letras, rng)
+      itens.push({ texto, tipo: 'motor', parte: 'palavras' })
+    }
+  })
+  return itens
 }
 
 /**
@@ -462,6 +555,18 @@ function sequenciaDaCota(
     )
   }
   return sequencia.join('')
+}
+
+/** Sequência da recuperação: a tecla fraca alternando com as outras, começando por qualquer uma. */
+function sequenciaAlternada(
+  c: ConfigMotor,
+  alvo: string,
+  pares: readonly string[],
+  rng: Aleatorio,
+): string {
+  const sequencia = [...sequenciaDaCota(c, [alvo], pares, rng)]
+  // A da cota sempre começa pela tecla em falta: metade das vezes sai ao contrário ("kj" e "jk")
+  return (rng() < 0.5 ? sequencia.reverse() : sequencia).join('')
 }
 
 /** Sequência artificial de TAMANHO_MOTOR_MIN a TAMANHO_MOTOR_MAX letras (doc 02, seção 9.4). */

@@ -21,13 +21,14 @@
 //   versão 2 (H12a)  entrou o aulas
 //   versão 3 (H13)   entrou o dedoCerto em cada sessão
 //   versão 4 (H15)   entraram as falhas da revisão e a sessão do tipo 'revisao'
+//   versão 5 (H16)   entraram a sessão do tipo 'recuperacao' e o teclaFraca em cada sessão
 import {
   criarEstado,
   type DadosSessao,
   type Dia,
   type EstadoAluno,
   type NivelAjuda,
-  type TipoSessao,
+  type ResultadoSessao,
 } from '@/motor'
 
 /** Chave no localStorage. */
@@ -43,7 +44,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 4
+export const VERSAO_PROGRESSO = 5
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -65,13 +66,16 @@ export interface AulaSalva {
 export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
 export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
+/** Os três primeiros são os da tabela sessao (V1). */
+const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao'] as const
+
 /**
  * O resumo de uma sessão terminada: os mesmos campos da tabela sessao (V1), para a H19
  * subir para o servidor, mais a duração (tempo treinado e meta do dia). Nada de tecla
  * por tecla (RN20): só os números da sessão.
  */
 export interface SessaoSalva {
-  tipo: TipoSessao | 'revisao'
+  tipo: (typeof TIPOS_DE_SESSAO)[number]
   /** Módulo da sessão. null = linha central já concluída. */
   etapaId: string | null
   /** Quando começou, em UTC. Aproximado: o fim menos a duração ativa. */
@@ -93,6 +97,11 @@ export interface SessaoSalva {
   duracaoMs: number
   /** Teste aprovado ou revisão em que passou. */
   qualificou: boolean
+  /**
+   * Terminou com alguma letra abaixo do que o teste cobra de cada uma (RN14). É o que decide se
+   * quem reprovou passa pela recuperação. Só diz que sobrou, não diz qual.
+   */
+  teclaFraca: boolean
   /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou não é teste. */
   dedoCerto: RespostaDedo | null
 }
@@ -140,7 +149,7 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao3(daVersao2(daVersao1(lido)))
+  const dados = daVersao4(daVersao3(daVersao2(daVersao1(lido))))
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -196,6 +205,18 @@ function daVersao3(dados: Objeto): Objeto {
 }
 
 /**
+ * Versão 4 → 5: nenhuma sessão antiga pede recuperação. Quem tinha acabado de reprovar faz só a
+ * rodada de treino que a tela prometeu.
+ */
+function daVersao4(dados: Objeto): Objeto {
+  if (dados.versao !== 4) return dados
+  const sessoes = Array.isArray(dados.sessoes)
+    ? dados.sessoes.map((sessao) => (ehObjeto(sessao) ? { ...sessao, teclaFraca: false } : sessao))
+    : dados.sessoes
+  return { ...dados, versao: 5, sessoes }
+}
+
+/**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
  */
@@ -211,7 +232,9 @@ export function deChavesAntigas(
 
 /** O resumo de uma sessão que acabou de terminar, pronto para salvar. */
 export function resumirSessao(
-  resultado: DadosSessao & Pick<SessaoSalva, 'tipo' | 'etapaId' | 'qualificou'>,
+  resultado: DadosSessao &
+    Pick<SessaoSalva, 'tipo' | 'etapaId' | 'qualificou'> &
+    Pick<ResultadoSessao, 'paraRecuperar'>,
   extras: { fim: Date; dia: Dia; nivelAjuda: NivelAjuda; usouAjuda: boolean },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
@@ -230,6 +253,7 @@ export function resumirSessao(
     taxaHesitacao: arredondar(resultado.taxaHesitacao, 4),
     duracaoMs,
     qualificou: resultado.qualificou,
+    teclaFraca: resultado.paraRecuperar.length > 0,
     dedoCerto: null, // a pergunta vem depois, na tela de resultado
   }
 }
@@ -334,7 +358,7 @@ function ehRevisao(valor: unknown): boolean {
 function ehSessao(valor: unknown): valor is SessaoSalva {
   return (
     ehObjeto(valor) &&
-    (valor.tipo === 'treino' || valor.tipo === 'teste' || valor.tipo === 'revisao') &&
+    TIPOS_DE_SESSAO.some((tipo) => tipo === valor.tipo) &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
     typeof valor.iniciadaEm === 'string' &&
     !Number.isNaN(Date.parse(valor.iniciadaEm)) &&
@@ -350,6 +374,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     ehNumero(valor.taxaHesitacao, 0, 1) &&
     ehInteiro(valor.duracaoMs) &&
     typeof valor.qualificou === 'boolean' &&
+    typeof valor.teclaFraca === 'boolean' &&
     (valor.dedoCerto === null || RESPOSTAS_DEDO.some((resposta) => resposta === valor.dedoCerto))
   )
 }
