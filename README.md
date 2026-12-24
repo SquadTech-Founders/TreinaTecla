@@ -18,7 +18,8 @@ de palavras reais e `GET /api/vocabulario`), a **H17** (progresso salvo no naveg
 **H12a** (módulo 1 do começo ao fim: aula, treino e teste, mais a Jornada) e a **H13** (tela
 de resultado).
 **M2 — Linha central:** em andamento, com a **H12b** (módulos 2 a 5: aula, treino e teste, até
-fechar a linha central) e a **H35** (cota mínima por tecla no treino e no teste).
+fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste) e a **H14**
+(avanço de módulo: X testes em Y dias diferentes).
 
 ---
 
@@ -177,6 +178,11 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 - **Sem a aula feita,** `/treino` e `/teste` mandam para ela: nenhuma tecla aparece sem orientação.
 - **Teste sempre liberado depois da aula.** Se alguma tecla ainda não chegou na meta, a tela diz
   qual é e deixa ir mesmo assim. Quem não passa faz uma rodada de treino, e o teste libera de novo.
+- **Módulo que pede dias diferentes (RN15):** o 3 pede 2 testes em 2 dias, e o 5 pede 3 em 3. Os dias
+  não precisam ser seguidos, e o dia vira às 4h (RN16). Quem faz a conta é o `avancoDaEtapa`, no motor.
+  Se o teste de hoje já contou, as telas mostram um carimbo por dia, quando o próximo conta e por
+  quê. **Nada é bloqueado:** dá para fazer outro teste no mesmo dia, mas ele não adianta o módulo. E
+  reprovar nele não apaga o que já passou.
 - **Ajuda no teste:** fazer com o teclado na tela (níveis 1 e 2) ou clicar em **Preciso de ajuda**
   (nível 3) marca o teste como "com ajuda". Nos módulos 1 a 4 ele vale do mesmo jeito; no 5, não.
   Por isso, no teste do 5 o teclado nunca aparece sozinho, e quem pede ajuda é avisado na hora.
@@ -201,6 +207,27 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
    até a próxima rodada de treino.
 6. Treine até todas as teclas ficarem em 95% ou mais e passe em dois testes: o módulo 1 vira
    "Dominado", e o módulo 2 abre.
+
+#### Conferir à mão (critério da H14)
+
+1. Numa **janela anônima**, use o atalho da H12b (logo abaixo) com `indice = 2` e recarregue. É o
+   Módulo 3, que pede 2 testes em 2 dias. A Jornada mostra dois carimbos: "hoje" e "falta".
+2. Faça a aula e passe no teste. O resultado carimba o dia, diz que o próximo que conta é amanhã, a
+   partir das 4h, e o botão roxo é **Treinar mais um pouco**.
+3. Clique em **Fazer outro teste mesmo assim** e passe de novo: continua "1 de 2 dias".
+4. Volte para a Jornada e clique em **Fazer o teste**: o aviso explica por que não adianta, com
+   **Fazer o teste mesmo assim** do lado.
+5. Para não esperar o dia seguinte, cole no console do F12 e recarregue. Ele passa os testes de hoje
+   para 1 de dezembro:
+
+   ```js
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   const modulo3 = salvo.aluno.etapas.integracao
+   modulo3.sessoesQualificadas = modulo3.sessoesQualificadas.map(() => '2026-12-01')
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+   O segundo carimbo vira "hoje", e o próximo teste aprovado domina o módulo.
 
 #### Conferir à mão (critério da H35)
 
@@ -259,7 +286,8 @@ Terminou o teste, a própria tela `/teste` mostra o resultado (`ResultadoTeste.v
   duplas daquela sessão (`FATOR_LENTIDAO`, `MIN_ACERTOS_TRANSICAO` e `QTD_TRANSICOES_LENTAS`).
 - **"Você usou o dedo certo?":** opcional. A resposta fica salva no resumo do teste (`dedoCerto`),
   mostra uma dica e não muda a nota: o navegador sabe a tecla, nunca o dedo.
-- **Próximo passo:** outro teste, uma rodada de treino ou o módulo seguinte, com um botão roxo só.
+- **Próximo passo:** outro teste, uma rodada de treino ou o módulo seguinte, com um botão roxo só. Se
+  o próximo teste só conta em outro dia, o roxo é **Treinar mais um pouco**.
 
 #### Conferir à mão (critério da H13)
 
@@ -850,9 +878,10 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
-| Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b) |
+| Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
+| Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
-| Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), pausa sem mexer na nota, a pergunta do dedo salva |
+| Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
 | Resultado | `ResultadoTeste.spec.ts`, `numeros.spec.ts` | O que faltou e o que deu certo em português (critério da H13), os números com a meta, o próximo passo em cada situação |
 | Resultado | `TeclaPorTecla.spec.ts` | A média e os erros da sessão em cada tecla, a tecla que chegou na meta, as transições lentas |
 | Curso | `JornadaView.spec.ts`, `modulos.spec.ts` | O próximo passo em cada situação, a precisão de cada tecla, as mais fracas, módulos trancados, dominados e à espera da aula, o módulo pedido no endereço, a linha central dominada |

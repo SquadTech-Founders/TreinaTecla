@@ -151,6 +151,13 @@ export interface ProgressoEtapa {
   /** Em quantos dias diferentes. */
   dias: number
   diasNecessarios: number
+  /** Quais dias já contaram, do primeiro ao último, sem repetir. */
+  diasAprovados: Dia[]
+  /**
+   * Outro teste hoje não adianta o módulo: o dia de hoje já contou, e os que faltam só podem
+   * vir em outros dias. Não bloqueia nada: a tela avisa e deixa fazer.
+   */
+  esperaOutroDia: boolean
 }
 
 /** Como ficou uma tecla depois da sessão (o "tecla por tecla" da tela de resultado). */

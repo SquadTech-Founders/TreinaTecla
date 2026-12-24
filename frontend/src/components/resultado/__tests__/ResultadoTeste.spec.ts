@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import type { Etapa } from '@/api/etapas'
 import { registrarSessao, type EstadoAluno, type ResultadoSessao } from '@/motor'
 import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import ResultadoTeste from '../ResultadoTeste.vue'
@@ -19,13 +20,13 @@ function testar(estado: EstadoAluno, errarNo = Infinity) {
 
 function montar(
   resultado: ResultadoSessao,
-  extras: { usouAjuda?: boolean; aberto?: boolean } = {},
+  extras: { usouAjuda?: boolean; aberto?: boolean; modulo?: Etapa } = {},
 ) {
   return mount(ResultadoTeste, {
     props: {
       resultado,
-      config: CTX.config,
-      etapa: MODULO1,
+      ctx: CTX,
+      etapa: extras.modulo ?? MODULO1,
       usouAjuda: extras.usouAjuda ?? false,
       proximo: { etapa: MODULO2, aberto: extras.aberto ?? false },
       dedo: null,
@@ -97,16 +98,6 @@ describe('ResultadoTeste', () => {
     expect(wrapper.emitted('outroTeste')).toHaveLength(1)
   })
 
-  it('testes de sobra, mas em poucos dias: explica que precisa de dias diferentes', () => {
-    const { resultado } = testar(estadoTreinado(0))
-    const progresso = { testes: 2, testesNecessarios: 2, dias: 1, diasNecessarios: 2 }
-    expect(
-      montar({ ...resultado, progresso })
-        .get('.topo')
-        .text(),
-    ).toContain('precisam ser em 2 dias diferentes (até agora: 1)')
-  })
-
   it('dominou, e o próximo ainda não tem aula: leva para a Jornada', () => {
     const { resultado } = testar(testar(estadoTreinado(0)).estado)
     const wrapper = montar(resultado)
@@ -127,11 +118,18 @@ describe('ResultadoTeste', () => {
 
   it('dominou o último módulo: a festa da linha central, com um botão roxo só', () => {
     const { resultado } = testar(testar(estadoTreinado(0)).estado)
-    const progresso = { testes: 3, testesNecessarios: 3, dias: 3, diasNecessarios: 3 }
+    const progresso = {
+      testes: 3,
+      testesNecessarios: 3,
+      dias: 3,
+      diasNecessarios: 3,
+      diasAprovados: ['2026-12-21', '2026-12-22', HOJE],
+      esperaOutroDia: false,
+    }
     const wrapper = mount(ResultadoTeste, {
       props: {
         resultado: { ...resultado, progresso },
-        config: CTX.config,
+        ctx: CTX,
         etapa: CTX.etapas[4]!,
         usouAjuda: false,
         dedo: null,
@@ -141,6 +139,7 @@ describe('ResultadoTeste', () => {
     expect(wrapper.get('h2').text()).toContain('Linha central dominada!')
     expect(wrapper.get('.topo').text()).toContain('3 testes aprovados, em 3 dias diferentes e sem')
     expect(wrapper.find('.confete').exists()).toBe(true)
+    expect(wrapper.findAll('.carimbos .feito')).toHaveLength(3)
     expect(principais(wrapper)).toEqual(['Continuar treinando'])
     expect(links(wrapper)).toEqual([
       ['Continuar treinando', { name: 'treino' }],
@@ -167,5 +166,71 @@ describe('ResultadoTeste', () => {
     expect(passou.text()).toContain('Feito com ajuda na tela.')
     const quase = montar(testar(estadoTreinado(0), 5).resultado, { usouAjuda: true })
     expect(quase.text()).not.toContain('Feito com ajuda na tela.')
+  })
+})
+
+describe('ResultadoTeste no módulo que pede dias diferentes (H14)', () => {
+  const MODULO3 = CTX.etapas[2]!
+  const carimbos = (wrapper: Tela) =>
+    wrapper.findAll('.carimbos li').map((li) => li.text().replace(/\s+/g, ' '))
+  const botoes = (wrapper: Tela) => wrapper.findAll('.passo .botoes > *').map((b) => b.text())
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 22) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('passou hoje: carimba o dia, diz quando volta a contar e por quê', async () => {
+    const wrapper = montar(testar(estadoTreinado(2)).resultado, { modulo: MODULO3 })
+    expect(wrapper.get('.topo').text()).toContain('O dia de hoje já contou: 1 de 2 dias.')
+    expect(carimbos(wrapper)).toEqual(['Dia 1: 23/12, feito', 'Dia 2: amanhã'])
+    expect(wrapper.get('.passo').text()).toContain('Próximo teste: amanhã, a partir das 4h')
+    expect(wrapper.get('.passo').text()).toContain('uma noite de sono no meio')
+  })
+
+  it('o botão roxo é treinar, e outro teste continua a um clique: nada é bloqueado', async () => {
+    const wrapper = montar(testar(estadoTreinado(2)).resultado, { modulo: MODULO3 })
+    expect(principais(wrapper)).toEqual(['Treinar mais um pouco'])
+    expect(links(wrapper)[0]).toEqual(['Treinar mais um pouco', { name: 'treino' }])
+    expect(botoes(wrapper)).toEqual([
+      'Treinar mais um pouco',
+      'Fazer outro teste mesmo assim',
+      'Voltar pra Jornada',
+    ])
+    await wrapper.get('.passo button').trigger('click')
+    expect(wrapper.emitted('outroTeste')).toHaveLength(1)
+  })
+
+  it('passou de novo no mesmo dia: continua 1 de 2 dias', () => {
+    const { resultado } = testar(testar(estadoTreinado(2)).estado)
+    const wrapper = montar(resultado, { modulo: MODULO3 })
+    expect(wrapper.get('.topo').text()).toContain('1 de 2 dias')
+    expect(wrapper.findAll('.carimbos .feito')).toHaveLength(1)
+  })
+
+  it('reprovou no teste extra: o que já passou hoje continua valendo', () => {
+    const { resultado } = testar(testar(estadoTreinado(2)).estado, 5)
+    const wrapper = montar(resultado, { modulo: MODULO3 })
+    expect(wrapper.get('.topo').text()).toContain('o teste que você já passou hoje continua')
+    expect(wrapper.get('.caminho').text()).toContain('o próximo que conta é amanhã')
+    expect(wrapper.find('.carimbos').exists()).toBe(false)
+  })
+
+  it('fechou o módulo com um teste extra no caminho: fala dos testes que ele pede', () => {
+    const extra = testar(testar(estadoTreinado(2)).estado).estado
+    const { resultado } = registrarSessao(CTX, extra, digitar(TEXTO), '2026-12-24')
+    const wrapper = montar(resultado, { modulo: MODULO3 })
+    expect(wrapper.get('.topo').text()).toContain('Fechou os 2 testes que o módulo pede.')
+    expect(wrapper.findAll('.carimbos .feito')).toHaveLength(2)
+  })
+
+  it('módulo de um dia só não tem carimbo', () => {
+    expect(
+      montar(testar(estadoTreinado(0)).resultado)
+        .find('.carimbos')
+        .exists(),
+    ).toBe(false)
   })
 })

@@ -15,6 +15,7 @@ beforeEach(() => {
   usarApiDeMentira()
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -171,7 +172,7 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     ])
   })
 
-  it('módulo que pede dias diferentes: conta os dias, e nunca mostra "3 de 2"', async () => {
+  it('módulo que pede dias diferentes: carimba os dias, e nunca mostra "3 de 2" (H14)', async () => {
     const aluno = estadoTreinado(2)
     aluno.etapas.integracao = {
       status: 'em_treino',
@@ -179,9 +180,26 @@ describe('JornadaView: o próximo passo (H12a)', () => {
       dominadaEm: null,
       revisao: null,
     }
-    const { modulo } = await montarJornada({ aulas: aulasFeitasAte(3), aluno })
-    expect(modulo(3).text()).toContain('2 de 2 testes aprovados · 1 de 2 dias')
-    expect(modulo(3).get('.trilho div').attributes('style')).toContain('width: 50%')
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 15) })
+    const { modulo, acoes } = await montarJornada({ aulas: aulasFeitasAte(3), aluno })
+    const carimbos = () =>
+      modulo(3)
+        .findAll('.carimbos li')
+        .map((li) => li.text().replace(/\s+/g, ' '))
+    expect(modulo(3).text()).toContain('2 de 2 testes aprovados')
+    expect(carimbos()).toEqual(['Dia 1: 22/12, feito', 'Dia 2: amanhã'])
+    expect(modulo(3).get('.espera').text()).toBe(
+      'O teste de hoje já contou. O próximo que conta é amanhã, a partir das 4h.',
+    )
+    expect(modulo(3).find('.trilho').exists()).toBe(false)
+    expect(acoes(3).map(([texto]) => texto)).toContain('Fazer o teste') // nada é bloqueado
+
+    // Deixou a Jornada aberta e voltou para a aba no dia seguinte
+    vi.setSystemTime(new Date(2026, 11, 23, 9))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(carimbos()).toEqual(['Dia 1: 22/12, feito', 'Dia 2: hoje'])
+    expect(modulo(3).find('.espera').exists()).toBe(false)
   })
 
   it('linha central dominada: comemora e o botão roxo é continuar treinando', async () => {

@@ -5,6 +5,7 @@
 // diferentes (RN15). O módulo com revisão entra na escada 1-3-7-14-30-60 dias
 // e depois na manutenção a cada 90 dias.
 
+import type { Etapa } from '@/api/etapas'
 import { analisarSessao } from './analise'
 import { classificarTecla } from './dominio'
 import { etapaNoIndice, registroDaEtapa, teclasAte } from './estado'
@@ -19,6 +20,7 @@ import type {
   EstadoAluno,
   Evento,
   Motivo,
+  ProgressoEtapa,
   ResultadoRevisao,
   ResultadoSessao,
   RevisaoPendente,
@@ -85,6 +87,32 @@ export function motivosParaNaoQualificar(
 }
 
 /**
+ * RN15: quanto falta para fechar o módulo, com X testes aprovados em pelo menos Y dias
+ * diferentes.
+ * @param aprovados um dia por teste aprovado (sessoesQualificadas)
+ * @param hoje o dia do aluno (use diaDoAluno)
+ */
+export function avancoDaEtapa(
+  etapa: Etapa,
+  aprovados: readonly Dia[],
+  hoje: Dia,
+): ProgressoEtapa & { fechou: boolean } {
+  const diasAprovados = [...new Set(aprovados)].sort()
+  const faltamTestes = etapa.sessoesNecessarias - aprovados.length
+  const faltamDias = etapa.diasNecessarios - diasAprovados.length
+  return {
+    testes: aprovados.length,
+    testesNecessarios: etapa.sessoesNecessarias,
+    dias: diasAprovados.length,
+    diasNecessarios: etapa.diasNecessarios,
+    diasAprovados,
+    // Cada dia que falta já traz pelo menos um teste. Se eles bastam, outro hoje não adianta
+    esperaOutroDia: faltamDias > 0 && faltamTestes <= faltamDias && diasAprovados.includes(hoje),
+    fechou: faltamTestes <= 0 && faltamDias <= 0,
+  }
+}
+
+/**
  * Registra uma sessão do módulo atual. Devolve o estado novo e o resultado;
  * o estado que chegou não muda.
  * @param dia o dia do aluno, 'AAAA-MM-DD' (use diaDoAluno)
@@ -125,12 +153,8 @@ export function registrarSessao(
   const registro = registroDaEtapa(novo, etapa.id)
   if (qualificou) registro.sessoesQualificadas.push(dia)
 
-  const testes = registro.sessoesQualificadas.length
-  const dias = new Set(registro.sessoesQualificadas).size
-
-  // RN15: X testes aprovados, espalhados em pelo menos Y dias diferentes
-  let avancou = false
-  if (testes >= etapa.sessoesNecessarias && dias >= etapa.diasNecessarios) {
+  const { fechou: avancou, ...progresso } = avancoDaEtapa(etapa, registro.sessoesQualificadas, dia)
+  if (avancou) {
     registro.status = 'dominada'
     registro.dominadaEm = dia
     if (etapa.revisar)
@@ -138,7 +162,6 @@ export function registrarSessao(
     novo.etapaAtual++
     const proxima = ctx.etapas[novo.etapaAtual]
     if (proxima) registroDaEtapa(novo, proxima.id)
-    avancou = true
   }
 
   const resultado: ResultadoSessao = {
@@ -149,12 +172,7 @@ export function registrarSessao(
     qualificou,
     motivos,
     avancou,
-    progresso: {
-      testes,
-      testesNecessarios: etapa.sessoesNecessarias,
-      dias,
-      diasNecessarios: etapa.diasNecessarios,
-    },
+    progresso,
   }
   return { estado: novo, resultado }
 }

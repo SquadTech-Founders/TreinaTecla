@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { montarNaRota } from '@/__tests__/montar'
-import { AULA_FEITA, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
+import { AULA_FEITA, aulasFeitasAte, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import { estadoTreinado, ETAPAS } from '@/motor/__tests__/dados'
 import { CHAVE_TECLADO } from '@/stores/teclado'
@@ -96,3 +96,27 @@ it(
     expect(jornada.findAll('.modulo.dominada')).toHaveLength(5)
   },
 )
+
+it('critério da H14: o módulo 5 só fecha com testes em 3 dias diferentes', async () => {
+  salvarProgresso({ aulas: aulasFeitasAte(5), aluno: estadoTreinado(4) })
+  async function testar() {
+    const teste = await abrir(TesteView, '/teste')
+    if (teste.find('.caixa-aviso').exists()) await clicar(teste, '.acoes button')
+    await digitar(teste)
+    expect(teste.find('.faltou').exists()).toBe(false)
+    teste.unmount()
+  }
+  const dias = () => new Set(aluno().etapas.linha_central?.sessoesQualificadas).size
+
+  for (let i = 0; i < 3; i++) await testar() // 28/12, às 10h
+  expect([aluno().etapaAtual, dias()]).toEqual([4, 1])
+  vi.setSystemTime(new Date(2026, 11, 29, 3, 30)) // ainda é o dia 28: o dia vira às 4h (RN16)
+  await testar()
+  expect([aluno().etapaAtual, dias()]).toEqual([4, 1])
+  vi.setSystemTime(new Date(2026, 11, 29, 4, 30))
+  await testar()
+  expect([aluno().etapaAtual, dias()]).toEqual([4, 2])
+  vi.setSystemTime(new Date(2027, 0, 2, 10)) // pulou uns dias: não precisam ser seguidos
+  await testar()
+  expect([aluno().etapaAtual, dias()]).toEqual([5, 3])
+})

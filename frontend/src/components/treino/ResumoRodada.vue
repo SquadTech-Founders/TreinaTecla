@@ -11,8 +11,13 @@ import type { ConfigMotor, ResultadoSessao } from '@/motor'
 defineProps<{
   resultado: ResultadoSessao
   config: ConfigMotor
-  /** Mostra o caminho para o teste. 'pronto': todas as teclas já chegaram na meta. */
-  teste?: 'liberado' | 'pronto'
+  /**
+   * Mostra o caminho para o teste. 'pronto': todas as teclas já chegaram na meta. 'espera': o
+   * teste de hoje já contou, então o próximo passo é treinar.
+   */
+  teste?: 'liberado' | 'pronto' | 'espera'
+  /** Com 'espera': quando um teste volta a contar ("amanhã, a partir das 4h"). */
+  proximoDia?: string
 }>()
 const emit = defineEmits<{ maisUma: [] }>()
 
@@ -53,6 +58,9 @@ onMounted(() => titulo.value?.focus())
     </dl>
     <TeclaPorTecla :resultado="resultado" :config="config" />
     <p v-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
+    <p v-else-if="teste === 'espera'" class="espera">
+      O teste de hoje já contou. O próximo que conta é {{ proximoDia }}.
+    </p>
     <!-- Só um botão roxo: o próximo passo que faz mais sentido -->
     <div class="botoes">
       <BotaoAcao
@@ -122,6 +130,11 @@ dd {
   margin: 0;
   color: var(--sucesso);
   font-weight: 700;
+}
+
+.espera {
+  margin: 0;
+  color: var(--texto2);
 }
 
 .botoes {
