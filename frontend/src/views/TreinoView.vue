@@ -32,6 +32,7 @@ import {
   diaDoAluno,
   gerarExercicio,
   nivelDeAjuda,
+  revisoesPendentes,
   teclasAte,
   teclasInstaveis,
   type Conteudo,
@@ -99,6 +100,13 @@ const teste = computed(() => {
   if (avancoDaEtapa(etapa.value, aprovados, hoje).esperaOutroDia) return 'espera'
   const instaveis = teclasInstaveis(ctx.value, progresso.aluno, indice.value)
   return instaveis.length === 0 ? 'pronto' : 'liberado'
+})
+
+/** O módulo tem revisão esperando: no fim da rodada, o próximo passo é ela. */
+const revisao = computed(() => {
+  const hoje = diaDoAluno(ctx.value, agora.value)
+  const pendentes = revisoesPendentes(ctx.value, progresso.aluno, hoje)
+  return pendentes.some((p) => p.indice === indice.value) ? etapa.value?.modulo : undefined
 })
 
 /** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
@@ -185,6 +193,7 @@ function terminarRodada(todos: readonly Evento[]) {
           :resultado="resultado"
           :config="ctx.config"
           :teste="teste === 'bloqueado' ? undefined : teste"
+          :revisao="revisao"
           :proximo-dia="proximoDia(ctx, agora)"
           @mais-uma="novaRodada"
         />

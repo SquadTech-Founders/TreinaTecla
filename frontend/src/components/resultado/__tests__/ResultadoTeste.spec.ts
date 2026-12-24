@@ -139,6 +139,9 @@ describe('ResultadoTeste', () => {
     expect(wrapper.get('h2').text()).toContain('Linha central dominada!')
     expect(wrapper.get('.topo').text()).toContain('3 testes aprovados, em 3 dias diferentes e sem')
     expect(wrapper.find('.confete').exists()).toBe(true)
+    expect(wrapper.get('.passo').text()).toMatch(
+      /A primeira é (hoje|amanhã), a partir das 4h, e leva uns 2 minutos\./,
+    )
     expect(wrapper.findAll('.carimbos .feito')).toHaveLength(3)
     expect(principais(wrapper)).toEqual(['Continuar treinando'])
     expect(links(wrapper)).toEqual([

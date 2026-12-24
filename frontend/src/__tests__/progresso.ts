@@ -1,5 +1,7 @@
 // Ajudante dos testes: grava e lê o progresso do convidado no localStorage, no formato
 // de verdade (progresso/formato.ts), como se o aluno já tivesse usado o app antes.
+import type { Revisao } from '@/motor'
+import { estadoTreinado } from '@/motor/__tests__/dados'
 import {
   CHAVE_PROGRESSO,
   lerProgresso,
@@ -38,6 +40,18 @@ export const AULA_FEITA: Record<string, AulaSalva> = {
 export function aulasFeitasAte(modulo: number): Record<string, AulaSalva> {
   const ids = ['asdf', 'jklc', 'integracao', 'gh', 'linha_central'].slice(0, modulo)
   return Object.fromEntries(ids.map((id) => [id, { partesFeitas: 9, concluida: true }]))
+}
+
+/** Quem dominou a linha central, com a revisão do módulo 5 neste ponto da escada. */
+export function comRevisao(revisao: Revisao): Pick<ProgressoSalvo, 'aulas' | 'aluno'> {
+  const aluno = estadoTreinado(5)
+  aluno.etapas.linha_central = {
+    status: 'dominada',
+    sessoesQualificadas: ['2026-12-01', '2026-12-02', '2026-12-03'],
+    dominadaEm: '2026-12-03',
+    revisao,
+  }
+  return { aulas: aulasFeitasAte(5), aluno }
 }
 
 /** Um teste do módulo 1 que não passou. */

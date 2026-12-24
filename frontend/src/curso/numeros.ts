@@ -1,8 +1,16 @@
-// Os quatro números do teste, cada um com a sua meta e se passou. A tela de resultado mostra
-// os cartões e, para quem não passou, a frase do que deu certo.
+// Os quatro números do teste (ou da revisão), cada um com a sua meta e se passou. A tela de
+// resultado mostra os cartões e, para quem não passou, a frase do que deu certo.
 import type { Etapa } from '@/api/etapas'
 import { formatarPpm, formatarPrecisaoExata, formatarTravadas } from '@/formatos'
-import type { ConfigMotor, Motivo, ResultadoSessao } from '@/motor'
+import {
+  metaPpmDaRevisao,
+  type ConfigMotor,
+  type ContextoMotor,
+  type DadosSessao,
+  type Motivo,
+  type ResultadoRevisao,
+  type ResultadoSessao,
+} from '@/motor'
 
 export interface NumeroDoTeste {
   nome: string
@@ -19,37 +27,68 @@ export function numerosDoTeste(
   etapa: Etapa,
   config: ConfigMotor,
 ): NumeroDoTeste[] {
+  return numeros(resultado, {
+    precisao: etapa.precisaoMin,
+    ppm: etapa.metaPpm,
+    travadas: config.MAX_HESITACAO,
+    caracteres: config.MIN_CARACTERES_TESTE,
+  })
+}
+
+/** Os números da revisão: metas mais leves, e travada não reprova (doc 01, seção 9). */
+export function numerosDaRevisao(
+  resultado: ResultadoRevisao,
+  etapa: Etapa,
+  ctx: ContextoMotor,
+): NumeroDoTeste[] {
+  return numeros(resultado, {
+    precisao: ctx.config.PRECISAO_REVISAO,
+    ppm: metaPpmDaRevisao(ctx, etapa),
+    travadas: null,
+    caracteres: ctx.config.MIN_CARACTERES_REVISAO,
+  })
+}
+
+/** ppm 0 e travadas null = não cobra. */
+interface Metas {
+  precisao: number
+  ppm: number
+  travadas: number | null
+  caracteres: number
+}
+
+function numeros(resultado: DadosSessao & { motivos: Motivo[] }, metas: Metas): NumeroDoTeste[] {
   // Quem decide é o motor: aqui só se pergunta se ele reclamou daquele número
   const passou = (tipo: Motivo['tipo']) => !resultado.motivos.some((m) => m.tipo === tipo)
   const precisao = formatarPrecisaoExata(resultado.precisao)
-  const ppm = formatarPpm(etapa.metaPpm > 0 ? Math.floor(resultado.ppm) : resultado.ppm)
+  const ppm = formatarPpm(metas.ppm > 0 ? Math.floor(resultado.ppm) : resultado.ppm)
   const travadas = formatarTravadas(resultado.taxaHesitacao)
   return [
     {
       nome: 'Precisão',
       valor: precisao,
-      meta: `meta ${formatarPrecisaoExata(etapa.precisaoMin)}`,
+      meta: `meta ${formatarPrecisaoExata(metas.precisao)}`,
       passou: passou('precisao'),
       naFrase: `precisão (${precisao})`,
     },
     {
       nome: 'Velocidade',
       valor: ppm,
-      meta: etapa.metaPpm > 0 ? `meta ${formatarPpm(etapa.metaPpm)}` : null,
+      meta: metas.ppm > 0 ? `meta ${formatarPpm(metas.ppm)}` : null,
       passou: passou('velocidade'),
       naFrase: `velocidade (${ppm})`,
     },
     {
       nome: 'Travadas',
       valor: travadas,
-      meta: `máx. ${formatarPrecisaoExata(config.MAX_HESITACAO)}`,
+      meta: metas.travadas === null ? null : `máx. ${formatarPrecisaoExata(metas.travadas)}`,
       passou: passou('travadas'),
       naFrase: `travadas (${travadas})`,
     },
     {
       nome: 'Caracteres',
       valor: String(resultado.caracteres),
-      meta: `mín. ${config.MIN_CARACTERES_TESTE}`,
+      meta: `mín. ${metas.caracteres}`,
       passou: passou('teste_curto'),
       naFrase: `tamanho (${resultado.caracteres} caracteres)`,
     },

@@ -123,7 +123,7 @@ describe('a ajuda vai sumindo', () => {
     expect(wrapper.get('button').text()).toBe('Preciso de ajuda')
     await wrapper.get('button').trigger('click')
     expect(wrapper.emitted('pediu')).toHaveLength(1)
-    expect(dica()).toBe('Tá na mão: ele fica aqui até o fim do teste.')
+    expect(dica()).toBe('Tá na mão: ele fica aqui até o fim.')
   })
 
   it('nível 4: só o texto, até errar seguido a mesma tecla', () => {

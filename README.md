@@ -192,7 +192,8 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 - **Módulo sem aula escrita não abre.** Os 5 da linha central têm. Quando o M7 trouxer o módulo 6,
   ele aparece como "Chegou a vez dele!" até a aula ficar pronta.
 - **Dominou o módulo 5:** o resultado vira festa, e a Jornada mostra "Linha central dominada!" com
-  **Continuar treinando**, agora só com o texto (nível 5).
+  **Continuar treinando**, agora só com o texto (nível 5). A partir daí ele entra nas
+  [revisões](#revisões-espaçadas-revisao).
 
 #### Conferir à mão (critério da H12a)
 
@@ -253,7 +254,7 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
    const tecla = { tentativas: 500, acertos: 495, precisao: 0.99, tempoMs: 300, consolidadaEm: null }
    localStorage.setItem('treinatecla.teclado', 'abnt2')
    localStorage.setItem('treinatecla.progresso', JSON.stringify({
-     versao: 3,
+     versao: 4,
      comeco: { papoRetoVisto: true, modulo0Concluido: true },
      aulas: Object.fromEntries(ids.slice(0, indice).map((id) => [id, { partesFeitas: 9, concluida: true }])),
      aluno: {
@@ -269,6 +270,65 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 
    Com `4`, faltam a aula do módulo 5 e um teste (97%, 15 PPM, sem pedir ajuda) para ver a festa.
    Com `5`, a Jornada já abre com a linha central dominada.
+
+### Revisões espaçadas (`/revisao`)
+
+A mão esquece o que não usa. Por isso, o módulo com `revisar` ligado no banco (hoje, só o 5) entra
+numa escada depois de dominado: revisão em 1, 3, 7, 14, 30 e 60 dias e, depois, manutenção a cada 90
+(`INTERVALOS_REVISAO` e `MANUTENCAO_DIAS`).
+
+- **No topo da Jornada (RN19):** a escada fica sempre à vista, com um carimbo por degrau. No dia da
+  revisão, o cartão ganha destaque e o único botão roxo da tela. Atrasou? Vale do mesmo jeito. Nada
+  fica trancado por causa dela.
+- **Curta:** uma rodada de 30 itens, uns 2 minutos, com o mesmo gerador do treino. Ela puxa as teclas
+  mais fracas e garante um mínimo de cada uma.
+- **O que ela pede:** 95% de precisão, 13 PPM (85% da meta do módulo, arredondados para cima) e 120
+  caracteres. Travada não reprova.
+- **Um degrau por vez, para cima e para baixo** (`registrarRevisao`, no motor):
+
+  | O que aconteceu | A escada | E agora |
+  |---|---|---|
+  | Passou | Sobe um degrau | A próxima fica mais longe |
+  | Não passou | Desce um degrau | Uma rodada de treino, e a revisão libera de novo, no mesmo dia |
+  | Passou depois de não passar | Recupera um degrau | Uma falha e um acerto deixam tudo onde estava |
+  | Pediu ajuda | Não mexe | Foi prática: a revisão continua esperando |
+
+  No primeiro degrau não há de onde cair: quem falha e passa em seguida revisa de novo no dia seguinte.
+- **Teclas consolidadas:** quem passa nas revisões de 1, 3 e 7 dias consolida as teclas que
+  estiverem estáveis (`NIVEL_REVISAO_CONSOLIDA`).
+- **Sem teclado na tela,** com o botão **Preciso de ajuda** (nível 3, `AJUDA_NA_REVISAO`).
+
+| Arquivo | O que faz |
+|---|---|
+| `src/motor/progressao.ts` | A regra: `registrarRevisao`, `degrauDaRevisao` e `revisoesPendentes` |
+| `src/curso/revisao.ts` | O que a tela diz: os carimbos e a data da próxima |
+| `src/components/jornada/CartaoRevisao.vue` | O cartão do topo da Jornada |
+| `src/views/RevisaoView.vue` | A tela da revisão |
+| `src/components/resultado/ResultadoRevisao.vue` | O resultado e o próximo passo |
+
+#### Conferir à mão (critério da H15)
+
+1. Numa **janela anônima**, use o atalho da H12b (logo acima) com `indice = 5`. Antes de recarregar,
+   cole também este, que põe a revisão de 7 dias para hoje:
+
+   ```js
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   salvo.aluno.etapas.linha_central = {
+     status: 'dominada',
+     sessoesQualificadas: ['2026-12-01', '2026-12-02', '2026-12-03'],
+     dominadaEm: '2026-12-03',
+     revisao: { nivel: 2, proxima: '2026-12-14', falhas: 0 },
+   }
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+2. Recarregue: a revisão é a primeira coisa da Jornada, com dois carimbos feitos e "7 dias: hoje".
+3. Clique em **Fazer a revisão** e erre de propósito, umas dez vezes. O resultado diz o que faltou, e
+   sobra um carimbo só.
+4. **Começar pelo treino** e termine a rodada. O botão roxo vira **Fazer a revisão**.
+5. Passe: o carimbo volta, e a próxima fica para daqui a 7 dias.
+6. Para ver a prática, cole de novo o trecho do passo 1, recarregue e clique em **Preciso de ajuda**
+   no meio da revisão. No fim, a escada continua igual.
 
 ### Resultado do teste
 
@@ -473,7 +533,7 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
 
   ```json
   {
-    "versao": 3,
+    "versao": 4,
     "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
     "aulas": { "asdf": { "partesFeitas": 9, "concluida": true } },
     "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
@@ -497,7 +557,8 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
   `versao`, e o app ganha a conversão da versão anterior para a nova. Um app mais velho que
   encontra uma versão mais nova (outra aba com o app já atualizado) não grava por cima e pede
   para recarregar a página. As versões antigas viram a atual sozinhas, sem perder nada: a 2 (H12a)
-  trouxe o `aulas`, e a 3 (H13), o `dedoCerto`.
+  trouxe o `aulas`, a 3 (H13), o `dedoCerto`, e a 4 (H15), as falhas da revisão e a sessão do tipo
+  `revisao`.
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -879,6 +940,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
+| Curso | `RevisaoView.spec.ts`, `revisao.spec.ts` (`curso/`) | A revisão vencida no topo da Jornada (critério da H15); passar, não passar, treinar e recuperar o degrau; com ajuda vira prática; a manutenção; feita ou apagada em outra aba |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
 | Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
@@ -905,7 +967,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
 | Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35) |
-| Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção |
+| Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção, um degrau por vez para cima e para baixo |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
 | Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor |
 | Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas; níveis de ajuda; dia do aluno |

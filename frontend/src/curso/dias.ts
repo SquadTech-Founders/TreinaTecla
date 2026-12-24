@@ -18,12 +18,20 @@ export function proximoDia(ctx: ContextoMotor, agora: Date): string {
   return `${dia}, a partir das ${ctx.config.HORA_VIRADA_DIA}h`
 }
 
-/** Um carimbo por dia que o módulo pede. */
+/** O mesmo, curto, para caber no carimbo: "amanhã". De madrugada, "às 4h". */
+export function proximoDiaCurto(ctx: ContextoMotor, agora: Date): string {
+  return viraHoje(ctx, agora) ? `às ${ctx.config.HORA_VIRADA_DIA}h` : 'amanhã'
+}
+
+/** Um carimbo por dia que o módulo pede, ou por degrau da escada de revisões. */
 export interface Carimbo {
-  numero: number
+  /** "Dia 1", "7 dias" */
+  titulo: string
   feito: boolean
+  /** O degrau da vez, na escada de revisões. */
+  atual?: boolean
   /** O dia que já contou ("28/12") ou quando dá para ganhar este ("hoje", "amanhã", "falta"). */
-  quando: string
+  quando?: string
 }
 
 export function carimbosDosDias(
@@ -33,12 +41,12 @@ export function carimbosDosDias(
 ): Carimbo[] {
   const { diasAprovados, diasNecessarios } = progresso
   const hojeJaContou = diasAprovados.includes(diaDoAluno(ctx, agora))
-  const amanha = viraHoje(ctx, agora) ? `às ${ctx.config.HORA_VIRADA_DIA}h` : 'amanhã'
   return Array.from({ length: diasNecessarios }, (_, i) => {
+    const titulo = `Dia ${i + 1}`
     const dia = diasAprovados[i]
-    if (dia) return { numero: i + 1, feito: true, quando: formatarDia(dia) }
+    if (dia) return { titulo, feito: true, quando: formatarDia(dia) }
     const proximo = i === diasAprovados.length
-    const quando = !proximo ? 'falta' : hojeJaContou ? amanha : 'hoje'
-    return { numero: i + 1, feito: false, quando }
+    const quando = !proximo ? 'falta' : hojeJaContou ? proximoDiaCurto(ctx, agora) : 'hoje'
+    return { titulo, feito: false, quando }
   })
 }

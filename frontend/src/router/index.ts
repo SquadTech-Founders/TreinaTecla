@@ -14,7 +14,7 @@ declare module 'vue-router' {
     titulo: string
     /**
      * 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples.
-     * 'treino': aula e treino. A tela traz o próprio cabeçalho, sem menu para não distrair.
+     * 'treino': aula, treino, teste e revisão. A tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
     /**
@@ -39,6 +39,7 @@ const Modulo0View = () => import('@/views/Modulo0View.vue')
 const AulaView = () => import('@/views/AulaView.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
 const TesteView = () => import('@/views/TesteView.vue')
+const RevisaoView = () => import('@/views/RevisaoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -125,7 +126,8 @@ export const rotas: RouteRecordRaw[] = [
     meta: { titulo: 'Configurações', area: 'app' },
   },
 
-  // Aula, treino e teste. Sem a aula do módulo feita, o treino e o teste mandam para ela
+  // Aula, treino, teste e revisão. Sem a aula do módulo feita, o treino e o teste mandam para
+  // ela; sem revisão vencida, a revisão manda para a Jornada
   {
     path: '/modulo-0',
     name: 'modulo-0',
@@ -149,6 +151,12 @@ export const rotas: RouteRecordRaw[] = [
     name: 'teste',
     component: TesteView,
     meta: { titulo: 'Teste', area: 'treino', precisaTeclado: 'conferido' },
+  },
+  {
+    path: '/revisao',
+    name: 'revisao',
+    component: RevisaoView,
+    meta: { titulo: 'Revisão', area: 'treino', precisaTeclado: 'conferido' },
   },
 
   // Qualquer outro endereço

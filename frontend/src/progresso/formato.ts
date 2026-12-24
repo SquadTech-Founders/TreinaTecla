@@ -20,12 +20,13 @@
 //   versão 1 (H17)   comeco, aluno e sessoes
 //   versão 2 (H12a)  entrou o aulas
 //   versão 3 (H13)   entrou o dedoCerto em cada sessão
+//   versão 4 (H15)   entraram as falhas da revisão e a sessão do tipo 'revisao'
 import {
   criarEstado,
+  type DadosSessao,
   type Dia,
   type EstadoAluno,
   type NivelAjuda,
-  type ResultadoSessao,
   type TipoSessao,
 } from '@/motor'
 
@@ -42,7 +43,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 3
+export const VERSAO_PROGRESSO = 4
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -70,7 +71,7 @@ export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
  * por tecla (RN20): só os números da sessão.
  */
 export interface SessaoSalva {
-  tipo: TipoSessao
+  tipo: TipoSessao | 'revisao'
   /** Módulo da sessão. null = linha central já concluída. */
   etapaId: string | null
   /** Quando começou, em UTC. Aproximado: o fim menos a duração ativa. */
@@ -78,6 +79,7 @@ export interface SessaoSalva {
   /** O dia do aluno (RN16): vira às 4h. */
   dia: Dia
   nivelAjuda: NivelAjuda
+  /** Na revisão, true = foi só prática. */
   usouAjuda: boolean
   caracteres: number
   acertos: number
@@ -89,8 +91,9 @@ export interface SessaoSalva {
   taxaHesitacao: number
   /** Duração ativa, em milissegundos inteiros (cada pausa conta no máximo PAUSA_MS). */
   duracaoMs: number
+  /** Teste aprovado ou revisão em que passou. */
   qualificou: boolean
-  /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou é treino. */
+  /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou não é teste. */
   dedoCerto: RespostaDedo | null
 }
 
@@ -137,7 +140,7 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao2(daVersao1(lido))
+  const dados = daVersao3(daVersao2(daVersao1(lido)))
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -176,6 +179,22 @@ function daVersao2(dados: Objeto): Objeto {
   return { ...dados, versao: 3, sessoes }
 }
 
+/** Versão 3 → 4: ninguém falhou numa revisão, porque a tela dela ainda não existia. */
+function daVersao3(dados: Objeto): Objeto {
+  if (dados.versao !== 3) return dados
+  const { aluno } = dados
+  if (!ehObjeto(aluno) || !ehObjeto(aluno.etapas)) return { ...dados, versao: 4 }
+  const etapas = Object.fromEntries(
+    Object.entries(aluno.etapas).map(([id, registro]) => [
+      id,
+      ehObjeto(registro) && ehObjeto(registro.revisao)
+        ? { ...registro, revisao: { ...registro.revisao, falhas: 0 } }
+        : registro,
+    ]),
+  )
+  return { ...dados, versao: 4, aluno: { ...aluno, etapas } }
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -192,7 +211,7 @@ export function deChavesAntigas(
 
 /** O resumo de uma sessão que acabou de terminar, pronto para salvar. */
 export function resumirSessao(
-  resultado: ResultadoSessao,
+  resultado: DadosSessao & Pick<SessaoSalva, 'tipo' | 'etapaId' | 'qualificou'>,
   extras: { fim: Date; dia: Dia; nivelAjuda: NivelAjuda; usouAjuda: boolean },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
@@ -307,13 +326,15 @@ function ehRegistroEtapa(valor: unknown): boolean {
 }
 
 function ehRevisao(valor: unknown): boolean {
-  return ehObjeto(valor) && ehInteiro(valor.nivel) && ehDia(valor.proxima)
+  return (
+    ehObjeto(valor) && ehInteiro(valor.nivel) && ehDia(valor.proxima) && ehInteiro(valor.falhas)
+  )
 }
 
 function ehSessao(valor: unknown): valor is SessaoSalva {
   return (
     ehObjeto(valor) &&
-    (valor.tipo === 'treino' || valor.tipo === 'teste') &&
+    (valor.tipo === 'treino' || valor.tipo === 'teste' || valor.tipo === 'revisao') &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
     typeof valor.iniciadaEm === 'string' &&
     !Number.isNaN(Date.parse(valor.iniciadaEm)) &&
