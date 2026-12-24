@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { mapaDeCalor } from '../dominio'
 import {
   avancoDaEtapa,
+  degrauDaRevisao,
+  metaPpmDaRevisao,
   motivosParaNaoQualificar,
   registrarRevisao,
   registrarSessao,
@@ -94,6 +96,7 @@ describe('registrarSessao', () => {
     expect(terceiro.estado.etapas.linha_central?.revisao).toEqual({
       nivel: 0,
       proxima: somarDias(HOJE, 3), // primeira revisão no dia seguinte
+      falhas: 0,
     })
   })
 
@@ -195,13 +198,13 @@ describe('motivosParaNaoQualificar', () => {
 
 describe('revisões espaçadas', () => {
   /** Aluno com a linha central concluída e a revisão do módulo 5 no degrau dado. */
-  function comRevisao(nivel: number, proxima: Dia): EstadoAluno {
+  function comRevisao(nivel: number, proxima: Dia, falhas = 0): EstadoAluno {
     const estado = estadoTreinado(5)
     estado.etapas.linha_central = {
       status: 'dominada',
       sessoesQualificadas: ['2026-12-01', '2026-12-02', '2026-12-03'],
       dominadaEm: '2026-12-03',
-      revisao: { nivel, proxima },
+      revisao: { nivel, proxima, falhas },
     }
     return estado
   }
@@ -231,14 +234,98 @@ describe('revisões espaçadas', () => {
       [4, 30, false],
       [5, 60, false],
       [6, 90, true],
-      [7, 90, true],
+      [6, 90, true], // a escada acabou: fica na manutenção
     ])
   })
 
-  it('não passou: volta ao degrau 0, com revisão no dia seguinte', () => {
-    const curto = digitar('asdf '.repeat(20)) // 100 caracteres: a revisão pede 120
-    const { resultado } = registrarRevisao(CTX, comRevisao(4, HOJE), 4, curto, HOJE)
-    expect(resultado).toMatchObject({ passou: false, nivel: 0, proxima: somarDias(HOJE, 1) })
+  const CURTO = digitar('asdf '.repeat(20)) // 100 caracteres: a revisão pede 120
+
+  /** Faz as revisões uma atrás da outra, no mesmo dia. Devolve o degrau depois de cada uma. */
+  function emSeguida(nivel: number, tentativas: ('passa' | 'falha')[]) {
+    let estado = comRevisao(nivel, HOJE)
+    const resultados = tentativas.map((tentativa) => {
+      const eventos = tentativa === 'passa' ? PERFEITO : CURTO
+      const registro = registrarRevisao(CTX, estado, 4, eventos, HOJE)
+      estado = registro.estado
+      return registro.resultado
+    })
+    return { estado, resultados, niveis: resultados.map((r) => r.nivel) }
+  }
+
+  it('não passou: desce um degrau só, e a revisão continua esperando', () => {
+    const { estado, resultados } = emSeguida(4, ['falha'])
+    expect(resultados[0]).toMatchObject({
+      conta: true,
+      passou: false,
+      nivelAntes: 4,
+      nivel: 3,
+      proxima: HOJE,
+      motivos: [{ tipo: 'teste_curto', caracteres: 100, minimo: 120 }],
+    })
+    expect(degrauDaRevisao(estado.etapas.linha_central!.revisao!)).toBe(3)
+    expect(revisoesPendentes(CTX, estado, HOJE)).toHaveLength(1)
+  })
+
+  it('falhou e passou em seguida: recupera o degrau, sem subir além dele', () => {
+    const { resultados } = emSeguida(4, ['falha', 'passa'])
+    expect(resultados[1]).toMatchObject({
+      passou: true,
+      recuperou: true,
+      nivelAntes: 3,
+      nivel: 4,
+      proxima: somarDias(HOJE, 30),
+    })
+    expect(emSeguida(4, ['passa']).resultados[0]).toMatchObject({ recuperou: false, nivel: 5 })
+  })
+
+  it('cada falha desce mais um; passar sobe um de cada vez', () => {
+    expect(emSeguida(4, ['falha', 'falha', 'passa']).niveis).toEqual([3, 2, 3])
+    expect(emSeguida(6, ['falha', 'passa']).niveis).toEqual([5, 6]) // na manutenção também
+  })
+
+  it('no primeiro degrau não há de onde cair: falhou e passou, revisa de novo amanhã', () => {
+    const { resultados } = emSeguida(0, ['falha', 'passa'])
+    expect(resultados.map((r) => r.nivel)).toEqual([0, 0])
+    expect(resultados[1]?.proxima).toBe(somarDias(HOJE, 1))
+    expect(emSeguida(1, ['falha', 'falha', 'falha', 'passa']).niveis).toEqual([0, 0, 0, 0])
+  })
+
+  it('pediu ajuda: é só prática, a escada não sobe nem desce, mas as médias mudam', () => {
+    const antes = comRevisao(4, HOJE, 1)
+    for (const eventos of [PERFEITO, CURTO]) {
+      const { estado, resultado } = registrarRevisao(CTX, antes, 4, eventos, HOJE, {
+        usouAjuda: true,
+      })
+      expect(resultado).toMatchObject({ conta: false, passou: false, motivos: [], nivel: 3 })
+      expect(estado.etapas).toEqual(antes.etapas)
+      expect(estado.unidades.a?.tentativas).toBeGreaterThan(500)
+    }
+  })
+
+  it('revisão que ainda não venceu também é só prática', () => {
+    const { resultado } = registrarRevisao(
+      CTX,
+      comRevisao(2, somarDias(HOJE, 1)),
+      4,
+      PERFEITO,
+      HOJE,
+    )
+    expect(resultado).toMatchObject({ conta: false, nivel: 2, proxima: somarDias(HOJE, 1) })
+  })
+
+  it('pede 95% e 85% da velocidade do módulo, para cima: 13 PPM no módulo 5', () => {
+    expect(metaPpmDaRevisao(CTX, CTX.etapas[4]!)).toBe(13)
+    const motivos = (intervalo: number) =>
+      registrarRevisao(CTX, comRevisao(2, HOJE), 4, digitar('asdf '.repeat(30), intervalo), HOJE)
+        .resultado.motivos
+    expect(motivos(900)).toEqual([]) // cerca de 13,4 PPM
+    expect(motivos(950)).toMatchObject([{ tipo: 'velocidade', meta: 13 }]) // cerca de 12,7
+
+    const comErros = PERFEITO.flatMap((evento, i) =>
+      i % 15 === 14 ? [{ ...evento, digitado: 'x', t: evento.t - 50 }, evento] : [evento],
+    )
+    const { resultado } = registrarRevisao(CTX, comRevisao(2, HOJE), 4, comErros, HOJE)
+    expect(resultado.motivos).toMatchObject([{ tipo: 'precisao', meta: 0.95 }])
   })
 
   it('no degrau 3 (passou nas revisões de 1, 3 e 7 dias), as teclas estáveis viram consolidadas', () => {

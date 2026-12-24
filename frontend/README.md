@@ -23,21 +23,21 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 |---|---|
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
-| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada, em qual o aluno treina e o módulo pedido no endereço), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números do teste, cada um com a meta), `dias.ts` (o que a tela diz nos módulos que pedem dias diferentes) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
+| `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada, em qual o aluno treina e o módulo pedido no endereço), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números do teste, cada um com a meta), `dias.ts` (o que a tela diz nos módulos que pedem dias diferentes), `revisao.ts` (os carimbos e a data das revisões) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`) e `vocabulario.ts` (`GET /api/vocabulario`) |
-| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CarimbosDias` (os dias que o módulo pede) |
+| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CarimbosDias` (os dias que o módulo pede e os degraus da escada de revisões) |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino` e `ResumoRodada` |
-| `components/resultado/` | `ResultadoTeste` (a tela de resultado do teste), `TeclaPorTecla` (também no fim do treino) e `PerguntaDedo` |
+| `components/resultado/` | `ResultadoTeste` e `ResultadoRevisao` (com o `resultado.css` em comum), `TeclaPorTecla` (também no fim do treino) e `PerguntaDedo` |
 | `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
-| `components/jornada/` | `CartaoModulo`: um módulo na Jornada |
+| `components/jornada/` | `CartaoModulo`: um módulo na Jornada. `CartaoRevisao`: a escada de revisões, no topo |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
 | `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
 | `components/` | `AvisoApi`: o aviso de API fora do ar |
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo), `useCurso` (busca os módulos e o vocabulário) e `useAgora` (a hora, atualizada quando a pessoa volta para a aba) |
-| `views/` | Uma tela por rota |
+| `views/` | Uma tela por rota. O `teste.css` é a moldura em comum do teste e da revisão |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
 | `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, aulas, estado do motor e o resumo de cada sessão) |
 | `formatos.ts` | Como os números aparecem na tela (precisão, travadas, PPM, tempo, dia) |
@@ -57,6 +57,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/aula` | Aula do módulo da vez; com `?modulo=1`, revê a de um já dominado | próprio, sem menu |
 | `/treino` | Treino do módulo da vez (linha corrida, com palavras reais); com `?modulo=1`, treina de novo um já dominado | próprio, sem menu |
 | `/teste` | Teste de conclusão do módulo: o único que aprova | próprio, sem menu |
+| `/revisao` | Revisão de um módulo dominado; sem nenhuma vencida, volta para a Jornada | próprio, sem menu |
 | `/jogos`, `/mapa-de-calor`, `/progresso`, `/missoes`, `/configuracoes` | Em construção | com o menu do app |
 | `/entrar`, `/sobre`, `/privacidade` | Em construção | público |
 | qualquer outro | Página não encontrada | público |

@@ -31,6 +31,8 @@ export { classificarTecla, mapaDeCalor } from './dominio'
 export { criarEstado, teclasAte } from './estado'
 export {
   avancoDaEtapa,
+  degrauDaRevisao,
+  metaPpmDaRevisao,
   motivosParaNaoQualificar,
   registrarRevisao,
   registrarSessao,

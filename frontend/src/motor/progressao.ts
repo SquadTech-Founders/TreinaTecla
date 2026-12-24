@@ -23,6 +23,7 @@ import type {
   ProgressoEtapa,
   ResultadoRevisao,
   ResultadoSessao,
+  Revisao,
   RevisaoPendente,
   TipoSessao,
 } from './tipos'
@@ -158,7 +159,11 @@ export function registrarSessao(
     registro.status = 'dominada'
     registro.dominadaEm = dia
     if (etapa.revisar)
-      registro.revisao = { nivel: 0, proxima: somarDias(dia, diasAteRevisao(ctx.config, 0)) }
+      registro.revisao = {
+        nivel: 0,
+        proxima: somarDias(dia, diasAteRevisao(ctx.config, 0)),
+        falhas: 0,
+      }
     novo.etapaAtual++
     const proxima = ctx.etapas[novo.etapaAtual]
     if (proxima) registroDaEtapa(novo, proxima.id)
@@ -189,9 +194,44 @@ export function revisoesPendentes(
   })
 }
 
+/** Em que degrau o aluno está: os que já venceu, menos um por revisão em que não passou. */
+export function degrauDaRevisao(revisao: Revisao): number {
+  return Math.max(0, revisao.nivel - revisao.falhas)
+}
+
+/** A velocidade que a revisão pede, em PPM inteiro (15 PPM com 85% = 13). */
+export function metaPpmDaRevisao(ctx: ContextoMotor, etapa: Etapa): number {
+  // O 1e-9 corrige contas como 20 * 0.55 = 11.000000000000002
+  return Math.ceil(etapa.metaPpm * ctx.config.FRACAO_META_REVISAO - 1e-9)
+}
+
+/** O que faltou para passar na revisão. Lista vazia = passou. */
+function motivosDaRevisao(ctx: ContextoMotor, etapa: Etapa, dados: DadosSessao): Motivo[] {
+  const c = ctx.config
+  const metaPpm = metaPpmDaRevisao(ctx, etapa)
+  const motivos: Motivo[] = []
+  if (dados.caracteres < c.MIN_CARACTERES_REVISAO) {
+    motivos.push({
+      tipo: 'teste_curto',
+      caracteres: dados.caracteres,
+      minimo: c.MIN_CARACTERES_REVISAO,
+    })
+  }
+  if (dados.precisao < c.PRECISAO_REVISAO) {
+    motivos.push({ tipo: 'precisao', precisao: dados.precisao, meta: c.PRECISAO_REVISAO })
+  }
+  if (dados.ppm < metaPpm) motivos.push({ tipo: 'velocidade', ppm: dados.ppm, meta: metaPpm })
+  return motivos
+}
+
 /**
- * Registra a revisão de um módulo. Passou: sobe um degrau na escada. Não passou:
- * volta ao degrau 0 (revisão amanhã). Devolve o estado novo e o resultado.
+ * Registra a revisão de um módulo. A escada anda um degrau por vez, para cima e para baixo:
+ *   passou       sobe um degrau e marca a próxima data;
+ *   não passou   desce um degrau, e a revisão continua esperando (a tela pede uma rodada de
+ *                treino antes da nova tentativa). Passar depois recupera um degrau: quem falha
+ *                uma vez e passa em seguida fica onde estava;
+ *   com ajuda    é só prática: as médias das teclas mudam, a escada não.
+ * Devolve o estado novo e o resultado.
  */
 export function registrarRevisao(
   ctx: ContextoMotor,
@@ -199,6 +239,7 @@ export function registrarRevisao(
   indiceEtapa: number,
   eventos: readonly Evento[],
   hoje: Dia,
+  { usouAjuda = false }: { usouAjuda?: boolean } = {},
 ): { estado: EstadoAluno; resultado: ResultadoRevisao } {
   const c = ctx.config
   const etapa = etapaNoIndice(ctx, indiceEtapa)
@@ -207,22 +248,38 @@ export function registrarRevisao(
   const revisao = novo.etapas[etapa.id]?.revisao // na cópia: dá para mexer
   if (!revisao) throw new Error(`O módulo "${etapa.nome}" não tem revisão agendada.`)
 
-  const passou =
-    dados.caracteres >= c.MIN_CARACTERES_REVISAO &&
-    dados.precisao >= c.PRECISAO_REVISAO &&
-    dados.ppm >= etapa.metaPpm * c.FRACAO_META_REVISAO
+  const conta = !usouAjuda && revisao.proxima <= hoje
+  const motivos = conta ? motivosDaRevisao(ctx, etapa, dados) : []
+  const passou = conta && motivos.length === 0
+  const recuperou = passou && revisao.falhas > 0
+  const nivelAntes = degrauDaRevisao(revisao)
 
-  revisao.nivel = passou ? revisao.nivel + 1 : 0
-  revisao.proxima = somarDias(hoje, diasAteRevisao(c, revisao.nivel))
-  atualizarConsolidacao(ctx, novo, hoje)
+  if (passou) {
+    // As falhas são descontadas da soma, e não do degrau: no primeiro não há de onde cair,
+    // então quem falhou nele e passou em seguida revisa de novo amanhã, em vez de subir
+    const nivel = Math.max(0, revisao.nivel + 1 - revisao.falhas)
+    revisao.nivel = Math.min(nivel, c.INTERVALOS_REVISAO.length)
+    revisao.falhas = 0
+    revisao.proxima = somarDias(hoje, diasAteRevisao(c, revisao.nivel))
+    atualizarConsolidacao(ctx, novo, hoje)
+  } else if (conta) {
+    revisao.falhas++
+  }
 
+  const nivel = degrauDaRevisao(revisao)
   const resultado: ResultadoRevisao = {
     ...dados,
     etapaId: etapa.id,
+    conta,
     passou,
-    nivel: revisao.nivel,
+    recuperou,
+    motivos,
+    nivelAntes,
+    nivel,
     proxima: revisao.proxima,
-    emManutencao: revisao.nivel >= c.INTERVALOS_REVISAO.length,
+    emManutencao: nivel >= c.INTERVALOS_REVISAO.length,
+    porTecla: resumirTeclas(ctx, estado, novo, dados, indiceEtapa),
+    transicoesLentas: transicoesLentas(ctx, dados),
   }
   return { estado: novo, resultado }
 }

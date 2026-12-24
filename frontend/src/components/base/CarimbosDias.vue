@@ -1,14 +1,20 @@
 <script setup lang="ts">
-// Os dias que o módulo pede, um carimbo por dia: a data de cada dia aprovado e quando dá para
-// ganhar o próximo. Aparece na Jornada e no resultado do teste, nos módulos com mais de um dia.
+// Uma fila de carimbos: os dias que o módulo pede (na Jornada e no resultado do teste) ou os
+// degraus da escada de revisões. Diz o que já foi ganho e quando dá para ganhar o próximo.
 import type { Carimbo } from '@/curso/dias'
 
-defineProps<{ carimbos: readonly Carimbo[] }>()
+withDefaults(defineProps<{ carimbos: readonly Carimbo[]; rotulo?: string }>(), {
+  rotulo: 'Dias com teste aprovado',
+})
 </script>
 
 <template>
-  <ol class="carimbos" aria-label="Dias com teste aprovado">
-    <li v-for="carimbo in carimbos" :key="carimbo.numero" :class="{ feito: carimbo.feito }">
+  <ol class="carimbos" :aria-label="rotulo">
+    <li
+      v-for="carimbo in carimbos"
+      :key="carimbo.titulo"
+      :class="{ feito: carimbo.feito, atual: carimbo.atual }"
+    >
       <strong>
         <svg
           v-if="carimbo.feito"
@@ -20,9 +26,12 @@ defineProps<{ carimbos: readonly Carimbo[] }>()
         >
           <path d="M5 12l5 5 9-10" />
         </svg>
-        Dia {{ carimbo.numero }}<span class="so-leitor">: </span>
+        {{ carimbo.titulo }}<span class="so-leitor">: </span>
       </strong>
-      <span>{{ carimbo.quando }}<span v-if="carimbo.feito" class="so-leitor">, feito</span></span>
+      <span
+        >{{ carimbo.quando ?? 'feito'
+        }}<span v-if="carimbo.feito && carimbo.quando" class="so-leitor">, feito</span></span
+      >
     </li>
   </ol>
 </template>
@@ -63,6 +72,10 @@ strong {
 .feito {
   border: 2px solid var(--sucesso);
   background: var(--sucesso-fundo);
+}
+
+.atual {
+  border: 2px solid var(--roxo);
 }
 
 .feito strong {

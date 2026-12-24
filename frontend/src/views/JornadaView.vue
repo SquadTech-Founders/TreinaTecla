@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Jornada (tela 06 dos mockups): onde o aluno está no curso e o próximo passo dele.
 //
-// Só mostra o que já tem dado de verdade. A meta do dia (H36), as revisões (H15), o mapa de
-// calor (H21) e os jogos (H23) entram aqui nas histórias deles.
+// Só mostra o que já tem dado de verdade. A meta do dia (H36), o mapa de calor (H21) e
+// os jogos (H23) entram aqui nas histórias deles.
+//
+// As revisões vêm antes de tudo (RN19). Elas não trancam nada: só ficam com o botão roxo.
 //
 // O Módulo 0 é destacado, mas não tranca o Módulo 1 (DEC-171).
 //
@@ -15,9 +17,18 @@ import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
 import CartaoModulo from '@/components/jornada/CartaoModulo.vue'
+import CartaoRevisao from '@/components/jornada/CartaoRevisao.vue'
+import { useAgora } from '@/composables/useAgora'
 import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
-import { CONFIG_PADRAO, nomeTecla, teclasInstaveis, type ContextoMotor } from '@/motor'
+import {
+  CONFIG_PADRAO,
+  diaDoAluno,
+  nomeTecla,
+  revisoesPendentes,
+  teclasInstaveis,
+  type ContextoMotor,
+} from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
 
@@ -46,7 +57,7 @@ const TEXTOS = {
   semAbnt2Antes: 'O Módulo 1 funciona assim mesmo, mas o Ç entra no Módulo 2.',
   semAbnt2: 'O Ç já entrou no curso. Se ele não sair no seu teclado, vale trocar o layout.',
   fimTitulo: 'Linha central dominada! \u{1F3C6}',
-  fim: 'Você passou em todos os módulos que existem até aqui. As próximas letras tão a caminho. Até lá, um pouquinho de treino por dia segura o que você aprendeu.',
+  fim: 'Você passou em todos os módulos que existem até aqui. As próximas letras tão a caminho. Até lá, as revisões e um pouquinho de treino seguram o que você aprendeu.',
   continuarTreinando: 'Continuar treinando',
   recarregar: 'Recarregar a página',
   recomecouTitulo: 'Não deu pra ler o progresso salvo',
@@ -56,6 +67,7 @@ const TEXTOS = {
 
 const teclado = useTecladoStore()
 const progresso = useProgressoStore()
+const agora = useAgora()
 
 const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
 const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
@@ -80,6 +92,18 @@ const comecaPeloModulo0 = computed(
 const concluiu = computed(() => cursoConcluido(ctx.value.etapas, progresso.aluno))
 const daVez = computed(() => indiceDaVez(ctx.value.etapas, progresso.aluno))
 
+/** Os módulos na escada de revisões, vencidas ou não. */
+const revisoes = computed(() =>
+  ctx.value.etapas.flatMap((etapa) => {
+    const revisao = progresso.aluno.etapas[etapa.id]?.revisao
+    return revisao ? [{ etapa, revisao }] : []
+  }),
+)
+const temRevisaoHoje = computed(
+  () =>
+    revisoesPendentes(ctx.value, progresso.aluno, diaDoAluno(ctx.value, agora.value)).length > 0,
+)
+
 const modulos = computed(() =>
   ctx.value.etapas.map((etapa, indice) => {
     const modulo = situacaoDoModulo(ctx.value.etapas, progresso.aluno, indice)
@@ -87,7 +111,7 @@ const modulos = computed(() =>
       etapa,
       situacao: modulo,
       recado: recado(indice),
-      principal: modulo === 'atual' && !comecaPeloModulo0.value,
+      principal: modulo === 'atual' && !comecaPeloModulo0.value && !temRevisaoHoje.value,
     }
   }),
 )
@@ -143,6 +167,9 @@ function recarregar() {
         <template v-if="dandoTrabalho[0]">Hoje o foco é: {{ dandoTrabalho[0].tecla }}.</template>
       </p>
     </div>
+
+    <!-- Antes de tudo: a revisão vencida vem na frente do conteúdo novo (RN19) -->
+    <CartaoRevisao v-for="item in revisoes" :key="item.etapa.id" :ctx="ctx" v-bind="item" />
 
     <!-- Onde o progresso mora (H17). Problema vira a caixa amarela; o normal é só a faixa -->
     <CaixaAviso v-if="progresso.situacao === 'bloqueado'" :titulo="TEXTOS.bloqueadoTitulo">
@@ -234,7 +261,9 @@ function recarregar() {
           <h2 id="titulo-fim">{{ TEXTOS.fimTitulo }}</h2>
           <p>{{ TEXTOS.fim }}</p>
         </div>
-        <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.continuarTreinando }}</BotaoAcao>
+        <BotaoAcao :to="{ name: 'treino' }" :variante="temRevisaoHoje ? 'secundario' : 'primario'">
+          {{ TEXTOS.continuarTreinando }}
+        </BotaoAcao>
       </section>
       <ol class="modulos">
         <CartaoModulo v-for="modulo in modulos" :key="modulo.etapa.id" :ctx="ctx" v-bind="modulo" />

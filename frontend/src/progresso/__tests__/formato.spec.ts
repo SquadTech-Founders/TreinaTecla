@@ -58,7 +58,7 @@ const BASE: ProgressoSalvo = {
         status: 'dominada',
         sessoesQualificadas: ['2026-12-18', '2026-12-18'],
         dominadaEm: '2026-12-18',
-        revisao: { nivel: 0, proxima: '2026-12-19' },
+        revisao: { nivel: 0, proxima: '2026-12-19', falhas: 0 },
       },
       jklc: { status: 'em_treino', sessoesQualificadas: [], dominadaEm: null, revisao: null },
     },
@@ -145,11 +145,24 @@ describe('lerProgresso', () => {
     expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: { ...BASE, aulas: {} } })
   })
 
-  it('versão 2 (H12a): vira a 3 sem perder nada, com a pergunta do dedo sem resposta', () => {
+  it('versão 2 (H12a): vira a atual sem perder nada, com a pergunta do dedo sem resposta', () => {
     const texto = JSON.stringify({ ...BASE, versao: 2, sessoes: [sessaoAntiga, 'torta'] })
     expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: BASE })
     const semLista = JSON.stringify({ ...BASE, versao: 2, sessoes: 'x' })
     expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it('versão 3 (H13): vira a atual sem perder nada, com nenhuma falha na revisão', () => {
+    const antiga = JSON.parse(estragar('aluno.etapas.asdf.revisao.falhas', undefined))
+    const texto = JSON.stringify({ ...antiga, versao: 3 })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', progresso: BASE })
+    const semEtapas = JSON.stringify({ ...BASE, versao: 3, aluno: { etapaAtual: 0 } })
+    expect(lerProgresso(semEtapas)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it('lê a sessão de revisão (H15)', () => {
+    const progresso = { ...BASE, sessoes: [sessao({ tipo: 'revisao' })] }
+    expect(lerProgresso(JSON.stringify(progresso))).toEqual({ tipo: 'ok', progresso })
   })
 
   it.each(['sim', 'as-vezes', 'nao-reparei'] as const)('lê a resposta do dedo: %s', (dedoCerto) => {
@@ -184,7 +197,8 @@ describe('lerProgresso', () => {
     ['unidade com três letras', 'aluno.unidades.fjk', BASE.aluno.unidades.f],
     ['status que não existe', 'aluno.etapas.asdf.status', 'feito'],
     ['teste aprovado num dia torto', 'aluno.etapas.asdf.sessoesQualificadas', ['2026-12-1']],
-    ['revisão sem a próxima data', 'aluno.etapas.asdf.revisao', { nivel: 0 }],
+    ['revisão sem a próxima data', 'aluno.etapas.asdf.revisao', { nivel: 0, falhas: 0 }],
+    ['revisão sem as falhas', 'aluno.etapas.asdf.revisao.falhas', undefined],
     ['revisão num degrau negativo', 'aluno.etapas.asdf.revisao.nivel', -1],
     ['sessões fora de uma lista', 'sessoes', {}],
   ])('%s: ilegível', (_nome, caminho, valor) => {
@@ -192,7 +206,7 @@ describe('lerProgresso', () => {
   })
 
   it.each([
-    ['tipo que esta versão não conhece', 'tipo', 'revisao'],
+    ['tipo que esta versão não conhece', 'tipo', 'jogo'],
     ['nível de ajuda 7', 'nivelAjuda', 7],
     ['precisão de 200%', 'precisao', 2],
     ['começo que não é data', 'iniciadaEm', 'ontem à noite'],

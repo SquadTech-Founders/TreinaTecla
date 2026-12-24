@@ -11,8 +11,9 @@ import CarimbosDias from '@/components/base/CarimbosDias.vue'
 import { carimbosDosDias, POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe } from '@/curso/modulos'
 import { textoDoMotivo } from '@/curso/motivos'
+import { quandoRevisar } from '@/curso/revisao'
 import { fraseDoQuePassou, numerosDoTeste } from '@/curso/numeros'
-import { nomeTecla, type ContextoMotor, type ResultadoSessao } from '@/motor'
+import { diaDoAluno, nomeTecla, somarDias, type ContextoMotor, type ResultadoSessao } from '@/motor'
 import type { RespostaDedo } from '@/progresso/formato'
 import PerguntaDedo from './PerguntaDedo.vue'
 import TeclaPorTecla from './TeclaPorTecla.vue'
@@ -38,6 +39,8 @@ const TEXTOS = {
   linhaCentral: 'Linha central dominada! \u{1F3C6}',
   proximasLetras: 'As próximas letras tão a caminho',
   segurar: 'Até lá, um pouquinho de treino por dia segura o que você aprendeu.',
+  revisao: (quando: string) =>
+    `Até lá, revisão pra não enferrujar. A primeira é ${quando}, e leva uns 2 minutos.`,
   continuar: 'Continuar treinando',
   passou: 'Mandou bem! Teste aprovado. \u{1F389}',
   quase: 'Quase! Ainda não foi dessa vez.',
@@ -87,6 +90,15 @@ const carimbos = computed(() => {
   const { progresso, qualificou } = props.resultado
   if (!progresso || !qualificou || progresso.diasNecessarios < 2) return null
   return carimbosDosDias(props.ctx, progresso, new Date())
+})
+
+/** Só no módulo que entra na escada de revisões. */
+const primeiraRevisao = computed(() => {
+  const [intervalo] = props.ctx.config.INTERVALOS_REVISAO
+  if (!props.etapa.revisar || !intervalo) return null
+  const agora = new Date()
+  const proxima = somarDias(diaDoAluno(props.ctx, agora), intervalo)
+  return TEXTOS.revisao(quandoRevisar(props.ctx, proxima, agora))
 })
 
 const titulo = computed(() => {
@@ -216,7 +228,12 @@ onMounted(() => cabeca.value?.focus())
     </dl>
 
     <div class="colunas">
-      <TeclaPorTecla class="painel" :resultado="resultado" :config="ctx.config" />
+      <TeclaPorTecla
+        class="painel"
+        :resultado="resultado"
+        :config="ctx.config"
+        :onde="fim === 'outra-aba' ? 'nesta rodada' : 'neste teste'"
+      />
       <div v-if="fim === 'quase'" class="painel caminho">
         <h3>{{ TEXTOS.caminho }}</h3>
         <ol>
@@ -254,7 +271,7 @@ onMounted(() => cabeca.value?.focus())
         </template>
         <template v-else-if="fechouTudo">
           <p class="nome">{{ TEXTOS.proximasLetras }}</p>
-          <p class="detalhe">{{ TEXTOS.segurar }}</p>
+          <p class="detalhe">{{ primeiraRevisao ?? TEXTOS.segurar }}</p>
         </template>
         <p v-else class="nome">Tá na Jornada</p>
       </div>
@@ -289,54 +306,8 @@ onMounted(() => cabeca.value?.focus())
   </section>
 </template>
 
+<style scoped src="./resultado.css"></style>
 <style scoped>
-.resultado {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.topo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 22px;
-  padding: 28px;
-  border: 1px solid var(--sucesso);
-  border-radius: 18px;
-  background: var(--sucesso-fundo);
-}
-
-.quase .topo {
-  border-color: var(--aviso);
-  background: var(--aviso-fundo);
-}
-
-.topo > div:not(.confete) {
-  flex: 1 1 300px;
-  min-width: 0;
-}
-
-.icone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
-  background: var(--sucesso);
-  color: var(--painel);
-}
-
-.quase .icone {
-  background: var(--aviso);
-}
-
-.icone svg {
-  width: 40px;
-  height: 40px;
-}
-
 /* A festa de quem fechou a linha central: papel picado que cai uma vez só */
 .festa .topo {
   position: relative;
@@ -382,199 +353,6 @@ onMounted(() => cabeca.value?.focus())
 @media (prefers-reduced-motion: reduce) {
   .confete {
     display: none;
-  }
-}
-
-h2 {
-  margin: 0;
-  font-size: 34px;
-  line-height: 1.15;
-}
-
-h2:focus {
-  outline: none; /* o foco aqui é só para o leitor de tela */
-}
-
-.topo p {
-  margin: 6px 0 0;
-  font-size: 17px;
-  line-height: 1.5;
-}
-
-.topo .detalhe,
-.detalhe {
-  margin: 0;
-  color: var(--texto2);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.painel {
-  padding: 22px;
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-g);
-  background: var(--painel);
-}
-
-h3 {
-  margin: 0;
-  font-size: 20px;
-}
-
-.faltou ul {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.faltou li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--raio-m);
-  background: var(--erro-fundo);
-  line-height: 1.5;
-}
-
-.faltou li.certo {
-  background: var(--sucesso-fundo);
-}
-
-.faltou svg {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.6;
-  color: var(--erro);
-}
-
-.faltou .certo svg {
-  color: var(--sucesso);
-}
-
-.numeros {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.numeros .painel {
-  padding: 18px;
-}
-
-dt {
-  color: var(--texto2);
-  font-size: 13px;
-}
-
-dd {
-  margin: 0;
-}
-
-.valor {
-  margin: 6px 0 2px;
-  font-family: var(--fonte-titulo);
-  font-size: 30px;
-  font-weight: 700;
-}
-
-.meta {
-  color: var(--texto2);
-  font-size: 13px;
-}
-
-.meta.ok {
-  color: var(--sucesso);
-  font-weight: 700;
-}
-
-.meta.nao {
-  color: var(--erro);
-  font-weight: 700;
-}
-
-.colunas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 22px;
-}
-
-.colunas > * {
-  flex: 1 1 380px;
-  min-width: 0;
-}
-
-.caminho {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border: 2px solid var(--roxo);
-}
-
-.caminho ol {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding-left: 20px;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.passo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px;
-  border: 1px solid var(--roxo-borda);
-  border-radius: var(--raio-g);
-  background: var(--roxo-fundo);
-}
-
-.passo h3 {
-  color: var(--roxo);
-  font-family: var(--fonte-texto);
-  font-size: 13px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-
-.nome {
-  margin: 4px 0 0;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.botoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.dias {
-  margin-top: 14px;
-}
-
-/* O próximo passo com explicação: o texto divide a linha com os botões */
-.passo > div:first-child {
-  flex: 1 1 360px;
-}
-
-/* Janela estreita: as colunas viram uma pilha sem estourar para o lado */
-@media (max-width: 480px) {
-  .colunas > * {
-    flex-basis: 100%;
-  }
-
-  h2 {
-    font-size: 28px;
   }
 }
 </style>

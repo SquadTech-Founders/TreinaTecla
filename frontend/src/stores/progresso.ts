@@ -20,12 +20,14 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 
 import {
   diaDoAluno,
+  registrarRevisao,
   registrarSessao,
   type ContextoMotor,
   type Dia,
   type EstadoAluno,
   type Evento,
   type NivelAjuda,
+  type ResultadoRevisao,
   type ResultadoSessao,
   type TipoSessao,
 } from '@/motor'
@@ -235,6 +237,34 @@ export const useProgressoStore = defineStore('progresso', () => {
   }
 
   /**
+   * Registra uma revisão terminada, também por cima do progresso mais novo. null = não há mais
+   * revisão para registrar (outra aba apagou o progresso no meio dela).
+   */
+  function salvarRevisao(
+    ctx: ContextoMotor,
+    eventos: readonly Evento[],
+    { indice, usouAjuda }: { indice: number; usouAjuda: boolean },
+  ): ResultadoRevisao | null {
+    sincronizar()
+    if (!aluno.value.etapas[ctx.etapas[indice]?.id ?? '']?.revisao) return null
+    const fim = new Date()
+    const dia = diaDoAluno(ctx, fim)
+    const { estado, resultado } = registrarRevisao(ctx, aluno.value, indice, eventos, dia, {
+      usouAjuda,
+    })
+    aluno.value = estado
+    sessoes.value = [
+      ...sessoes.value,
+      resumirSessao(
+        { ...resultado, tipo: 'revisao', qualificou: resultado.passou },
+        { fim, dia, nivelAjuda: ctx.config.AJUDA_NA_REVISAO, usouAjuda },
+      ),
+    ]
+    gravar()
+    return resultado
+  }
+
+  /**
    * Guarda a resposta de "Você usou o dedo certo?" no teste que começou neste instante. Só
    * registra: não muda a nota nem as médias (doc 01, seção 15). Dá para trocar a resposta.
    */
@@ -276,6 +306,16 @@ export const useProgressoStore = defineStore('progresso', () => {
     return ultima?.tipo === 'teste' && !ultima.qualificou
   }
 
+  /**
+   * A última revisão do módulo não passou, e ainda não teve treino depois dela: primeiro
+   * treina, depois tenta de novo.
+   */
+  function precisaTreinarParaRevisar(etapaId: string): boolean {
+    if (!aluno.value.etapas[etapaId]?.revisao?.falhas) return false
+    const contam = sessoes.value.filter((s) => s.etapaId === etapaId && !s.usouAjuda)
+    return contam[contam.length - 1]?.tipo === 'revisao'
+  }
+
   return {
     papoRetoVisto,
     modulo0Concluido,
@@ -288,10 +328,12 @@ export const useProgressoStore = defineStore('progresso', () => {
     concluirModulo0,
     salvarParteDaAula,
     salvarSessao,
+    salvarRevisao,
     responderDedo,
     lembrarPalavras,
     palavrasDoUltimoTreino,
     treinosNoDia,
     precisaTreinar,
+    precisaTreinarParaRevisar,
   }
 })

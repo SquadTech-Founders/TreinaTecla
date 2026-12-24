@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "Tecla por tecla": como cada tecla ficou depois do teste ou da rodada de treino.
+// "Tecla por tecla": como cada tecla ficou depois do teste, da revisão ou da rodada de treino.
 //
 // O número grande é a média da tecla, contando os treinos, porque é ela que aprova (RN14).
 // Os erros desta sessão vão embaixo: dá para acertar tudo no teste e a média ainda não ter
@@ -10,7 +10,9 @@ import { formatarPrecisaoExata } from '@/formatos'
 import { nomeTecla, type ConfigMotor, type ResultadoSessao, type ResultadoTecla } from '@/motor'
 
 const props = defineProps<{
-  resultado: ResultadoSessao
+  resultado: Pick<ResultadoSessao, 'porTecla' | 'transicoesLentas'>
+  /** Em que sessão foram os erros: "neste teste". */
+  onde: string
   config: ConfigMotor
 }>()
 
@@ -23,8 +25,6 @@ const TEXTOS = {
   pensa: 'Você acerta, mas ainda pensa antes.',
 }
 
-const onde = computed(() => (props.resultado.tipo === 'teste' ? 'neste teste' : 'nesta rodada'))
-
 const legenda = computed(() => {
   const meta = formatarPrecisaoExata(props.config.PRECISAO_POR_TECLA)
   return `O número é a sua média em cada tecla, contando os treinos. A meta é ${meta}.`
@@ -32,9 +32,9 @@ const legenda = computed(() => {
 
 function naSessao({ precisao, tentativas, erros }: ResultadoTecla): string {
   if (precisao === null) return TEXTOS.naoTreinou
-  if (tentativas === 0) return `não caiu ${onde.value}`
-  if (erros === 0) return `sem erro ${onde.value}`
-  return `${erros} ${erros === 1 ? 'erro' : 'erros'} ${onde.value}`
+  if (tentativas === 0) return `não caiu ${props.onde}`
+  if (erros === 0) return `sem erro ${props.onde}`
+  return `${erros} ${erros === 1 ? 'erro' : 'erros'} ${props.onde}`
 }
 
 /** A tecla que chegou na meta nesta sessão com o maior salto. */

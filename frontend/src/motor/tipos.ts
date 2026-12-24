@@ -93,9 +93,14 @@ export interface MetricaUnidade {
 
 /** Onde o módulo está na escada de revisões (doc 01, seção 10). */
 export interface Revisao {
-  /** Degrau: 0, 1, 2... Do tamanho da escada em diante = manutenção. */
+  /** Quantos degraus já venceu: 0, 1, 2... O tamanho da escada = manutenção. */
   nivel: number
   proxima: Dia
+  /**
+   * Quantas vezes não passou desde a última revisão aprovada. Cada uma desce um degrau
+   * (degrauDaRevisao). Passou: a conta fecha e volta a zero.
+   */
+  falhas: number
 }
 
 /** O progresso do aluno num módulo. */
@@ -201,12 +206,26 @@ export interface RevisaoPendente {
 
 export interface ResultadoRevisao extends DadosSessao {
   etapaId: string
+  /**
+   * false = foi só prática: pediu ajuda, ou a revisão não estava vencida (outra aba já tinha
+   * feito). A escada não sobe nem desce.
+   */
+  conta: boolean
   passou: boolean
-  /** Degrau depois desta revisão. */
+  /** Passou depois de falhar: recuperou o degrau, em vez de subir. */
+  recuperou: boolean
+  /** O que faltou. Vazio = passou (ou foi prática). */
+  motivos: Motivo[]
+  /** Degraus vencidos antes e depois desta revisão. */
+  nivelAntes: number
   nivel: number
+  /** Quando é a próxima. Não passou: continua sendo agora, depois de uma rodada de treino. */
   proxima: Dia
   /** Já passou da escada e está nas checagens de manutenção. */
   emManutencao: boolean
+  /** Os mesmos detalhes do ResultadoSessao. */
+  porTecla: ResultadoTecla[]
+  transicoesLentas: string[]
 }
 
 // ---------------------------------------------------------------------------

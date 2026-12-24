@@ -119,4 +119,7 @@ it('critério da H14: o módulo 5 só fecha com testes em 3 dias diferentes', as
   vi.setSystemTime(new Date(2027, 0, 2, 10)) // pulou uns dias: não precisam ser seguidos
   await testar()
   expect([aluno().etapaAtual, dias()]).toEqual([5, 3])
+  // Fechou o módulo: a primeira revisão já tem data (H15)
+  const jornada = await abrir(JornadaView, '/jornada')
+  expect(jornada.get('.revisao h2').text()).toBe('A linha central: amanhã, a partir das 4h')
 })

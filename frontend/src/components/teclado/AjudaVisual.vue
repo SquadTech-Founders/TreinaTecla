@@ -43,7 +43,7 @@ const TEXTOS = {
   voltou: 'Tá na mão: ele fica aqui até o fim da rodada.',
   testeSemTeclado: 'Sem teclado na tela agora. Confia nos dedos.',
   testePedir: 'Preciso de ajuda',
-  testeVoltou: 'Tá na mão: ele fica aqui até o fim do teste.',
+  testeVoltou: 'Tá na mão: ele fica aqui até o fim.',
   minima: 'Sem teclado agora. Se travar numa tecla, a dica aparece aqui.',
 }
 

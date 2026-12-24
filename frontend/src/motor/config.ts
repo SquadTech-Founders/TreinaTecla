@@ -9,6 +9,8 @@
 // quantos dias, revisão, sem ajuda) NÃO fica aqui: vem do banco, pelo
 // GET /api/etapas, e chega no motor pelo ContextoMotor.
 
+import type { NivelAjuda } from './tipos'
+
 export const CONFIG_PADRAO = {
   // --- Métricas por tecla (média móvel exponencial) -------------------------
   // novo = antigo + ALFA x (observado - antigo)
@@ -51,6 +53,8 @@ export const CONFIG_PADRAO = {
   PRECISAO_REVISAO: 0.95,
   /** Na revisão basta esta fração da meta de PPM do módulo. */
   FRACAO_META_REVISAO: 0.85,
+  /** A revisão mede a memória: sem teclado na tela, com a ajuda a um clique (nível 3). */
+  AJUDA_NA_REVISAO: 3 as NivelAjuda,
 
   // --- Geração de conteúdo (doc 02, seção 9) --------------------------------
   /** Itens num treino ou teste quando quem chama não diz quantos. */

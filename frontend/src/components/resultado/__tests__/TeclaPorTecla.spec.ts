@@ -19,9 +19,9 @@ function tecla(mudancas: Partial<ResultadoTecla>): ResultadoTecla {
   }
 }
 
-function montar(mudancas: Partial<ResultadoSessao>) {
+function montar(mudancas: Partial<ResultadoSessao>, onde = 'neste teste') {
   return mount(TeclaPorTecla, {
-    props: { resultado: { ...BASE, ...mudancas }, config: CONFIG_PADRAO },
+    props: { resultado: { ...BASE, ...mudancas }, config: CONFIG_PADRAO, onde },
   })
 }
 
@@ -55,9 +55,8 @@ describe('TeclaPorTecla', () => {
   })
 
   it('no treino, fala da rodada', () => {
-    expect(montar({ tipo: 'treino', porTecla: [tecla({})] }).text()).toContain(
-      'sem erro nesta rodada',
-    )
+    const wrapper = montar({ porTecla: [tecla({})] }, 'nesta rodada')
+    expect(wrapper.text()).toContain('sem erro nesta rodada')
   })
 
   it('destaca só a tecla que chegou na meta com o maior salto', () => {

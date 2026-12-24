@@ -18,6 +18,8 @@ defineProps<{
   teste?: 'liberado' | 'pronto' | 'espera'
   /** Com 'espera': quando um teste volta a contar ("amanhã, a partir das 4h"). */
   proximoDia?: string
+  /** Há uma revisão esperando neste módulo: o próximo passo é ela. O número do módulo. */
+  revisao?: number
 }>()
 const emit = defineEmits<{ maisUma: [] }>()
 
@@ -30,6 +32,8 @@ const TEXTOS = {
   maisUma: 'Mais uma rodada',
   pronto: 'Todas as teclas do módulo já tão na meta. Bora pro teste?',
   teste: 'Ir pro teste',
+  revisaoLiberada: 'A revisão de hoje tá liberada. Bora?',
+  revisar: 'Fazer a revisão',
   voltar: 'Voltar pra Jornada',
 }
 
@@ -56,15 +60,16 @@ onMounted(() => titulo.value?.focus())
         <dd>{{ formatarTempo(resultado.duracaoMs) }}</dd>
       </div>
     </dl>
-    <TeclaPorTecla :resultado="resultado" :config="config" />
+    <TeclaPorTecla :resultado="resultado" :config="config" onde="nesta rodada" />
     <p v-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
     <p v-else-if="teste === 'espera'" class="espera">
       O teste de hoje já contou. O próximo que conta é {{ proximoDia }}.
     </p>
+    <p v-if="revisao" class="pronto">{{ TEXTOS.revisaoLiberada }}</p>
     <!-- Só um botão roxo: o próximo passo que faz mais sentido -->
     <div class="botoes">
       <BotaoAcao
-        :variante="teste === 'pronto' ? 'secundario' : 'primario'"
+        :variante="teste === 'pronto' || revisao ? 'secundario' : 'primario'"
         @click="emit('maisUma')"
       >
         {{ TEXTOS.maisUma }}
@@ -75,6 +80,9 @@ onMounted(() => titulo.value?.focus())
         :variante="teste === 'pronto' ? 'primario' : 'contorno'"
       >
         {{ TEXTOS.teste }}
+      </BotaoAcao>
+      <BotaoAcao v-if="revisao" :to="{ name: 'revisao', query: { modulo: revisao } }">
+        {{ TEXTOS.revisar }}
       </BotaoAcao>
       <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">{{ TEXTOS.voltar }}</BotaoAcao>
     </div>
