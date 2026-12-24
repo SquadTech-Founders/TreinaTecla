@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { diaDoAluno, mediana, nomeTecla, somarDias, sortearPonderado } from '../util'
+import { diaDoAluno, mediana, nomeTecla, somarDias, sortear, sortearPonderado } from '../util'
 import { CTX } from './dados'
 
 describe('diaDoAluno (RN16: o dia vira às 4h)', () => {
@@ -45,6 +45,18 @@ describe('mediana', () => {
     expect(mediana([300, 100, 200])).toBe(200)
     expect(mediana([400, 100, 200, 300])).toBe(250)
     expect(mediana([])).toBeNull()
+  })
+})
+
+describe('sortear', () => {
+  it('todos com a mesma chance, do primeiro ao último', () => {
+    expect(sortear(['a', 's', 'd'], () => 0)).toBe('a')
+    expect(sortear(['a', 's', 'd'], () => 0.5)).toBe('s')
+    expect(sortear(['a', 's', 'd'], () => 0.999)).toBe('d')
+  })
+
+  it('lista vazia é erro de quem chamou', () => {
+    expect(() => sortear([], () => 0)).toThrow('vazia')
   })
 })
 

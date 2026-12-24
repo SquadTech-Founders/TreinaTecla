@@ -18,7 +18,7 @@ de palavras reais e `GET /api/vocabulario`), a **H17** (progresso salvo no naveg
 **H12a** (módulo 1 do começo ao fim: aula, treino e teste, mais a Jornada) e a **H13** (tela
 de resultado).
 **M2 — Linha central:** em andamento, com a **H12b** (módulos 2 a 5: aula, treino e teste, até
-fechar a linha central).
+fechar a linha central) e a **H35** (cota mínima por tecla no treino e no teste).
 
 ---
 
@@ -103,7 +103,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
-| `gerador.ts` | Prática da aula, treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço) |
+| `gerador.ts` | Prática da aula, treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
 
@@ -128,6 +128,21 @@ estado = novo // resultado.qualificou, resultado.motivos, resultado.avancou...
 - **Os achados da simulação viraram testes:** um aluno fictício (`__tests__/simulacao.ts`)
   faz o curso com 12 sementes diferentes, e os testes conferem que a linha central sai
   em cerca de 4 semanas e que o J e o K não travam o aluno no módulo 2.
+
+#### Cota mínima por tecla
+
+Em português, algumas letras quase não aparecem: a linha central não tem nenhuma palavra com K e só
+tem 5 com Ç. Sorteando só palavras, elas sumiam de algumas rodadas. Por isso, depois do sorteio, o
+`gerador.ts` confere tecla por tecla (`completarCota`):
+
+| Onde | Mínimo de cada tecla liberada | Parâmetro |
+|---|---|---|
+| Treino | Metade da "parte igual" (total de letras dividido pelo número de teclas). No módulo 5, 6 vezes ou mais por rodada | `COTA_MINIMA_TREINO` |
+| Teste | 3 vezes, para nenhuma tecla ser aprovada sem cair no teste | `MIN_VEZES_TECLA_TESTE` |
+
+Se falta alguma, um exercício motor com ela entra **no lugar** de uma palavra que não faz falta para
+as outras, então a rodada continua com 30 itens. Partes iguais de verdade não dão certo: o A sozinho
+é mais de um terço das letras, e quase não sobraria palavra real.
 
 ### O caminho do módulo (`/aula`, `/treino` e `/teste`)
 
@@ -186,6 +201,13 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
    até a próxima rodada de treino.
 6. Treine até todas as teclas ficarem em 95% ou mais e passe em dois testes: o módulo 1 vira
    "Dominado", e o módulo 2 abre.
+
+#### Conferir à mão (critério da H35)
+
+1. Numa **janela anônima**, use o atalho da H12b (logo abaixo) com `indice = 4` e recarregue.
+2. Faça a aula do módulo 5 e abra o treino. Conte o K e o Ç no texto: cada um aparece 6 vezes ou mais,
+   quase sempre em itens com sublinhado pontilhado (exercício, e não palavra).
+3. Abra o teste: o K aparece 3 vezes ou mais.
 
 #### Conferir à mão (critério da H12b)
 
@@ -853,7 +875,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; se dá para treinar neste aparelho; sem checagem, `/treino` desvia |
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
-| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3 |
+| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35) |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
 | Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor |

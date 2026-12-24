@@ -11,7 +11,7 @@ import {
   palavrasDoModulo,
   separarRepetidos,
 } from '../gerador'
-import type { Conteudo, EstadoAluno, ItemConteudo } from '../tipos'
+import type { Conteudo, ContextoMotor, EstadoAluno, ItemConteudo } from '../tipos'
 import { comSemente, CTX, contextoCom, estadoTreinado, PALAVRAS_EXEMPLO, treinada } from './dados'
 
 const MODULOS = [0, 1, 2, 3, 4]
@@ -150,11 +150,13 @@ describe('achado 1: a palavra vale pela tecla mais fraca, não pela média', () 
 
 // Achado 3 (parte do gerador): J e K quase não têm palavras na linha central.
 // A simulação mostra a consequência no tempo do aluno (simulacao.spec.ts).
+// A cota mínima (H35) fica desligada aqui, para medir só esta regra.
 describe('achado 3: tecla sem vocabulário ganha exercício motor focado nela', () => {
+  const SEM_COTA = { COTA_MINIMA_TREINO: 0 }
   const estadoNoJklc = () => estadoTreinado(1, ['a', 's', 'd', 'f', ' ']) // J, K, L e Ç novas
 
   it('no módulo 2, J e K ganham exercício motor (pelo menos 2 por tecla), sempre com J ou K', () => {
-    const { itens } = gerarExercicio(CTX, estadoNoJklc(), PALAVRAS_EXEMPLO, {
+    const { itens } = gerarExercicio(contextoCom(SEM_COTA), estadoNoJklc(), PALAVRAS_EXEMPLO, {
       quantidade: 50,
       rng: comSemente(8),
     })
@@ -164,7 +166,7 @@ describe('achado 3: tecla sem vocabulário ganha exercício motor focado nela', 
   })
 
   it('sem a regra (MIN_PALAVRAS_POR_TECLA = 0), J e K nem aparecem no treino', () => {
-    const semRegra = contextoCom({ MIN_PALAVRAS_POR_TECLA: 0 })
+    const semRegra = contextoCom({ ...SEM_COTA, MIN_PALAVRAS_POR_TECLA: 0 })
     const { texto } = gerarExercicio(semRegra, estadoNoJklc(), PALAVRAS_EXEMPLO, {
       quantidade: 50,
       rng: comSemente(8),
@@ -173,11 +175,139 @@ describe('achado 3: tecla sem vocabulário ganha exercício motor focado nela', 
   })
 })
 
+// H35 (DEC-035): nenhuma tecla liberada some, por mais rara que seja nas palavras.
+describe('cota mínima por tecla', () => {
+  const RODADAS = 100
+
+  /** Quantas vezes cada tecla liberada até o módulo aparece no texto. */
+  function vezesPorTecla(texto: string, indice: number): number[] {
+    const letras = teclasAte(CTX, indice).filter((tecla) => tecla !== ' ')
+    return letras.map((letra) => [...texto].filter((l) => l === letra).length)
+  }
+
+  /** O aluno que acabou de chegar no módulo e o que já domina todas as teclas dele. */
+  const alunos = (indice: number) => [
+    estadoTreinado(indice, indice > 0 ? teclasAte(CTX, indice - 1) : []),
+    estadoTreinado(indice),
+  ]
+
+  it('treino: em toda rodada de todo módulo, cada tecla tem pelo menos metade da parte igual', () => {
+    const rng = comSemente(20)
+    for (const indice of MODULOS) {
+      for (const estado of alunos(indice)) {
+        for (let i = 0; i < RODADAS; i++) {
+          const { texto, itens } = gerarExercicio(CTX, estado, PALAVRAS_EXEMPLO, { rng })
+          const vezes = vezesPorTecla(texto, indice)
+          const parteIgual = vezes.reduce((a, b) => a + b) / vezes.length
+          expect(Math.min(...vezes)).toBeGreaterThanOrEqual(0.5 * parteIgual)
+          // O exercício entra no lugar de uma palavra: a rodada não cresce
+          expect(itens).toHaveLength(CONFIG_PADRAO.QTD_ITENS_PADRAO)
+        }
+      }
+    }
+  })
+
+  it('treino: sem a cota, há rodada do módulo 5 em que alguma tecla nem aparece', () => {
+    const ctx = contextoCom({ COTA_MINIMA_TREINO: 0 })
+    const rng = comSemente(21)
+    const minimos = Array.from({ length: RODADAS }, () => {
+      const { texto } = gerarExercicio(ctx, estadoTreinado(4), PALAVRAS_EXEMPLO, { rng })
+      return Math.min(...vezesPorTecla(texto, 4))
+    })
+    expect(Math.min(...minimos)).toBe(0)
+  })
+
+  it('treino: mesmo com a cota, a maior parte do módulo 5 continua sendo palavra real', () => {
+    const rng = comSemente(22)
+    let palavras = 0
+    for (let i = 0; i < RODADAS; i++) {
+      const { itens } = gerarExercicio(CTX, estadoTreinado(4), PALAVRAS_EXEMPLO, { rng })
+      palavras += itens.filter((item) => item.tipo === 'palavra').length
+    }
+    expect(palavras / RODADAS).toBeGreaterThan(CONFIG_PADRAO.QTD_ITENS_PADRAO / 2)
+  })
+
+  it('treino: sem vocabulário, a cota vale do mesmo jeito', () => {
+    const rng = comSemente(23)
+    const estado = estadoTreinado(4)
+    estado.unidades.k = treinada({ precisao: 0.3 }) // o K puxa quase tudo para ele
+    for (let i = 0; i < RODADAS; i++) {
+      const vezes = vezesPorTecla(gerarExercicio(CTX, estado, [], { rng }).texto, 4)
+      const parteIgual = vezes.reduce((a, b) => a + b) / vezes.length
+      expect(Math.min(...vezes)).toBeGreaterThanOrEqual(0.5 * parteIgual)
+    }
+  })
+
+  it('treino: a cota não tira espaço da tecla fraca, que o treino adaptativo está puxando', () => {
+    const estado = estadoTreinado(4)
+    estado.unidades.k = treinada({ precisao: 0.3 })
+    const vezesDoK = (ctx: ContextoMotor) => {
+      const rng = comSemente(28)
+      let total = 0
+      for (let i = 0; i < 300; i++) {
+        const { texto } = gerarExercicio(ctx, estado, PALAVRAS_EXEMPLO, { rng })
+        total += [...texto].filter((letra) => letra === 'k').length
+      }
+      return total / 300
+    }
+    const semCota = vezesDoK(contextoCom({ COTA_MINIMA_TREINO: 0 }))
+    expect(vezesDoK(CTX)).toBeGreaterThan(0.97 * semCota) // 3% de folga para o sorteio
+  })
+
+  it('treino só de uma tecla ou de duas funciona', () => {
+    for (const teclas of [['k'], ['k', 'f']]) {
+      const { texto } = gerarExercicio(CTX, estadoTreinado(4), PALAVRAS_EXEMPLO, {
+        teclas,
+        rng: comSemente(24),
+      })
+      for (const tecla of teclas) expect(texto).toContain(tecla)
+    }
+  })
+
+  it('teste: toda tecla liberada é pedida pelo menos 3 vezes, até o K (DEC-202)', () => {
+    const rng = comSemente(25)
+    for (const indice of MODULOS) {
+      for (const estado of alunos(indice)) {
+        for (let i = 0; i < RODADAS; i++) {
+          const { texto, itens } = gerarTeste(CTX, estado, PALAVRAS_EXEMPLO, { rng })
+          expect(Math.min(...vezesPorTecla(texto, indice))).toBeGreaterThanOrEqual(3)
+          expect([...texto].length).toBeGreaterThanOrEqual(CONFIG_PADRAO.MIN_CARACTERES_TESTE)
+          for (const item of itens) {
+            // RN12: o que entrou pela cota é exercício motor, e não palavra
+            expect(item.grupo === 'motor').toBe(item.tipo === 'motor')
+          }
+        }
+      }
+    }
+  })
+
+  it('teste: sem o mínimo, o K nunca cai', () => {
+    const ctx = contextoCom({ MIN_VEZES_TECLA_TESTE: 0 })
+    const rng = comSemente(26)
+    for (let i = 0; i < RODADAS; i++) {
+      expect(gerarTeste(ctx, estadoTreinado(4), PALAVRAS_EXEMPLO, { rng }).texto).not.toContain('k')
+    }
+  })
+
+  it('o exercício da cota nunca pede a mesma tecla duas vezes seguidas', () => {
+    const ctx = contextoCom({ MIN_PALAVRAS_POR_TECLA: 0 }) // todo exercício vem da cota
+    const rng = comSemente(27)
+    for (let i = 0; i < RODADAS; i++) {
+      const { itens } = gerarExercicio(ctx, estadoTreinado(4), PALAVRAS_EXEMPLO, { rng })
+      const exercicios = itens.filter((item) => item.tipo === 'motor')
+      expect(exercicios.length).toBeGreaterThan(0)
+      for (const { texto } of exercicios) expect(texto).not.toMatch(/(.)\1/)
+    }
+  })
+})
+
 describe('gerarTeste (teste de conclusão)', () => {
   it('RN04 e RN05: 60% novo, 25% revisão e 15% reforço quando há vocabulário', () => {
     // Módulo 4 (G e H), com G e H ainda não vistas: elas são as mais fracas
     const estado = estadoTreinado(3, teclasAte(CTX, 2))
-    const teste = gerarTeste(CTX, estado, PALAVRAS_EXEMPLO, { rng: comSemente(9) })
+    // Sem o mínimo por tecla (H35), para conferir só as três fatias
+    const ctx = contextoCom({ MIN_VEZES_TECLA_TESTE: 0 })
+    const teste = gerarTeste(ctx, estado, PALAVRAS_EXEMPLO, { rng: comSemente(9) })
     expect(contarGrupos(teste)).toEqual({ novo: 18, revisao: 8, reforco: 4 })
     for (const item of teste.itens.filter((i) => i.grupo === 'novo')) {
       expect(item.texto).toMatch(/[gh]/) // novo = palavra com tecla nova

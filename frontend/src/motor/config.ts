@@ -70,6 +70,14 @@ export const CONFIG_PADRAO = {
   MIN_PALAVRAS_POR_TECLA: 3,
   /** Mínimo de itens motores para cada tecla sem vocabulário. */
   MIN_MOTOR_POR_TECLA: 2,
+  /**
+   * Cota mínima de cada tecla no treino (DEC-201): fração da "parte igual", que é o total de
+   * letras dividido pelo número de teclas. 0,5 = metade. Precisa ficar bem abaixo de 1: perto
+   * disso não sobra palavra real, porque o 'a' sozinho é mais de um terço das letras.
+   */
+  COTA_MINIMA_TREINO: 0.5,
+  /** Quantas vezes, no mínimo, o teste pede cada tecla liberada (DEC-202). */
+  MIN_VEZES_TECLA_TESTE: 3,
   /** Lista de palavras menor que isso não é repetida para completar a cota do teste. */
   MIN_PALAVRAS_PARA_REPETIR: 3,
   /** Bigrama só ganha peso próprio depois de tantas tentativas. */

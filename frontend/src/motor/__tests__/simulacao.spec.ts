@@ -51,8 +51,15 @@ describe('simulação do aluno fictício', () => {
     expect(mediana(comRegras.map((s) => diasNoModulo(s, 'jklc')))).toBeLessThanOrEqual(8)
   })
 
-  it('achado 3: sem a regra (MIN_PALAVRAS_POR_TECLA = 0), o aluno fica mais de 5 semanas no JKLÇ', () => {
-    const semRegra = rodar(contextoCom({ MIN_PALAVRAS_POR_TECLA: 0 }), 400)
+  it('achado 3: sem o exercício focado e sem as cotas da H35, são mais de 5 semanas no JKLÇ', () => {
+    const semRegra = rodar(
+      contextoCom({
+        MIN_PALAVRAS_POR_TECLA: 0,
+        COTA_MINIMA_TREINO: 0,
+        MIN_VEZES_TECLA_TESTE: 0,
+      }),
+      400,
+    )
     expect(mediana(semRegra.map((s) => diasNoModulo(s, 'jklc')))).toBeGreaterThanOrEqual(25)
   })
 })
