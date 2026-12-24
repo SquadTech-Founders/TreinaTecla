@@ -33,6 +33,12 @@ export function sortearPonderado<T>(
   throw new Error('sortearPonderado: a lista está vazia')
 }
 
+/** Sorteia um item da lista, todos com a mesma chance. */
+export function sortear<T>(itens: readonly T[], rng: Aleatorio): T {
+  if (itens.length === 0) throw new Error('sortear: a lista está vazia')
+  return itens[Math.floor(rng() * itens.length)] as T
+}
+
 /** Embaralha a lista ali mesmo (Fisher-Yates) e devolve a própria lista. */
 export function embaralhar<T>(lista: T[], rng: Aleatorio): T[] {
   for (let i = lista.length - 1; i > 0; i--) {

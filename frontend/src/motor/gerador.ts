@@ -5,12 +5,14 @@
 //   RN01 - só entra palavra que usa teclas já liberadas;
 //   RN12 - sequência artificial sai com tipo 'motor', nunca como palavra;
 //   RN13 - faltou palavra, completa com exercício motor focado.
+//
+// E nenhuma tecla liberada some: o treino e o teste têm um mínimo por tecla (H35).
 
 import type { Etapa, Foco } from '@/api/etapas'
 import type { ConfigMotor } from './config'
 import { medianaTempoDasTeclas } from './dominio'
 import { etapaNoIndice, teclasAte } from './estado'
-import { embaralhar, soma, sortearPonderado } from './util'
+import { embaralhar, soma, sortear, sortearPonderado } from './util'
 import type {
   Aleatorio,
   Conteudo,
@@ -84,6 +86,8 @@ function palavrasLiberadas(palavras: readonly string[], letras: readonly string[
  *      focado nela, na proporção do peso dela (achado 3: J e K);
  *   2. o resto são palavras reais sorteadas pela nota, sem repetir em seguida.
  * Sem vocabulário suficiente: o treino inteiro é exercício motor.
+ * No fim, a cota mínima: toda tecla aparece pelo menos COTA_MINIMA_TREINO da parte igual
+ * (DEC-035 e DEC-201). O sorteio puxa a tecla fraca; a cota não deixa a rara sumir.
  */
 export function gerarExercicio(
   ctx: ContextoMotor,
@@ -144,6 +148,10 @@ export function gerarExercicio(
       itens.push({ texto: sequenciaMotora(c, letras, pesosDasLetras, rng), tipo: 'motor' })
     }
   }
+  completarCota(c, itens, letras, rng, {
+    minimo: (total) => (c.COTA_MINIMA_TREINO * total) / letras.length,
+    novoItem: (texto) => ({ texto, tipo: 'motor' }),
+  })
   separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
 }
@@ -165,8 +173,7 @@ export function gerarPratica(
 
   const itens: ItemConteudo[] = []
   while (sorteadas.length > 0) {
-    const variacao = c.TAMANHO_MOTOR_MAX - c.TAMANHO_MOTOR_MIN + 1
-    let tamanho = c.TAMANHO_MOTOR_MIN + Math.floor(rng() * variacao)
+    let tamanho = tamanhoMotor(c, rng)
     // Se fosse sobrar um pedaço curto demais para virar item, este item leva tudo
     if (sorteadas.length - tamanho < c.TAMANHO_MOTOR_MIN) tamanho = sorteadas.length
     itens.push({ texto: sorteadas.splice(0, tamanho).join(''), tipo: 'motor' })
@@ -203,6 +210,8 @@ export function gerarPalavras(
  * - A sobra de uma fatia passa para a próxima. O que ainda faltar no fim vira
  *   exercício motor focado nas teclas mais fracas, até o teste ter pelo menos
  *   MIN_CARACTERES_TESTE caracteres (DEC-096).
+ * - Toda tecla liberada é pedida pelo menos MIN_VEZES_TECLA_TESTE vezes (DEC-202): sem
+ *   isso, o K, que não tem palavra na linha central, era aprovado sem cair no teste.
  */
 export function gerarTeste(
   ctx: ContextoMotor,
@@ -273,10 +282,56 @@ export function gerarTeste(
     grupo: 'motor',
   })
   while (itens.length < quantidade) itens.push(motor())
+  completarCota(c, itens, letras, rng, {
+    minimo: () => c.MIN_VEZES_TECLA_TESTE,
+    novoItem: (texto) => ({ texto, tipo: 'motor', grupo: 'motor' }),
+  })
   while (tamanhoDoTexto(itens) < c.MIN_CARACTERES_TESTE) itens.push(motor())
   embaralhar(itens, rng)
   separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+interface Cota {
+  /** Quantas vezes cada tecla precisa aparecer, dado o total de letras do conteúdo. */
+  minimo: (totalDeLetras: number) => number
+  novoItem: (texto: string) => ItemConteudo
+}
+
+/**
+ * Cota mínima por tecla (DEC-035): enquanto alguma tecla estiver abaixo do mínimo, um
+ * exercício motor com ela entra no lugar de uma palavra que não faz falta para tecla
+ * nenhuma. Assim a quantidade de itens não muda. Só se nenhuma palavra puder sair (tudo já
+ * é exercício, por exemplo) o exercício entra a mais. Mexe na lista recebida.
+ */
+function completarCota(
+  c: ConfigMotor,
+  itens: ItemConteudo[],
+  letras: readonly string[],
+  rng: Aleatorio,
+  { minimo, novoItem }: Cota,
+): void {
+  for (;;) {
+    const vezes = contarLetras(itens.map((item) => item.texto).join(''))
+    const piso = minimo(soma([...vezes.values()]))
+    const emFalta = letras.filter((letra) => (vezes.get(letra) ?? 0) < piso)
+    if (emFalta.length === 0) return
+
+    const podeSair = (item: ItemConteudo) =>
+      item.tipo === 'palavra' &&
+      [...contarLetras(item.texto)].every(([letra, n]) => (vezes.get(letra) ?? 0) - n >= piso)
+    const candidatos = [...itens.keys()].filter((i) => podeSair(itens[i] as ItemConteudo))
+    const exercicio = novoItem(sequenciaDaCota(c, emFalta, letras, rng))
+    if (candidatos.length > 0) itens[sortear(candidatos, rng)] = exercicio
+    else itens.push(exercicio)
+  }
+}
+
+/** Quantas vezes cada letra aparece no texto. */
+function contarLetras(texto: string): Map<string, number> {
+  const vezes = new Map<string, number>()
+  for (const letra of texto) vezes.set(letra, (vezes.get(letra) ?? 0) + 1)
+  return vezes
 }
 
 /**
@@ -384,6 +439,31 @@ function sequenciaFocada(
   return sequencia
 }
 
+/**
+ * Sequência da cota: uma tecla em falta, uma qualquer, uma em falta... ("kfk", "çjkd").
+ * Rende mais que a sequência focada e nunca pede a mesma tecla duas vezes seguidas.
+ */
+function sequenciaDaCota(
+  c: ConfigMotor,
+  emFalta: readonly string[],
+  letras: readonly string[],
+  rng: Aleatorio,
+): string {
+  const tamanho = tamanhoMotor(c, rng)
+  const sequencia: string[] = []
+  while (sequencia.length < tamanho) {
+    const lista = sequencia.length % 2 === 0 ? emFalta : letras
+    const anterior = sequencia[sequencia.length - 1]
+    sequencia.push(
+      sortear(
+        lista.filter((letra) => letra !== anterior),
+        rng,
+      ),
+    )
+  }
+  return sequencia.join('')
+}
+
 /** Sequência artificial de TAMANHO_MOTOR_MIN a TAMANHO_MOTOR_MAX letras (doc 02, seção 9.4). */
 function sequenciaMotora(
   c: ConfigMotor,
@@ -391,9 +471,14 @@ function sequenciaMotora(
   pesos: readonly number[],
   rng: Aleatorio,
 ): string {
-  const variacao = c.TAMANHO_MOTOR_MAX - c.TAMANHO_MOTOR_MIN + 1
-  const tamanho = c.TAMANHO_MOTOR_MIN + Math.floor(rng() * variacao)
+  const tamanho = tamanhoMotor(c, rng)
   let sequencia = ''
   for (let i = 0; i < tamanho; i++) sequencia += sortearPonderado(letras, pesos, rng)
   return sequencia
+}
+
+/** O tamanho de uma sequência motora, sorteado de TAMANHO_MOTOR_MIN a TAMANHO_MOTOR_MAX. */
+function tamanhoMotor(c: ConfigMotor, rng: Aleatorio): number {
+  const variacao = c.TAMANHO_MOTOR_MAX - c.TAMANHO_MOTOR_MIN + 1
+  return c.TAMANHO_MOTOR_MIN + Math.floor(rng() * variacao)
 }
