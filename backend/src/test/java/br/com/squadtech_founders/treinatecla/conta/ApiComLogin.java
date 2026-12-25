@@ -98,6 +98,25 @@ public final class ApiComLogin {
 		return post("/api/auth/logout", null, cookie);
 	}
 
+	/** "Esqueci minha senha": pede o link para este e-mail. */
+	public MvcTestResult pedirLink(String email) {
+		return post("/api/auth/senha/pedir", """
+				{"email": "%s"}
+				""".formatted(email));
+	}
+
+	public MvcTestResult conferirLink(String codigo) {
+		return post("/api/auth/senha/conferir", """
+				{"codigo": "%s"}
+				""".formatted(codigo));
+	}
+
+	public MvcTestResult trocarSenha(String codigo, String senha, Cookie... cookies) {
+		return post("/api/auth/senha/trocar", """
+				{"codigo": "%s", "senha": "%s"}
+				""".formatted(codigo, senha), cookies);
+	}
+
 	/** GET /api/me com este token. */
 	public MvcTestResult eu(String token) {
 		return mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();

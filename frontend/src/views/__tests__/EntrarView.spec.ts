@@ -182,6 +182,13 @@ describe('EntrarView: o que a tela promete', () => {
     expect(wrapper.get('.sem-conta a').attributes('href')).toBe('/jornada')
   })
 
+  it('nas duas abas, dá para recuperar a senha', async () => {
+    const { wrapper, aba } = await montar()
+    expect(wrapper.get('.esqueceu a').attributes('href')).toBe('/esqueci-senha')
+    await aba('Criar conta').trigger('click')
+    expect(wrapper.get('.esqueceu a').text()).toBe('Recuperar senha')
+  })
+
   it('quem já está logado vai direto para a Jornada', async () => {
     localStorage.setItem(CHAVE_CONTA, 'sim')
     const { router } = await montar({ refresh: () => acessoDe(ANA) })

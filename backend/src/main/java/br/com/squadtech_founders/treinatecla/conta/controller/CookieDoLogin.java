@@ -2,10 +2,16 @@ package br.com.squadtech_founders.treinatecla.conta.controller;
 
 import java.time.Duration;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+
+import br.com.squadtech_founders.treinatecla.conta.dto.AcessoDto;
+import br.com.squadtech_founders.treinatecla.conta.service.LoginFeito;
 
 /**
- * O cookie que guarda o código de renovação.
+ * O cookie que guarda o código de renovação, e a resposta que leva ele.
  *
  * - HttpOnly: o JavaScript da página não consegue ler. Se um dia entrar um
  *   script malicioso no site, ele não leva a chave embora.
@@ -29,6 +35,15 @@ final class CookieDoLogin {
 	/** Prazo zero: o navegador apaga o cookie na hora. */
 	static ResponseCookie apagado() {
 		return base("").maxAge(Duration.ZERO).build();
+	}
+
+	/** A resposta de quem entrou: o acesso no corpo e, se o código é novo, o cookie. */
+	static ResponseEntity<AcessoDto> resposta(HttpStatus status, LoginFeito feito) {
+		ResponseEntity.BodyBuilder resposta = ResponseEntity.status(status);
+		if (feito.codigo() != null) {
+			resposta.header(HttpHeaders.SET_COOKIE, com(feito.codigo(), feito.guardarPor()).toString());
+		}
+		return resposta.body(feito.acesso());
 	}
 
 	private static ResponseCookie.ResponseCookieBuilder base(String valor) {

@@ -1,4 +1,4 @@
-// Cadastro e login, no backend (/api/auth/...).
+// Cadastro, login e "Esqueci minha senha", no backend (/api/auth/...).
 //
 // Quem mantém a pessoa logada é um cookie que o JavaScript não consegue ler: o navegador
 // guarda e manda sozinho. Por isso não há token nem senha em lugar nenhum deste código. A
@@ -25,8 +25,15 @@ export interface PedidoCadastro extends PedidoLogin {
   temIdadeMinima: boolean
 }
 
-/** Um campo do formulário. */
-export type CampoDaConta = keyof PedidoCadastro
+/** O que a tela "Criar a senha nova" manda. Igual ao PedidoNovaSenhaDto do backend. */
+export interface PedidoNovaSenha {
+  /** Veio no link do e-mail. Funciona uma vez só. */
+  codigo: string
+  senha: string
+}
+
+/** Um campo do formulário. O código do link não aparece na tela, mas pode ser o que está errado. */
+export type CampoDaConta = keyof PedidoCadastro | keyof PedidoNovaSenha
 
 const SEM_RESPOSTA = 'Não deu pra falar com o servidor. Confere a internet e tenta de novo.'
 
@@ -90,4 +97,26 @@ export async function renovar(): Promise<Usuario | null> {
 export async function sair(): Promise<void> {
   const resposta = await postar('/api/auth/logout')
   if (!resposta.ok) throw await erroDa(resposta)
+}
+
+/**
+ * Pede o link para criar outra senha e devolve quantos minutos ele vale. A resposta é a mesma
+ * com ou sem conta naquele e-mail.
+ */
+export async function pedirLinkDeSenha(email: string): Promise<number> {
+  const resposta = await postar('/api/auth/senha/pedir', { email })
+  if (!resposta.ok) throw await erroDa(resposta)
+  return ((await resposta.json()) as { validadeEmMinutos: number }).validadeEmMinutos
+}
+
+/** O link ainda vale? Devolve o e-mail da conta. Se não vale, o erro vem no campo "codigo". */
+export async function conferirLinkDeSenha(codigo: string): Promise<string> {
+  const resposta = await postar('/api/auth/senha/conferir', { codigo })
+  if (!resposta.ok) throw await erroDa(resposta)
+  return ((await resposta.json()) as { email: string }).email
+}
+
+/** Troca a senha e já entra. Os outros computadores saem da conta. */
+export async function trocarSenha(pedido: PedidoNovaSenha): Promise<Usuario> {
+  return usuarioDa(await postar('/api/auth/senha/trocar', pedido))
 }

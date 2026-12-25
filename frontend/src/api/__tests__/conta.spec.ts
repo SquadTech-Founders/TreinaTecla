@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { acessoDe, ANA, recusa, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
-import { cadastrar, entrar, ErroDaConta, renovar, sair } from '../conta'
+import {
+  acessoDe,
+  ANA,
+  linkNaoVale,
+  recusa,
+  semInternet,
+  usarLoginDeMentira,
+} from '@/__tests__/apiDaConta'
+import {
+  cadastrar,
+  conferirLinkDeSenha,
+  entrar,
+  ErroDaConta,
+  pedirLinkDeSenha,
+  renovar,
+  sair,
+  trocarSenha,
+} from '../conta'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -63,5 +79,40 @@ describe('api/conta', () => {
     await expect(sair()).resolves.toBeUndefined()
     usarLoginDeMentira({ logout: () => new Response('', { status: 502 }) })
     await expect(sair()).rejects.toBeInstanceOf(ErroDaConta)
+  })
+})
+
+describe('api/conta: esqueci minha senha', () => {
+  it('pedir o link manda o e-mail e devolve por quanto tempo ele vale', async () => {
+    const pedidos = usarLoginDeMentira({
+      'senha/pedir': () => new Response('{"validadeEmMinutos": 30}', { status: 202 }),
+    })
+    expect(await pedirLinkDeSenha('ana@teste.com')).toBe(30)
+    expect(pedidos).toEqual([{ endereco: 'senha/pedir', corpo: { email: 'ana@teste.com' } }])
+  })
+
+  it('o código do link vai no corpo do pedido, nunca no endereço', async () => {
+    const pedidos = usarLoginDeMentira({
+      'senha/conferir': () => new Response('{"email": "ana@teste.com"}'),
+      'senha/trocar': () => acessoDe(ANA),
+    })
+    expect(await conferirLinkDeSenha('abc')).toBe('ana@teste.com')
+    expect(await trocarSenha({ codigo: 'abc', senha: 'o gato comeu' })).toEqual(ANA)
+    expect(pedidos).toEqual([
+      { endereco: 'senha/conferir', corpo: { codigo: 'abc' } },
+      { endereco: 'senha/trocar', corpo: { codigo: 'abc', senha: 'o gato comeu' } },
+    ])
+  })
+
+  it('link vencido: o erro vem no campo do código', async () => {
+    usarLoginDeMentira({ 'senha/conferir': linkNaoVale })
+    await expect(conferirLinkDeSenha('abc')).rejects.toMatchObject({
+      campos: { codigo: 'Ele dura 30 minutos. Pede outro.' },
+    })
+  })
+
+  it('sem internet: a mensagem de sempre', async () => {
+    usarLoginDeMentira({ 'senha/pedir': semInternet })
+    await expect(pedirLinkDeSenha('ana@teste.com')).rejects.toThrow('Não deu pra falar com')
   })
 })

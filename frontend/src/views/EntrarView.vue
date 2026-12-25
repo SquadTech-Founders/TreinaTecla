@@ -25,6 +25,8 @@ const TEXTOS = {
   abas: 'Entrar ou criar conta',
   prefere: 'Prefere ficar assim?',
   semConta: 'Continuar sem conta',
+  esqueceu: 'Já tem conta e esqueceu a senha?',
+  recuperar: 'Recuperar senha',
 }
 
 const ABAS: { modo: Modo; texto: string }[] = [
@@ -113,6 +115,10 @@ watch(
       <p class="sem-conta">
         {{ TEXTOS.prefere }}
         <RouterLink :to="{ name: 'jornada' }">{{ TEXTOS.semConta }}</RouterLink>
+      </p>
+      <p class="esqueceu">
+        {{ TEXTOS.esqueceu }}
+        <RouterLink :to="{ name: 'esqueci-senha' }">{{ TEXTOS.recuperar }}</RouterLink>
       </p>
     </section>
   </div>
@@ -231,14 +237,20 @@ li svg {
   color: var(--roxo);
 }
 
-.sem-conta {
+.sem-conta,
+.esqueceu {
   margin: 20px 0 0;
   color: var(--texto2);
   font-size: 14px;
   text-align: center;
 }
 
-.sem-conta a {
+.esqueceu {
+  margin-top: 10px;
+}
+
+.sem-conta a,
+.esqueceu a {
   font-weight: 700;
 }
 

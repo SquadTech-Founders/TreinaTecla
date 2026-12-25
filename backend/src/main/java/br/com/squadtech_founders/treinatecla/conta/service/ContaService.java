@@ -53,7 +53,7 @@ public class ContaService {
 						"Entra na sua conta pra continuar."));
 	}
 
-	/** Não diz que o e-mail existe (escolha do dono). A H33 fecha isso de vez, confirmando por e-mail. */
+	/** Não diz que o e-mail existe (escolha do dono). A H33b fecha isso de vez, confirmando por e-mail. */
 	private static PedidoRecusadoException emailRecusado() {
 		return PedidoRecusadoException.com(HttpStatus.CONFLICT,
 				"Não deu pra criar a conta com esse e-mail. Já tem uma? Entra.");

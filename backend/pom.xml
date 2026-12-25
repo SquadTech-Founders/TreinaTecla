@@ -94,6 +94,13 @@
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 
+		<!-- E-mail (H33) ..................................................... -->
+		<!-- Manda e-mail por SMTP, o protocolo que todo serviço de e-mail aceita -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+
 		<!-- Testes ............................................................ -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

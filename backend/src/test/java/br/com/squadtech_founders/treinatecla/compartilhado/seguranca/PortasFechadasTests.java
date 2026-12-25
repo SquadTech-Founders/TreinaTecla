@@ -44,7 +44,10 @@ class PortasFechadasTests {
 			"POST /api/auth/cadastro",
 			"POST /api/auth/login",
 			"POST /api/auth/logout",
-			"POST /api/auth/refresh");
+			"POST /api/auth/refresh",
+			"POST /api/auth/senha/conferir",
+			"POST /api/auth/senha/pedir",
+			"POST /api/auth/senha/trocar");
 
 	private final ApiComLogin api;
 

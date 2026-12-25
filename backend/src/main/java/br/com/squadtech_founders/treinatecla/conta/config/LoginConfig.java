@@ -30,7 +30,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  * servidor ao mesmo tempo, a chave vai precisar ser a mesma em todos.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(LoginPropriedades.class)
+@EnableConfigurationProperties({ LoginPropriedades.class, SenhaPropriedades.class })
 public class LoginConfig {
 
 	/** Quem emitiu o token. Token de outro sistema não serve aqui. */

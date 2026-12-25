@@ -18,6 +18,8 @@ describe('rotas', () => {
     expect(rotas.map((rota) => rota.path)).toEqual([
       '/',
       '/entrar',
+      '/esqueci-senha',
+      '/nova-senha',
       '/sobre',
       '/privacidade',
       '/checar-teclado',
@@ -53,6 +55,8 @@ describe('rotas', () => {
     expect(daArea('publica')).toEqual([
       'inicio',
       'entrar',
+      'esqueci-senha',
+      'nova-senha',
       'sobre',
       'privacidade',
       'checar-teclado',

@@ -49,6 +49,12 @@ public interface LoginAbertoRepository extends Repository<LoginAberto, Long> {
 	@Query("DELETE FROM LoginAberto l WHERE l.codigoHash = :codigo OR l.codigoAnteriorHash = :codigo")
 	int encerrar(@Param("codigo") String codigoHash);
 
+	/** Trocou a senha: todos os computadores saem da conta. */
+	@Modifying
+	@Transactional
+	@Query("DELETE FROM LoginAberto l WHERE l.usuario.id = :usuarioId")
+	int encerrarTodos(@Param("usuarioId") Long usuarioId);
+
 	/** Faxina: tira os logins vencidos desta pessoa. */
 	@Modifying
 	@Transactional
