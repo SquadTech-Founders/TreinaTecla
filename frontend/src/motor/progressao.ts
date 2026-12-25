@@ -8,7 +8,7 @@
 import type { Etapa } from '@/api/etapas'
 import { analisarSessao } from './analise'
 import { classificarTecla } from './dominio'
-import { etapaNoIndice, registroDaEtapa, teclasAte } from './estado'
+import { clonarEstado, etapaNoIndice, registroDaEtapa, teclasAte } from './estado'
 import { aplicarObservacoes } from './metricas'
 import { resumirTeclas, transicoesLentas } from './resultado'
 import { somarDias } from './util'
@@ -173,19 +173,7 @@ export function registrarSessao(
   if (qualificou) registro.sessoesQualificadas.push(dia)
 
   const { fechou: avancou, ...progresso } = avancoDaEtapa(etapa, registro.sessoesQualificadas, dia)
-  if (avancou) {
-    registro.status = 'dominada'
-    registro.dominadaEm = dia
-    if (etapa.revisar)
-      registro.revisao = {
-        nivel: 0,
-        proxima: somarDias(dia, diasAteRevisao(ctx.config, 0)),
-        falhas: 0,
-      }
-    novo.etapaAtual++
-    const proxima = ctx.etapas[novo.etapaAtual]
-    if (proxima) registroDaEtapa(novo, proxima.id)
-  }
+  if (avancou) dominarEtapaAtual(ctx, novo, etapa, dia)
 
   const resultado: ResultadoSessao = {
     ...dados,
@@ -198,6 +186,39 @@ export function registrarSessao(
     progresso,
   }
   return { estado: novo, resultado }
+}
+
+/**
+ * Fecha o módulo atual: dominado, com a primeira revisão marcada (se ele tem) e o próximo aberto.
+ * Mexe no estado recebido: use só numa cópia.
+ */
+function dominarEtapaAtual(ctx: ContextoMotor, estado: EstadoAluno, etapa: Etapa, dia: Dia): void {
+  const registro = registroDaEtapa(estado, etapa.id)
+  registro.status = 'dominada'
+  registro.dominadaEm = dia
+  if (etapa.revisar)
+    registro.revisao = {
+      nivel: 0,
+      proxima: somarDias(dia, diasAteRevisao(ctx.config, 0)),
+      falhas: 0,
+    }
+  estado.etapaAtual++
+  const proxima = ctx.etapas[estado.etapaAtual]
+  if (proxima) registroDaEtapa(estado, proxima.id)
+}
+
+/**
+ * Fecha o módulo atual se os testes aprovados já bastam. No dia a dia, quem fecha é o próprio
+ * teste (registrarSessao); isto é para depois de juntar dois progressos: um teste feito sem conta
+ * mais um da conta podem completar o módulo.
+ */
+export function fecharSeCompletou(ctx: ContextoMotor, estado: EstadoAluno, hoje: Dia): EstadoAluno {
+  const etapa = ctx.etapas[estado.etapaAtual]
+  const aprovados = etapa && estado.etapas[etapa.id]?.sessoesQualificadas
+  if (!etapa || !aprovados || !avancoDaEtapa(etapa, aprovados, hoje).fechou) return estado
+  const novo = clonarEstado(estado)
+  dominarEtapaAtual(ctx, novo, etapa, hoje)
+  return novo
 }
 
 /** Revisões vencidas até hoje. A jornada mostra estas antes do conteúdo novo (RN19). */

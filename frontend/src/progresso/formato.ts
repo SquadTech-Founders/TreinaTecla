@@ -1,11 +1,13 @@
-// O progresso do convidado, do jeito que fica salvo no localStorage (H17).
+// O progresso do aluno, do jeito que fica salvo no localStorage (H17).
 //
-// Uma chave só (treinatecla.progresso), com um JSON assim:
+// Uma gaveta por dono (H19): a de quem está sem conta é a chave treinatecla.progresso, e cada
+// conta tem a dela (treinatecla.progresso.conta-7). Dentro, um JSON assim:
 //   versao   o número do formato. Sobe a cada mudança, até um campo ou um valor novo.
 //   comeco   papo reto visto e Módulo 0 concluído (antes, duas chaves soltas: DEC-143)
 //   aulas    até onde o aluno foi na aula de cada módulo (H12a, versão 2)
 //   aluno    o estado do motor: módulo atual, a foto de cada tecla e os testes aprovados
-//   sessoes  o resumo de cada sessão terminada, com os campos da tabela sessao (V1)
+//   sessoes  o resumo de cada sessão terminada, com os campos da tabela sessao
+//   mudancas, enviadas e recusou   o que falta mandar para a conta (H19, versão 6)
 //
 // Aqui só tem funções puras: recebem texto ou objetos e devolvem objetos novos. Quem lê
 // e grava no localStorage é a store (stores/progresso.ts).
@@ -14,14 +16,15 @@
 // pode ter mexido na mão, uma extensão pode ter estragado, e um número errado viraria
 // NaN dentro do motor.
 //
-// Quando o formato mudar (a H19, por exemplo, vai marcar as sessões já enviadas), a
-// VERSAO_PROGRESSO sobe e o lerProgresso ganha a função que converte a versão anterior
-// na nova. Um app mais velho que encontra uma versão mais nova não grava por cima.
+// Quando o formato muda, a VERSAO_PROGRESSO sobe e o lerProgresso ganha a função que converte a
+// versão anterior na nova. Um app mais velho que encontra uma versão mais nova não grava por cima.
 //   versão 1 (H17)   comeco, aluno e sessoes
 //   versão 2 (H12a)  entrou o aulas
 //   versão 3 (H13)   entrou o dedoCerto em cada sessão
 //   versão 4 (H15)   entraram as falhas da revisão e a sessão do tipo 'revisao'
 //   versão 5 (H16)   entraram a sessão do tipo 'recuperacao' e o teclaFraca em cada sessão
+//   versão 6 (H19)   entraram o codigo, a mudanca e o porUnidade em cada sessão, e as três contas
+//                    do envio
 import {
   criarEstado,
   type DadosSessao,
@@ -31,8 +34,13 @@ import {
   type ResultadoSessao,
 } from '@/motor'
 
-/** Chave no localStorage. */
+/** A gaveta de quem está sem conta. */
 export const CHAVE_PROGRESSO = 'treinatecla.progresso'
+
+/** A gaveta de uma conta ou, com null, a de quem está sem conta. */
+export function chaveDaGaveta(dono: number | null): string {
+  return dono === null ? CHAVE_PROGRESSO : `${CHAVE_PROGRESSO}.conta-${dono}`
+}
 
 /** Onde vai parar um progresso que não deu para ler, para não ser perdido de vez. */
 export const CHAVE_COPIA = 'treinatecla.progresso-ilegivel'
@@ -44,7 +52,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 5
+export const VERSAO_PROGRESSO = 6
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -66,15 +74,25 @@ export interface AulaSalva {
 export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
 export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
-/** Os três primeiros são os da tabela sessao (V1). */
+/** Os mesmos da tabela sessao. */
 const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao'] as const
 
 /**
- * O resumo de uma sessão terminada: os mesmos campos da tabela sessao (V1), para a H19
- * subir para o servidor, mais a duração (tempo treinado e meta do dia). Nada de tecla
- * por tecla (RN20): só os números da sessão.
+ * Como foi uma tecla ou uma transição numa sessão: [tentativas, erros, tempo médio em ms]. Uma
+ * lista curta, e não um objeto com nomes, porque são umas 50 por sessão, e o localStorage tem
+ * limite de tamanho.
+ */
+export type MetricaCurta = readonly [tentativas: number, erros: number, tempoMedioMs: number | null]
+
+/**
+ * O resumo de uma sessão terminada: os mesmos campos da tabela sessao. Nada de tecla por tecla
+ * (RN20): só os números da sessão.
  */
 export interface SessaoSalva {
+  /** Um UUID sorteado aqui. Mandar a mesma sessão de novo para a conta não duplica. */
+  codigo: string
+  /** Quando ela mudou pela última vez, na conta do ProgressoSalvo.mudancas. */
+  mudanca: number
   tipo: (typeof TIPOS_DE_SESSAO)[number]
   /** Módulo da sessão. null = linha central já concluída. */
   etapaId: string | null
@@ -104,6 +122,11 @@ export interface SessaoSalva {
   teclaFraca: boolean
   /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou não é teste. */
   dedoCerto: RespostaDedo | null
+  /**
+   * Só até a sessão chegar na conta: depois disso, quem guarda é o banco. null também nas sessões
+   * de antes da versão 6, que não tinham isso.
+   */
+  porUnidade: Record<string, MetricaCurta> | null
 }
 
 export interface ProgressoSalvo {
@@ -112,14 +135,25 @@ export interface ProgressoSalvo {
   /** 'asdf' → a aula do módulo ASDF. Sem a chave: ainda não começou. */
   aulas: Record<string, AulaSalva>
   aluno: EstadoAluno
+  /** Da mais antiga para a mais nova. */
   sessoes: SessaoSalva[]
+  /** Quantas vezes este progresso já mudou. */
+  mudancas: number
+  /** Até qual mudança a conta já tem. Menor que mudancas = falta mandar. */
+  enviadas: number
+  /**
+   * Quantas mudanças o progresso sem conta tinha quando o aluno disse "não são meus". Ele só é
+   * perguntado de novo se aquele progresso mudar. 0 = nunca disse.
+   */
+  recusou: number
 }
 
 /** O que a leitura encontrou. */
 export type Leitura =
   /** Nada salvo: primeira visita (ou alguém apagou o progresso). */
   | { tipo: 'vazio' }
-  | { tipo: 'ok'; progresso: ProgressoSalvo }
+  /** convertido: estava numa versão antiga e precisa ser gravado, para os códigos não mudarem. */
+  | { tipo: 'ok'; progresso: ProgressoSalvo; convertido: boolean }
   /** Salvo, mas estragado: não é JSON, falta campo ou tem valor que não faz sentido. */
   | { tipo: 'ilegivel' }
   /** Gravado por uma versão mais nova do app: este não sabe ler e não pode gravar por cima. */
@@ -133,7 +167,22 @@ export function progressoVazio(): ProgressoSalvo {
     aulas: {},
     aluno: criarEstado(),
     sessoes: [],
+    mudancas: 0,
+    enviadas: 0,
+    recusou: 0,
   }
+}
+
+/**
+ * Um UUID novo. O crypto.randomUUID do navegador só existe em HTTPS e no localhost, e o app também
+ * abre pelo IP da rede no desenvolvimento. O getRandomValues existe sempre.
+ */
+export function novoCodigo(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40 // a versão do UUID: 4 (sorteado)
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80 // a variante, que é sempre esta
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 }
 
 /** Lê o texto salvo no localStorage (null = a chave não existe). */
@@ -149,7 +198,7 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao4(daVersao3(daVersao2(daVersao1(lido))))
+  const dados = daVersao5(daVersao4(daVersao3(daVersao2(daVersao1(lido)))))
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -158,7 +207,11 @@ export function lerProgresso(texto: string | null): Leitura {
     !ehComeco(dados.comeco) ||
     !ehAulas(dados.aulas) ||
     !ehAluno(dados.aluno) ||
-    !Array.isArray(dados.sessoes)
+    !Array.isArray(dados.sessoes) ||
+    !ehInteiro(dados.mudancas) ||
+    !ehInteiro(dados.enviadas) ||
+    dados.enviadas > dados.mudancas ||
+    !ehInteiro(dados.recusou)
   ) {
     return { tipo: 'ilegivel' }
   }
@@ -170,7 +223,11 @@ export function lerProgresso(texto: string | null): Leitura {
       aulas: dados.aulas,
       aluno: dados.aluno,
       sessoes: dados.sessoes.filter(ehSessao),
+      mudancas: dados.mudancas,
+      enviadas: dados.enviadas,
+      recusou: dados.recusou,
     },
+    convertido: lido.versao !== VERSAO_PROGRESSO,
   }
 }
 
@@ -216,6 +273,19 @@ function daVersao4(dados: Objeto): Objeto {
   return { ...dados, versao: 5, sessoes }
 }
 
+/** Versão 5 → 6: nada foi para a conta ainda. Cada sessão ganha um código. */
+function daVersao5(dados: Objeto): Objeto {
+  if (dados.versao !== 5) return dados
+  if (!Array.isArray(dados.sessoes)) return { ...dados, versao: 6 }
+  const sessoes = dados.sessoes.map((sessao, i) =>
+    ehObjeto(sessao)
+      ? { ...sessao, codigo: novoCodigo(), mudanca: i + 1, porUnidade: null }
+      : sessao,
+  )
+  // O 1 a mais é o resto: o começo, as aulas e as médias
+  return { ...dados, versao: 6, sessoes, mudancas: sessoes.length + 1, enviadas: 0, recusou: 0 }
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -227,7 +297,7 @@ export function deChavesAntigas(
   const papoRetoVisto = papoReto === 'visto'
   const modulo0Concluido = modulo0 === 'concluido'
   if (!papoRetoVisto && !modulo0Concluido) return null
-  return { ...progressoVazio(), comeco: { papoRetoVisto, modulo0Concluido } }
+  return { ...progressoVazio(), comeco: { papoRetoVisto, modulo0Concluido }, mudancas: 1 }
 }
 
 /** O resumo de uma sessão que acabou de terminar, pronto para salvar. */
@@ -235,10 +305,12 @@ export function resumirSessao(
   resultado: DadosSessao &
     Pick<SessaoSalva, 'tipo' | 'etapaId' | 'qualificou'> &
     Pick<ResultadoSessao, 'paraRecuperar'>,
-  extras: { fim: Date; dia: Dia; nivelAjuda: NivelAjuda; usouAjuda: boolean },
+  extras: { fim: Date; dia: Dia; nivelAjuda: NivelAjuda; usouAjuda: boolean; mudanca: number },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
   return {
+    codigo: novoCodigo(),
+    mudanca: extras.mudanca,
     tipo: resultado.tipo,
     etapaId: resultado.etapaId,
     iniciadaEm: new Date(extras.fim.getTime() - duracaoMs).toISOString(),
@@ -255,6 +327,12 @@ export function resumirSessao(
     qualificou: resultado.qualificou,
     teclaFraca: resultado.paraRecuperar.length > 0,
     dedoCerto: null, // a pergunta vem depois, na tela de resultado
+    porUnidade: Object.fromEntries(
+      Object.entries(resultado.porUnidade).map(([unidade, m]) => [
+        unidade,
+        [m.tentativas, m.erros, m.tempoMedioMs === null ? null : arredondar(m.tempoMedioMs, 1)],
+      ]),
+    ),
   }
 }
 
@@ -355,9 +433,28 @@ function ehRevisao(valor: unknown): boolean {
   )
 }
 
+function ehPorUnidade(valor: unknown): boolean {
+  return (
+    ehObjeto(valor) &&
+    Object.entries(valor).every(
+      ([unidade, metrica]) =>
+        ehNomeDeUnidade(unidade) &&
+        Array.isArray(metrica) &&
+        metrica.length === 3 &&
+        ehInteiro(metrica[0]) &&
+        ehInteiro(metrica[1]) &&
+        (metrica[2] === null || ehNumero(metrica[2])),
+    )
+  )
+}
+
 function ehSessao(valor: unknown): valor is SessaoSalva {
   return (
     ehObjeto(valor) &&
+    typeof valor.codigo === 'string' &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(valor.codigo) &&
+    ehInteiro(valor.mudanca, 1) &&
+    (valor.porUnidade === null || ehPorUnidade(valor.porUnidade)) &&
     TIPOS_DE_SESSAO.some((tipo) => tipo === valor.tipo) &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
     typeof valor.iniciadaEm === 'string' &&

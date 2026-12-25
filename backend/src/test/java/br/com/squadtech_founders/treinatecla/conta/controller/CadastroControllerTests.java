@@ -277,7 +277,10 @@ class CadastroControllerTests {
 			MvcTestResult resposta = api.concluirCadastro(codigoNovo(), "  Ana ", SENHA, true);
 
 			var json = assertThat(resposta).hasStatus(HttpStatus.CREATED).bodyJson();
-			json.extractingPath("$.usuario").isEqualTo(Map.of("nome", "Ana", "email", ana));
+			json.extractingPath("$.usuario.nome").isEqualTo("Ana");
+			json.extractingPath("$.usuario.email").isEqualTo(ana);
+			json.extractingPath("$.usuario.id")
+					.isEqualTo(jdbc.queryForObject("SELECT id FROM usuario", Integer.class));
 			json.extractingPath("$.expiraEmSegundos").isEqualTo(900);
 			assertThat(api.eu(tokenDe(resposta))).hasStatusOk().bodyJson().extractingPath("$.nome").isEqualTo("Ana");
 			assertThat(api.entrar(ana.toUpperCase(), SENHA)).as("ANA@ e ana@ são a mesma conta").hasStatusOk();

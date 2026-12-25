@@ -1,13 +1,22 @@
 // Criar conta, login e "Esqueci minha senha", no backend (/api/auth/...).
 //
 // Quem mantém a pessoa logada é um cookie que o JavaScript não consegue ler: o navegador
-// guarda e manda sozinho. Por isso não há token nem senha em lugar nenhum deste código. A
-// API também devolve um token de acesso, que a H19 vai usar para enviar as sessões.
+// guarda e manda sozinho. A API também devolve um token de acesso, que vale 15 minutos e
+// acompanha os pedidos que precisam de login (api/progresso.ts). Ele fica só na memória da
+// store (stores/conta.ts), nunca no localStorage.
 
 /** A conta. Igual ao UsuarioDto do backend. */
 export interface Usuario {
+  /** Separa o progresso de duas contas neste navegador. Não abre nada: quem abre é o token. */
+  id: number
   nome: string
   email: string
+}
+
+/** Quem entrou, e o token dele. O que a tela usa do AcessoDto do backend. */
+export interface Acesso {
+  token: string
+  usuario: Usuario
 }
 
 /** O que a aba "Entrar" manda. Igual ao PedidoLoginDto do backend. */
@@ -83,9 +92,10 @@ async function erroDa(resposta: Response): Promise<ErroDaConta> {
   return new ErroDaConta(corpo.detail ?? SEM_RESPOSTA, corpo.campos)
 }
 
-async function usuarioDa(resposta: Response): Promise<Usuario> {
+async function acessoDa(resposta: Response): Promise<Acesso> {
   if (!resposta.ok) throw await erroDa(resposta)
-  return ((await resposta.json()) as { usuario: Usuario }).usuario
+  const { token, usuario } = (await resposta.json()) as Acesso
+  return { token, usuario }
 }
 
 /** Pede um link por e-mail e devolve quantos minutos ele vale. */
@@ -115,18 +125,18 @@ export function conferirCadastro(codigo: string): Promise<string> {
 }
 
 /** Passo 2: a conta nasce, com o e-mail do link, e a pessoa já entra nela. */
-export async function concluirCadastro(pedido: PedidoContaNova): Promise<Usuario> {
-  return usuarioDa(await postar('/api/auth/cadastro/concluir', pedido))
+export async function concluirCadastro(pedido: PedidoContaNova): Promise<Acesso> {
+  return acessoDa(await postar('/api/auth/cadastro/concluir', pedido))
 }
 
-export async function entrar(pedido: PedidoLogin): Promise<Usuario> {
-  return usuarioDa(await postar('/api/auth/login', pedido))
+export async function entrar(pedido: PedidoLogin): Promise<Acesso> {
+  return acessoDa(await postar('/api/auth/login', pedido))
 }
 
 /** Continua o login que o cookie guarda. null = não tem login aberto, precisa da senha. */
-export async function renovar(): Promise<Usuario | null> {
+export async function renovar(): Promise<Acesso | null> {
   const resposta = await postar('/api/auth/refresh')
-  return resposta.status === 401 ? null : usuarioDa(resposta)
+  return resposta.status === 401 ? null : acessoDa(resposta)
 }
 
 /** Encerra o login no servidor. Só o servidor consegue apagar o cookie. */
@@ -145,6 +155,6 @@ export function conferirLinkDeSenha(codigo: string): Promise<string> {
 }
 
 /** Troca a senha e já entra. Os outros computadores saem da conta. */
-export async function trocarSenha(pedido: PedidoNovaSenha): Promise<Usuario> {
-  return usuarioDa(await postar('/api/auth/senha/trocar', pedido))
+export async function trocarSenha(pedido: PedidoNovaSenha): Promise<Acesso> {
+  return acessoDa(await postar('/api/auth/senha/trocar', pedido))
 }

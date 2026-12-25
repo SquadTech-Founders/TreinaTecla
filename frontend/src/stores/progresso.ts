@@ -1,7 +1,14 @@
-// O progresso do aluno no modo convidado (H17): o começo do curso, as aulas, o estado do
-// motor e o resumo de cada sessão, salvos no localStorage deste navegador. O formato, com o número
-// da versão, está em progresso/formato.ts.
+// O progresso do aluno (H17): o começo do curso, as aulas, o estado do motor e o resumo de cada
+// sessão, salvos no localStorage deste navegador. O formato, com o número da versão, está em
+// progresso/formato.ts.
 //
+// Com conta, continua sendo daqui que o app lê: o treino nunca espera a rede. A stores/envio.ts
+// manda para a conta o que mudou (H19).
+//
+// - Uma gaveta por dono: quem está sem conta tem a dele, e cada conta tem a dela. Entrar troca de
+//   gaveta, e sair volta para a de quem está sem conta. Assim os treinos de duas pessoas no
+//   mesmo computador nunca se misturam. Login que venceu sozinho não troca nada: a pessoa
+//   continua treinando de onde parou, e o que fizer sobe quando ela entrar de novo.
 // - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula, sessão e a
 //   resposta de "usou o dedo certo?".
 //   Nunca por tecla: a rodada só entra quando termina.
@@ -16,10 +23,11 @@
 // Tema, layout do teclado e posição das mãos têm as stores deles: são do computador, não
 // do aluno.
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import {
   diaDoAluno,
+  fecharSeCompletou,
   registrarRevisao,
   registrarSessao,
   teclasParaRecuperar,
@@ -32,7 +40,9 @@ import {
   type ResultadoSessao,
   type TipoSessao,
 } from '@/motor'
+import { proximoEnvio } from '@/progresso/envio'
 import {
+  chaveDaGaveta,
   CHAVE_COPIA,
   CHAVE_PROGRESSO,
   CHAVES_ANTIGAS,
@@ -42,10 +52,15 @@ import {
   resumirSessao,
   VERSAO_PROGRESSO,
   type AulaSalva,
+  type Leitura,
   type ProgressoSalvo,
   type RespostaDedo,
   type SessaoSalva,
 } from '@/progresso/formato'
+import { juntarProgressos } from '@/progresso/juntar'
+
+/** De qual conta é a gaveta aberta neste navegador. Sem a chave: a de quem está sem conta. */
+export const CHAVE_DONO = 'treinatecla.progresso-dono'
 
 /**
  * 'ok': salvando normalmente. 'bloqueado': o navegador não deixa gravar, o progresso vale
@@ -74,6 +89,11 @@ export const useProgressoStore = defineStore('progresso', () => {
   // shallowRef: o motor devolve um estado novo a cada sessão, não precisa ser reativo por dentro
   const aluno = shallowRef<EstadoAluno>(progressoVazio().aluno)
   const sessoes = shallowRef<readonly SessaoSalva[]>([])
+  const mudancas = ref(0)
+  const enviadas = ref(0)
+  const recusou = ref(0)
+  /** O id da conta de quem é este progresso. null = de quem está sem conta. */
+  const dono = ref<number | null>(null)
   const situacao = ref<SituacaoProgresso>('ok')
   /** Ao abrir, achou um progresso estragado e começou do zero (o antigo foi para a cópia). */
   const recomecou = ref(false)
@@ -84,6 +104,9 @@ export const useProgressoStore = defineStore('progresso', () => {
     aulas.value = progresso.aulas
     aluno.value = progresso.aluno
     sessoes.value = progresso.sessoes
+    mudancas.value = progresso.mudancas
+    enviadas.value = progresso.enviadas
+    recusou.value = progresso.recusou
   }
 
   function comoSalvar(): ProgressoSalvo {
@@ -93,28 +116,90 @@ export const useProgressoStore = defineStore('progresso', () => {
       aulas: aulas.value,
       aluno: aluno.value,
       sessoes: [...sessoes.value],
+      mudancas: mudancas.value,
+      enviadas: enviadas.value,
+      recusou: recusou.value,
     }
   }
 
-  function gravar() {
+  // -------------------------------------------------------------------------
+  // As gavetas
+  // -------------------------------------------------------------------------
+
+  /** O que o navegador não deixou gravar, gaveta por gaveta. Vale até a aba fechar. */
+  const naMemoria = new Map<string, ProgressoSalvo>()
+
+  function lerGaveta(chave: string): Leitura {
+    const naoGravado = naMemoria.get(chave)
+    if (naoGravado) return { tipo: 'ok', progresso: naoGravado, convertido: false }
+    try {
+      // Mesmo sem espaço para gravar, dá para ler: a outra gaveta pode estar inteira lá
+      const leitura = lerProgresso(localStorage.getItem(chave))
+      // Estava numa versão antiga: grava já convertido, senão cada leitura sortearia outros
+      // códigos para as mesmas sessões, e a conta receberia elas repetidas
+      if (leitura.tipo === 'ok' && leitura.convertido) gravarGaveta(chave, leitura.progresso)
+      return leitura
+    } catch {
+      situacao.value = 'bloqueado'
+      return { tipo: 'vazio' }
+    }
+  }
+
+  function gravarGaveta(chave: string, progresso: ProgressoSalvo) {
     if (situacao.value === 'versao-nova') return // não estraga o progresso da versão nova
     try {
-      localStorage.setItem(CHAVE_PROGRESSO, JSON.stringify(comoSalvar()))
+      localStorage.setItem(chave, JSON.stringify(progresso))
+      naMemoria.delete(chave)
       situacao.value = 'ok'
     } catch {
       // Navegador bloqueando ou sem espaço: o progresso continua valendo na memória
       situacao.value = 'bloqueado'
+      naMemoria.set(chave, progresso)
+    }
+  }
+
+  function gravar() {
+    gravarGaveta(chaveDaGaveta(dono.value), comoSalvar())
+  }
+
+  function donoSalvo(): number | null {
+    const id = Number(localStorage.getItem(CHAVE_DONO))
+    return Number.isInteger(id) && id > 0 ? id : null
+  }
+
+  /** Passa a usar a gaveta do dono atual. */
+  function abrirGaveta() {
+    const chave = chaveDaGaveta(dono.value)
+    const leitura = lerGaveta(chave)
+    recomecou.value = false
+    if (leitura.tipo === 'ok') {
+      usar(leitura.progresso)
+    } else if (leitura.tipo === 'versao-nova') {
+      situacao.value = 'versao-nova'
+    } else {
+      usar(progressoVazio())
+      if (leitura.tipo === 'ilegivel') {
+        guardarCopia(localStorage.getItem(chave))
+        recomecou.value = true
+        gravar()
+      }
     }
   }
 
   /**
-   * Passa a usar o que está salvo agora: outra aba pode ter gravado. Só quando a última
-   * gravação deu certo; se não deu, quem tem o progresso de verdade é a memória.
+   * Passa a usar o que está salvo agora: outra aba pode ter gravado, entrado numa conta ou saído
+   * dela. Só quando a última gravação deu certo; se não deu, quem tem o progresso de verdade é a
+   * memória.
    */
   function sincronizar() {
     if (situacao.value !== 'ok') return
     try {
-      const leitura = lerProgresso(localStorage.getItem(CHAVE_PROGRESSO))
+      const salvo = donoSalvo()
+      if (salvo !== dono.value) {
+        dono.value = salvo
+        palavrasDoTreino.clear()
+      }
+      const leitura = lerProgresso(localStorage.getItem(chaveDaGaveta(salvo)))
       // Vazio = alguém apagou o progresso. Ilegível: fica com o da memória, que está bom,
       // e a próxima gravação conserta
       if (leitura.tipo === 'ok') usar(leitura.progresso)
@@ -123,31 +208,21 @@ export const useProgressoStore = defineStore('progresso', () => {
     } catch {
       situacao.value = 'bloqueado'
     }
+    olharSemConta()
   }
 
   /** Lê o progresso uma vez, quando o app abre. */
   function abrir() {
-    let texto: string | null
     try {
-      texto = localStorage.getItem(CHAVE_PROGRESSO)
+      dono.value = donoSalvo()
     } catch {
       situacao.value = 'bloqueado'
       return
     }
-
-    const leitura = lerProgresso(texto)
-    if (leitura.tipo === 'ok') {
-      usar(leitura.progresso)
-    } else if (leitura.tipo === 'versao-nova') {
-      situacao.value = 'versao-nova'
-    } else if (leitura.tipo === 'ilegivel') {
-      guardarCopia(texto)
-      recomecou.value = true
-      gravar()
-    } else {
-      // Nada salvo: primeira visita, ou quem usou o app antes da H17 (as chaves soltas)
-      migrarChavesAntigas()
-    }
+    // Primeira visita, ou quem usou o app antes da H17 (as chaves soltas)
+    if (lerGaveta(CHAVE_PROGRESSO).tipo === 'vazio') migrarChavesAntigas()
+    abrirGaveta()
+    olharSemConta()
   }
 
   function guardarCopia(texto: string | null) {
@@ -165,8 +240,7 @@ export const useProgressoStore = defineStore('progresso', () => {
         localStorage.getItem(CHAVES_ANTIGAS.modulo0),
       )
       if (!antigo) return // primeira visita: nada é gravado até a pessoa fazer alguma coisa
-      usar(antigo)
-      gravar()
+      gravarGaveta(CHAVE_PROGRESSO, antigo)
       if (situacao.value !== 'ok') return // não gravou: as antigas continuam valendo
       localStorage.removeItem(CHAVES_ANTIGAS.papoReto)
       localStorage.removeItem(CHAVES_ANTIGAS.modulo0)
@@ -175,39 +249,152 @@ export const useProgressoStore = defineStore('progresso', () => {
     }
   }
 
+  /**
+   * Entrou numa conta (o id dela) ou saiu (null): troca de gaveta. Quem saiu encontra tudo de
+   * volta quando entrar de novo neste navegador.
+   */
+  function trocarDono(novo: number | null) {
+    if (situacao.value === 'versao-nova') return
+    dono.value = novo
+    palavrasDoTreino.clear()
+    try {
+      if (novo === null) localStorage.removeItem(CHAVE_DONO)
+      else localStorage.setItem(CHAVE_DONO, String(novo))
+    } catch {
+      situacao.value = 'bloqueado'
+    }
+    abrirGaveta()
+    olharSemConta()
+    // Já leu o papo reto neste navegador: não precisa ler de novo só porque entrou
+    if (novo !== null && !papoRetoVisto.value) {
+      const semConta = lerGaveta(CHAVE_PROGRESSO)
+      if (semConta.tipo === 'ok' && semConta.progresso.comeco.papoRetoVisto) marcarPapoReto()
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // O que foi feito sem conta neste navegador, para levar para a conta
+  // -------------------------------------------------------------------------
+
+  /** O que perguntar se é da pessoa que entrou. null = nada para perguntar. */
+  const paraLevar = shallowRef<ProgressoSalvo | null>(null)
+
+  function olharSemConta() {
+    paraLevar.value = null
+    if (dono.value === null) return
+    const leitura = lerGaveta(CHAVE_PROGRESSO)
+    if (leitura.tipo !== 'ok') return
+    const { progresso } = leitura
+    const fezAlgo =
+      progresso.sessoes.length > 0 ||
+      progresso.comeco.modulo0Concluido ||
+      Object.keys(progresso.aulas).length > 0
+    if (fezAlgo && progresso.mudancas !== recusou.value) paraLevar.value = progresso
+  }
+
+  /** "São meus": junta com o que a conta já tem, e a gaveta de quem está sem conta fica vazia. */
+  function levarParaConta(ctx: ContextoMotor) {
+    sincronizar()
+    if (!paraLevar.value) return // outra aba já respondeu
+    const junto = juntarProgressos(comoSalvar(), paraLevar.value)
+    const hoje = diaDoAluno(ctx, new Date())
+    usar({ ...junto, aluno: fecharSeCompletou(ctx, junto.aluno, hoje) })
+    gravar()
+    // Só apaga depois de gravar na outra gaveta. Se a aba fechar bem no meio, a pergunta volta, e
+    // levar de novo não duplica
+    if (situacao.value === 'ok') {
+      localStorage.removeItem(CHAVE_PROGRESSO)
+      naMemoria.delete(CHAVE_PROGRESSO)
+    } else if (situacao.value === 'bloqueado') {
+      naMemoria.set(CHAVE_PROGRESSO, progressoVazio())
+    }
+    olharSemConta()
+  }
+
+  /** "Não são meus": ficam na gaveta de quem está sem conta, e esta conta não vê mais. */
+  function recusarSemConta() {
+    sincronizar()
+    if (!paraLevar.value) return
+    recusou.value = paraLevar.value.mudancas
+    gravar()
+    olharSemConta()
+  }
+
+  // -------------------------------------------------------------------------
+  // O que falta mandar para a conta (quem manda é a stores/envio.ts)
+  // -------------------------------------------------------------------------
+
+  const faltaEnviar = computed(() => mudancas.value > enviadas.value)
+
+  /** Quantos treinos a conta ainda não tem. */
+  const treinosEsperando = computed(
+    () => sessoes.value.filter((sessao) => sessao.mudanca > enviadas.value).length,
+  )
+
+  function montarEnvio() {
+    return proximoEnvio(comoSalvar())
+  }
+
+  /**
+   * A conta já tem tudo até esta mudança. false = não anotou: a gaveta trocou enquanto o pedido
+   * viajava, ou alguém apagou o progresso.
+   */
+  function marcarEnviado(deQuem: number, ate: number): boolean {
+    sincronizar()
+    if (dono.value !== deQuem || ate > mudancas.value) return false
+    enviadas.value = Math.max(enviadas.value, ate)
+    sessoes.value = sessoes.value.map((sessao) =>
+      sessao.porUnidade && sessao.mudanca <= enviadas.value
+        ? { ...sessao, porUnidade: null } // agora quem guarda é o banco
+        : sessao,
+    )
+    gravar()
+    return true
+  }
+
+  /**
+   * As palavras do último treino de cada módulo, para o teste variar (RN08). Só na memória:
+   * se a página recarregar, o teste sorteia entre todas, e tudo bem.
+   */
+  const palavrasDoTreino = new Map<string, readonly string[]>()
+
   abrir()
 
-  // Outra aba gravou (ou limpou tudo: key null). Na própria aba, o evento não dispara.
+  // Outra aba gravou, entrou, saiu ou limpou tudo (key null). Na própria aba, o evento não dispara
   function aoMudarEmOutraAba(evento: StorageEvent) {
-    if (evento.key === CHAVE_PROGRESSO || evento.key === null) sincronizar()
+    if (evento.key === null || evento.key.startsWith(CHAVE_PROGRESSO)) sincronizar()
   }
   window.addEventListener('storage', aoMudarEmOutraAba)
   onScopeDispose(() => window.removeEventListener('storage', aoMudarEmOutraAba))
 
-  function marcarPapoReto() {
+  /** Toda mudança do aluno passa por aqui: por cima do progresso mais novo, e grava. */
+  function mudar(oQue: () => void) {
     sincronizar()
-    papoRetoVisto.value = true
+    mudancas.value++
+    oQue()
     gravar()
   }
 
+  function marcarPapoReto() {
+    mudar(() => (papoRetoVisto.value = true))
+  }
+
   function concluirModulo0() {
-    sincronizar()
-    modulo0Concluido.value = true
-    gravar()
+    mudar(() => (modulo0Concluido.value = true))
   }
 
   /** Fechou mais uma parte da aula. Rever o começo dela não apaga o que já foi feito. */
   function salvarParteDaAula(etapaId: string, partesFeitas: number, concluida: boolean) {
-    sincronizar()
-    const antes = aulas.value[etapaId]
-    aulas.value = {
-      ...aulas.value,
-      [etapaId]: {
-        partesFeitas: Math.max(partesFeitas, antes?.partesFeitas ?? 0),
-        concluida: concluida || (antes?.concluida ?? false),
-      },
-    }
-    gravar()
+    mudar(() => {
+      const antes = aulas.value[etapaId]
+      aulas.value = {
+        ...aulas.value,
+        [etapaId]: {
+          partesFeitas: Math.max(partesFeitas, antes?.partesFeitas ?? 0),
+          concluida: concluida || (antes?.concluida ?? false),
+        },
+      }
+    })
   }
 
   /**
@@ -233,11 +420,12 @@ export const useProgressoStore = defineStore('progresso', () => {
       indice,
     })
     aluno.value = registro.estado
+    mudancas.value++
     sessoes.value = [
       ...sessoes.value,
       resumirSessao(
         { ...registro.resultado, tipo: pedido === 'recuperacao' ? pedido : tipo },
-        { fim, dia, nivelAjuda, usouAjuda },
+        { fim, dia, nivelAjuda, usouAjuda, mudanca: mudancas.value },
       ),
     ]
     gravar()
@@ -261,11 +449,18 @@ export const useProgressoStore = defineStore('progresso', () => {
       usouAjuda,
     })
     aluno.value = estado
+    mudancas.value++
     sessoes.value = [
       ...sessoes.value,
       resumirSessao(
         { ...resultado, tipo: 'revisao', qualificou: resultado.passou },
-        { fim, dia, nivelAjuda: ctx.config.AJUDA_NA_REVISAO, usouAjuda },
+        {
+          fim,
+          dia,
+          nivelAjuda: ctx.config.AJUDA_NA_REVISAO,
+          usouAjuda,
+          mudanca: mudancas.value,
+        },
       ),
     ]
     gravar()
@@ -277,20 +472,15 @@ export const useProgressoStore = defineStore('progresso', () => {
    * registra: não muda a nota nem as médias (doc 01, seção 15). Dá para trocar a resposta.
    */
   function responderDedo(iniciadaEm: string, resposta: RespostaDedo) {
-    sincronizar()
-    sessoes.value = sessoes.value.map((sessao) =>
-      sessao.tipo === 'teste' && sessao.iniciadaEm === iniciadaEm
-        ? { ...sessao, dedoCerto: resposta }
-        : sessao,
-    )
-    gravar()
+    mudar(() => {
+      sessoes.value = sessoes.value.map((sessao) =>
+        sessao.tipo === 'teste' && sessao.iniciadaEm === iniciadaEm
+          ? // A sessão já pode ter ido para a conta: com a mudanca nova, ela vai outra vez
+            { ...sessao, dedoCerto: resposta, mudanca: mudancas.value }
+          : sessao,
+      )
+    })
   }
-
-  /**
-   * As palavras do último treino de cada módulo, para o teste variar (RN08). Só na memória:
-   * se a página recarregar, o teste sorteia entre todas, e tudo bem.
-   */
-  const palavrasDoTreino = new Map<string, readonly string[]>()
 
   function lembrarPalavras(etapaId: string, palavras: readonly string[]) {
     palavrasDoTreino.set(etapaId, palavras)
@@ -345,8 +535,18 @@ export const useProgressoStore = defineStore('progresso', () => {
     aulas,
     aluno,
     sessoes,
+    dono,
+    mudancas,
     situacao,
     recomecou,
+    trocarDono,
+    paraLevar,
+    levarParaConta,
+    recusarSemConta,
+    faltaEnviar,
+    treinosEsperando,
+    montarEnvio,
+    marcarEnviado,
     marcarPapoReto,
     concluirModulo0,
     salvarParteDaAula,

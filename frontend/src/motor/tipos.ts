@@ -1,9 +1,9 @@
 // Os tipos do motor de digitação.
 //
-// O motor é TypeScript puro: não conhece tela, rede nem Vue. Quem chama (a área
-// de treino e a store, nas próximas histórias) entrega os eventos de teclado,
-// recebe um estado NOVO e guarda esse estado. Tudo aqui é JSON simples, fácil de
-// salvar no localStorage (H17) e de mandar para a API (H19).
+// O motor é TypeScript puro: não conhece tela, rede nem Vue. Quem chama (a store do
+// progresso) entrega os eventos de teclado, recebe um estado NOVO e guarda esse
+// estado. Tudo aqui é JSON simples, fácil de salvar no localStorage (H17) e de
+// mandar para a conta (H19).
 
 import type { Etapa } from '@/api/etapas'
 import type { ConfigMotor } from './config'

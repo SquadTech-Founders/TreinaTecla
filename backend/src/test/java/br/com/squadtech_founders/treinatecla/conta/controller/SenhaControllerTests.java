@@ -229,7 +229,7 @@ class SenhaControllerTests {
 			MvcTestResult resposta = api.trocarSenha(codigoNovo(), SENHA_NOVA);
 
 			assertThat(resposta).hasStatusOk().bodyJson()
-					.extractingPath("$.usuario").isEqualTo(Map.of("nome", "Ana", "email", ana));
+					.extractingPath("$.usuario.email").isEqualTo(ana);
 			assertThat(api.eu(tokenDe(resposta))).hasStatusOk();
 			assertThat(cookieDe(resposta).getMaxAge()).as("sai ao fechar o navegador").isEqualTo(-1);
 			assertThat(api.renovar(cookieDe(resposta))).hasStatusOk();

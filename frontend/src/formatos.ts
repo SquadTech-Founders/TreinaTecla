@@ -48,6 +48,11 @@ export function formatarPrazo(minutos: number): string {
   return minutos === 1 ? '1 minuto' : `${minutos} minutos`
 }
 
+/** 1 → "1 treino", 14 → "14 treinos" */
+export function formatarTreinos(quantos: number): string {
+  return quantos === 1 ? '1 treino' : `${inteiro.format(quantos)} treinos`
+}
+
 /** '2026-12-28' → "28/12" */
 export function formatarDia(dia: Dia): string {
   const [, mes, diaDoMes] = dia.split('-')

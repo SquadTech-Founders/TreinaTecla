@@ -6,7 +6,7 @@ import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { treinada } from '@/motor/__tests__/dados'
 import { comRevisao, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
-import { CHAVE_PROGRESSO, type SessaoSalva } from '@/progresso/formato'
+import { CHAVE_PROGRESSO, novoCodigo, type SessaoSalva } from '@/progresso/formato'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import JornadaView from '../JornadaView.vue'
 import RecuperacaoView from '../RecuperacaoView.vue'
@@ -270,6 +270,9 @@ describe('RevisaoView', () => {
   it('prática com ajuda depois do treino não pede outro treino', async () => {
     const base = comRevisao({ nivel: 2, proxima: HOJE, falhas: 1 })
     const sessao = (tipo: SessaoSalva['tipo'], usouAjuda = false): SessaoSalva => ({
+      codigo: novoCodigo(),
+      mudanca: 1,
+      porUnidade: null,
       tipo,
       etapaId: 'linha_central',
       iniciadaEm: '2026-12-28T12:00:00.000Z',

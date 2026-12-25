@@ -157,6 +157,12 @@ public final class ApiComLogin {
 		return mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
 	}
 
+	/** POST /api/progresso com este token. */
+	public MvcTestResult mandarProgresso(String token, String json) {
+		return mvc.post().uri("/api/progresso").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+	}
+
 	/** O cookie do login que veio na resposta, ou null se não veio nenhum. */
 	public static Cookie cookieDe(MvcTestResult resposta) {
 		return resposta.getResponse().getCookie(COOKIE);

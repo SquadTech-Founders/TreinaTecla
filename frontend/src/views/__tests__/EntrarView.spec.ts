@@ -9,7 +9,9 @@ import {
   usarLoginDeMentira,
 } from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
+import { CHAVE_DONO } from '@/stores/progresso'
 import { flushPromises } from '@vue/test-utils'
 import EntrarView from '../EntrarView.vue'
 
@@ -280,10 +282,29 @@ describe('EntrarView: confere seu e-mail', () => {
 })
 
 describe('EntrarView: o que a tela promete', () => {
-  it('até a H19, avisa que o progresso continua neste navegador', async () => {
+  it('até a H20, avisa que o progresso ainda não aparece em outro computador', async () => {
     const { wrapper } = await montar()
-    expect(wrapper.get('.por-enquanto').text()).toContain('continua só neste navegador')
-    expect(wrapper.text()).not.toContain('levar meu progresso')
+    expect(wrapper.findAll('.por-enquanto')).toHaveLength(1)
+    expect(wrapper.get('.por-enquanto').text()).toContain('ainda não aparece em outro computador')
+    expect(wrapper.text()).not.toContain('Achamos')
+  })
+
+  it('tem treino sem conta neste navegador: conta o que vai acontecer com ele', async () => {
+    const frase = async () => (await montar()).wrapper.findAll('.por-enquanto')[1]?.text()
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    expect(await frase()).toBe(
+      'Achamos 1 treino neste navegador. Depois de entrar, você diz se é seu, e ele vai pra sua conta.',
+    )
+    salvarProgresso({ sessoes: [TESTE_REPROVADO, TESTE_REPROVADO] })
+    expect(await frase()).toBe(
+      'Achamos 2 treinos neste navegador. Depois de entrar, você diz se são seus, e eles vão pra sua conta.',
+    )
+  })
+
+  it('o login venceu: os treinos na tela já são de uma conta, e não de quem está sem ela', async () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] }, ANA.id)
+    localStorage.setItem(CHAVE_DONO, String(ANA.id))
+    expect((await montar()).wrapper.text()).not.toContain('Achamos')
   })
 
   it('sempre dá para seguir sem conta', async () => {

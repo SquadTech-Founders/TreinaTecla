@@ -4,7 +4,8 @@ import { vi } from 'vitest'
 
 import type { Usuario } from '@/api/conta'
 
-export const ANA: Usuario = { nome: 'Ana', email: 'ana@teste.com' }
+export const ANA: Usuario = { id: 7, nome: 'Ana', email: 'ana@teste.com' }
+export const BIA: Usuario = { id: 8, nome: 'Bia', email: 'bia@teste.com' }
 
 /** 200 (ou 201) de quem entrou: o AcessoDto do backend. */
 export function acessoDe(usuario: Usuario, status = 200): Response {

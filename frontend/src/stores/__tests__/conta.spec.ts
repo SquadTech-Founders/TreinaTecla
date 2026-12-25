@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { acessoDe, ANA, recusa, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
+import { acessoDe, ANA, BIA, recusa, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
+import { TokenVencido } from '@/api/progresso'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { CHAVE_CONTA, useContaStore } from '../conta'
+import { CHAVE_DONO, useProgressoStore } from '../progresso'
 
 const LOGIN = { email: 'ana@teste.com', senha: 'o gato comeu', continuarConectado: true }
-const BIA = { nome: 'Bia', email: 'bia@teste.com' }
+/** Que alguém entrou aqui, e de qual conta é o progresso (só o número). */
+const SO_AS_MARCAS = { [CHAVE_CONTA]: 'sim', [CHAVE_DONO]: '7' }
 const semLogin = () => new Response(null, { status: 401 })
 const saiu = () => new Response(null, { status: 204 })
 
@@ -53,20 +56,20 @@ describe('store conta', () => {
     usarLoginDeMentira({ 'cadastro/concluir': () => acessoDe(ANA, 201) })
     await store.concluirCadastro({ codigo: 'abc', nome: 'Ana', ...LOGIN })
     expect(store.usuario).toEqual(ANA)
-    expect({ ...localStorage }).toEqual({ [CHAVE_CONTA]: 'sim' })
+    expect({ ...localStorage }).toEqual(SO_AS_MARCAS)
   })
 
   it('trocar a senha pelo link do e-mail também já entra', async () => {
     usarLoginDeMentira({ 'senha/trocar': () => acessoDe(ANA) })
     await store.trocarSenha({ codigo: 'abc', senha: 'o gato comeu' })
     expect(store.usuario).toEqual(ANA)
-    expect({ ...localStorage }).toEqual({ [CHAVE_CONTA]: 'sim' })
+    expect({ ...localStorage }).toEqual(SO_AS_MARCAS)
   })
 
-  it('no navegador fica só uma marca: nem senha, nem token, nem e-mail', async () => {
+  it('no navegador ficam só as marcas: nem senha, nem token, nem nome, nem e-mail', async () => {
     usarLoginDeMentira({ login: () => acessoDe(ANA) })
     await store.entrar(LOGIN)
-    expect({ ...localStorage }).toEqual({ [CHAVE_CONTA]: 'sim' })
+    expect({ ...localStorage }).toEqual(SO_AS_MARCAS)
     expect(sessionStorage).toHaveLength(0)
   })
 
@@ -170,5 +173,66 @@ describe('duas abas', () => {
     localStorage.clear()
     avisoDeOutraAba(null)
     expect(store.usuario).toBeNull()
+  })
+})
+
+describe('o progresso de cada um', () => {
+  it('entrar abre a gaveta da conta, e sair volta para a de quem está sem conta', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA), logout: saiu })
+    await store.entrar(LOGIN)
+    expect(useProgressoStore().dono).toBe(ANA.id)
+    await store.sair()
+    expect(useProgressoStore().dono).toBeNull()
+  })
+
+  it('o login venceu sozinho: a gaveta continua aberta', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA), refresh: semLogin })
+    await store.entrar(LOGIN)
+    await store.continuar()
+    expect(store.usuario).toBeNull()
+    expect(useProgressoStore().dono).toBe(ANA.id)
+  })
+
+  it('a outra aba descobriu que o login venceu: esta também não troca de gaveta', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA) })
+    await store.entrar(LOGIN)
+    localStorage.removeItem(CHAVE_CONTA)
+    avisoDeOutraAba()
+    expect(store.usuario).toBeNull()
+    expect(useProgressoStore().dono).toBe(ANA.id)
+  })
+})
+
+describe('comToken', () => {
+  it('o token de quem entrou acompanha o pedido, e fora da store ninguém vê ele', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA) })
+    await store.entrar(LOGIN)
+    expect(await store.comToken(ANA.id, async (token) => token)).toBe('token-de-teste')
+    expect(JSON.stringify(store.$state)).not.toContain('token-de-teste')
+  })
+
+  it('erro que não é do token não gasta outro login', async () => {
+    const pedidos = usarLoginDeMentira({ login: () => acessoDe(ANA) })
+    await store.entrar(LOGIN)
+    const pedir = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('500'))
+    await expect(store.comToken(ANA.id, pedir)).rejects.toThrow('500')
+    expect(pedir).toHaveBeenCalledOnce()
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('venceu até o token novo: desiste, em vez de tentar para sempre', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA), refresh: () => acessoDe(ANA) })
+    await store.entrar(LOGIN)
+    const pedir = vi.fn<() => Promise<void>>().mockRejectedValue(new TokenVencido())
+    await expect(store.comToken(ANA.id, pedir)).rejects.toBeInstanceOf(TokenVencido)
+    expect(pedir).toHaveBeenCalledTimes(2)
+  })
+
+  it('o pedido é de uma conta e o login é de outra: não vai', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(BIA), refresh: () => acessoDe(BIA) })
+    await store.entrar(LOGIN)
+    const pedir = vi.fn<() => Promise<void>>()
+    await expect(store.comToken(ANA.id, pedir)).rejects.toBeInstanceOf(TokenVencido)
+    expect(pedir).not.toHaveBeenCalled()
   })
 })

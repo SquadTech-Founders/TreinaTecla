@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acessoDe, ANA, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { useContaStore } from '@/stores/conta'
+import { useProgressoStore } from '@/stores/progresso'
 import { flushPromises } from '@vue/test-utils'
 import CabecalhoApp from '../CabecalhoApp.vue'
 
@@ -101,6 +102,25 @@ describe('MenuConta', () => {
     await flushPromises()
     expect(wrapper.find('.circulo').exists()).toBe(false)
     expect(wrapper.get('a[href="/entrar"]').text()).toBe('Entrar')
+  })
+
+  it('o último treino não tinha subido: antes de sair, manda de novo, sem esperar o relógio', async () => {
+    const { router, circulo, sair } = await montarLogado()
+    const pedidos: string[] = []
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      pedidos.push(String(url))
+      if (pedidos.length === 1) semInternet()
+      return new Response(null, { status: 204 })
+    })
+    useProgressoStore().concluirModulo0()
+    await flushPromises()
+    expect(pedidos).toEqual(['/api/progresso'])
+
+    await circulo.trigger('click')
+    await sair().trigger('click')
+    await esperarRota(router, 'inicio')
+    expect(pedidos).toEqual(['/api/progresso', '/api/progresso', '/api/auth/logout'])
+    expect(useProgressoStore().modulo0Concluido).toBe(false) // sumiu da tela
   })
 
   it('sem internet, avisa que não saiu e continua logado', async () => {

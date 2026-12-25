@@ -10,7 +10,7 @@ public final class UsuarioMapper {
 	}
 
 	public static UsuarioDto paraDto(Usuario usuario) {
-		return new UsuarioDto(usuario.getNome(), usuario.getEmail());
+		return new UsuarioDto(usuario.getId(), usuario.getNome(), usuario.getEmail());
 	}
 
 }

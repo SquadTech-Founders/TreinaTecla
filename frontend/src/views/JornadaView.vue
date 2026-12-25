@@ -8,16 +8,19 @@
 //
 // O Módulo 0 é destacado, mas não tranca o Módulo 1 (DEC-171).
 //
-// No topo, onde o progresso mora (H17): uma faixa discreta no dia a dia e a caixa
-// amarela quando o navegador não deixa salvar.
-import { computed, onMounted, shallowRef, ref } from 'vue'
+// No topo, onde o progresso mora (H17): uma faixa discreta no dia a dia (FaixaProgresso) e a
+// caixa amarela quando o navegador não deixa salvar. Quem acabou de entrar na conta vê, antes
+// de tudo, a pergunta sobre os treinos feitos sem conta (CartaoLevar).
+import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 
 import { listarEtapas } from '@/api/etapas'
 import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import CartaoLevar from '@/components/jornada/CartaoLevar.vue'
 import CartaoModulo from '@/components/jornada/CartaoModulo.vue'
 import CartaoRevisao from '@/components/jornada/CartaoRevisao.vue'
+import FaixaProgresso from '@/components/jornada/FaixaProgresso.vue'
 import { useAgora } from '@/composables/useAgora'
 import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
@@ -45,9 +48,6 @@ const TEXTOS = {
   rever: 'Rever',
   comecePorAqui: 'Comece por aqui: onde cada dedo mora. Sem nota.',
   fazer: 'Fazer o Módulo 0',
-  icone: '\u{1F4BE}',
-  salvo:
-    'Seu progresso fica salvo neste navegador. Limpar os dados do navegador (ou usar janela anônima) apaga ele. Em breve, dá pra levar ele pra outro computador com a sua conta.',
   bloqueadoTitulo: 'Seu navegador não tá deixando salvar',
   bloqueado:
     'Dá pra treinar, mas o progresso some quando fechar a aba. Confere se ele não tá bloqueando os dados dos sites.',
@@ -89,6 +89,9 @@ const comecaPeloModulo0 = computed(
   () => !progresso.modulo0Concluido && !Object.values(progresso.aulas).some((a) => a.concluida),
 )
 
+/** "Esses treinos são seus?" espera resposta: até lá, o botão roxo é só o dela. */
+const perguntando = computed(() => progresso.paraLevar !== null)
+
 const concluiu = computed(() => cursoConcluido(ctx.value.etapas, progresso.aluno))
 const daVez = computed(() => indiceDaVez(ctx.value.etapas, progresso.aluno))
 
@@ -111,7 +114,11 @@ const modulos = computed(() =>
       etapa,
       situacao: modulo,
       recado: recado(indice),
-      principal: modulo === 'atual' && !comecaPeloModulo0.value && !temRevisaoHoje.value,
+      principal:
+        modulo === 'atual' &&
+        !comecaPeloModulo0.value &&
+        !temRevisaoHoje.value &&
+        !perguntando.value,
     }
   }),
 )
@@ -153,6 +160,9 @@ const dandoTrabalho = computed(() => {
     })
 })
 
+/** O botão que tinha o foco sumiu junto com o cartão: o foco vai para o começo da tela. */
+const titulo = useTemplateRef('titulo')
+
 function recarregar() {
   window.location.reload()
 }
@@ -161,14 +171,22 @@ function recarregar() {
 <template>
   <div class="jornada">
     <div class="titulo">
-      <h1>{{ TEXTOS.titulo }}</h1>
+      <h1 ref="titulo" tabindex="-1">{{ TEXTOS.titulo }}</h1>
       <p>
         {{ TEXTOS.porDia }}
         <template v-if="dandoTrabalho[0]">Hoje o foco é: {{ dandoTrabalho[0].tecla }}.</template>
       </p>
     </div>
 
-    <!-- Antes de tudo: a revisão vencida vem na frente do conteúdo novo (RN19) -->
+    <!-- Acabou de entrar na conta, e este navegador tem treinos feitos sem conta (H19) -->
+    <CartaoLevar
+      v-if="situacao === 'pronto' && progresso.paraLevar"
+      :ctx="ctx"
+      :sem-conta="progresso.paraLevar"
+      @respondeu="titulo?.focus()"
+    />
+
+    <!-- Antes do conteúdo novo: a revisão vencida vem na frente do conteúdo novo (RN19) -->
     <CartaoRevisao v-for="item in revisoes" :key="item.etapa.id" :ctx="ctx" v-bind="item" />
 
     <!-- Onde o progresso mora (H17). Problema vira a caixa amarela; o normal é só a faixa -->
@@ -203,10 +221,8 @@ function recarregar() {
       </template>
       {{ TEXTOS.recomecou }}
     </CaixaAviso>
-    <p v-else class="salvo">
-      <span aria-hidden="true">{{ TEXTOS.icone }}</span>
-      {{ TEXTOS.salvo }}
-    </p>
+    <!-- Com a pergunta aberta, "Tudo guardado" pareceria falar dos treinos dela -->
+    <FaixaProgresso v-else-if="!perguntando" />
 
     <!-- Quem seguiu sem ABNT2 continua sabendo disso, e tem como refazer a checagem -->
     <CaixaAviso v-if="teclado.layout === 'outro'" titulo="Seu teclado ainda não tá em ABNT2">
@@ -227,7 +243,10 @@ function recarregar() {
     <!-- Módulo 0 (tela 06 dos mockups): sem nota, então é só feito ou não feito -->
     <section
       class="modulo0"
-      :class="{ concluido: progresso.modulo0Concluido, destacado: comecaPeloModulo0 }"
+      :class="{
+        concluido: progresso.modulo0Concluido,
+        destacado: comecaPeloModulo0 && !perguntando,
+      }"
     >
       <span class="selo" aria-hidden="true">
         <svg
@@ -247,7 +266,7 @@ function recarregar() {
       </div>
       <BotaoAcao
         :to="{ name: 'modulo-0' }"
-        :variante="comecaPeloModulo0 ? 'primario' : 'secundario'"
+        :variante="comecaPeloModulo0 && !perguntando ? 'primario' : 'secundario'"
       >
         {{ progresso.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
       </BotaoAcao>
@@ -393,26 +412,15 @@ h1 {
   font-size: 34px;
 }
 
+/* Recebe o foco só para o leitor de tela começar por ele: não é de clicar */
+h1:focus {
+  outline: none;
+}
+
 .titulo p {
   margin: 0;
   color: var(--texto2);
   font-size: 16px;
-  line-height: 1.5;
-}
-
-/* A faixa discreta: informa sem disputar atenção com o Módulo 0. O ícone fica no meio da
-   altura da frase, quantas linhas ela tiver */
-.salvo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-m);
-  background: var(--painel2);
-  color: var(--texto2);
-  font-size: 13px;
   line-height: 1.5;
 }
 
