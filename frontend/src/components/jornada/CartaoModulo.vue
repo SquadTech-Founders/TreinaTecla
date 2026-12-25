@@ -9,12 +9,14 @@ import CarimbosDias from '@/components/base/CarimbosDias.vue'
 import { useAgora } from '@/composables/useAgora'
 import { carimbosDosDias, proximoDia } from '@/curso/dias'
 import type { SituacaoModulo } from '@/curso/modulos'
+import { recuperacaoDe } from '@/curso/recuperacao'
 import { formatarPrecisao } from '@/formatos'
 import {
   avancoDaEtapa,
   classificarTecla,
   diaDoAluno,
   nomeTecla,
+  teclasParaRecuperar,
   type ContextoMotor,
   type EstadoTecla,
 } from '@/motor'
@@ -39,6 +41,10 @@ const TEXTOS = {
   primeiroTreino: 'Começar o treino',
   teste: 'Fazer o teste',
   testeDepois: 'O teste libera de novo depois de uma rodada de treino.',
+  testeDepoisDosDois: (recuperacao: string) =>
+    `O teste libera de novo depois de uma rodada de treino e da ${recuperacao}.`,
+  testeDepoisDela: (recuperacao: string) => `Falta a ${recuperacao}, e o teste libera de novo.`,
+  recuperar: 'Fazer a recuperação',
   reverAula: 'Rever a aula',
   treinarDeNovo: 'Treinar de novo',
   emBreve: 'Chegou a vez dele! A aula fica pronta na próxima versão.',
@@ -78,6 +84,16 @@ const carimbos = computed(() =>
 )
 const aula = computed(() => progresso.aulas[props.etapa.id])
 const treinou = computed(() => progresso.sessoes.some((s) => s.etapaId === props.etapa.id))
+
+const indice = computed(() => props.ctx.etapas.indexOf(props.etapa))
+/** Reprovou no último teste: o que falta para ele liberar. O próximo passo é o primeiro. */
+const caminho = computed(() => progresso.caminhoDeVolta(props.ctx, indice.value))
+const faltaRecuperacao = computed(() => caminho.value[0] === 'recuperacao')
+const testeDepois = computed(() => {
+  if (!caminho.value.includes('recuperacao')) return TEXTOS.testeDepois
+  const nome = recuperacaoDe(teclasParaRecuperar(props.ctx, progresso.aluno, indice.value))
+  return faltaRecuperacao.value ? TEXTOS.testeDepoisDela(nome) : TEXTOS.testeDepoisDosDois(nome)
+})
 
 /** Cada tecla nova com a precisão atual e a cor do estado dela. */
 const teclas = computed(() =>
@@ -166,10 +182,20 @@ const teclas = computed(() =>
       </ul>
       <div class="botoes">
         <template v-if="aula?.concluida">
-          <BotaoAcao :to="{ name: 'treino' }" :variante="principal ? 'primario' : 'secundario'">
+          <BotaoAcao
+            v-if="faltaRecuperacao"
+            :to="{ name: 'recuperacao' }"
+            :variante="principal ? 'primario' : 'secundario'"
+          >
+            {{ TEXTOS.recuperar }}
+          </BotaoAcao>
+          <BotaoAcao
+            :to="{ name: 'treino' }"
+            :variante="principal && !faltaRecuperacao ? 'primario' : 'secundario'"
+          >
             {{ treinou ? TEXTOS.treinar : TEXTOS.primeiroTreino }}
           </BotaoAcao>
-          <p v-if="progresso.precisaTreinar(etapa.id)">{{ TEXTOS.testeDepois }}</p>
+          <p v-if="caminho.length > 0">{{ testeDepois }}</p>
           <BotaoAcao v-else :to="{ name: 'teste' }" variante="secundario">
             {{ TEXTOS.teste }}
           </BotaoAcao>

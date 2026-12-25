@@ -50,6 +50,23 @@ export function teclasInstaveis(ctx: ContextoMotor, estado: EstadoAluno, indice:
   )
 }
 
+/**
+ * As teclas que a recuperação mira: as de menor média entre as que o teste ainda reprovaria, da
+ * pior para a melhor. O espaço fica de fora porque já separa todos os itens de qualquer treino.
+ * Lista vazia = nenhuma tecla fraca, então não há o que recuperar.
+ */
+export function teclasParaRecuperar(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  indice: number,
+): string[] {
+  const media = (tecla: string) => estado.unidades[tecla]?.precisao ?? 0
+  return teclasInstaveis(ctx, estado, indice)
+    .filter((tecla) => tecla !== ' ')
+    .sort((a, b) => media(a) - media(b))
+    .slice(0, ctx.config.QTD_TECLAS_RECUPERACAO)
+}
+
 /** O que faltou para o teste valer. Lista vazia = aprovado. */
 export function motivosParaNaoQualificar(
   ctx: ContextoMotor,
@@ -132,6 +149,7 @@ export function registrarSessao(
   const detalhes = {
     porTecla: resumirTeclas(ctx, estado, novo, dados, indice),
     transicoesLentas: transicoesLentas(ctx, dados),
+    paraRecuperar: teclasParaRecuperar(ctx, novo, indice),
   }
 
   if (!etapa || tipo === 'treino') {
@@ -280,6 +298,7 @@ export function registrarRevisao(
     emManutencao: nivel >= c.INTERVALOS_REVISAO.length,
     porTecla: resumirTeclas(ctx, estado, novo, dados, indiceEtapa),
     transicoesLentas: transicoesLentas(ctx, dados),
+    paraRecuperar: teclasParaRecuperar(ctx, novo, indiceEtapa),
   }
   return { estado: novo, resultado }
 }

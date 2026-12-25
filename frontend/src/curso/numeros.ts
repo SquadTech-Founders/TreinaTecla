@@ -1,16 +1,37 @@
-// Os quatro números do teste (ou da revisão), cada um com a sua meta e se passou. A tela de
-// resultado mostra os cartões e, para quem não passou, a frase do que deu certo.
+// Os números da digitação. No treino e na recuperação, uma linha que muda a cada tecla. No teste e
+// na revisão, quatro cartões, cada um com a sua meta e se passou, e a frase do que deu certo.
 import type { Etapa } from '@/api/etapas'
-import { formatarPpm, formatarPrecisaoExata, formatarTravadas } from '@/formatos'
 import {
+  formatarPpm,
+  formatarPrecisao,
+  formatarPrecisaoExata,
+  formatarTempo,
+  formatarTravadas,
+} from '@/formatos'
+import {
+  analisarSessao,
   metaPpmDaRevisao,
   type ConfigMotor,
   type ContextoMotor,
   type DadosSessao,
+  type Evento,
   type Motivo,
   type ResultadoRevisao,
   type ResultadoSessao,
 } from '@/motor'
+
+/** Antes disso o PPM ainda pula demais para dizer alguma coisa. */
+const MIN_CARACTERES_PPM = 10
+
+/** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
+export function numerosAoVivo(ctx: ContextoMotor, eventos: readonly Evento[]): string {
+  const dados = analisarSessao(ctx, eventos)
+  return [
+    dados.caracteres >= MIN_CARACTERES_PPM ? formatarPpm(dados.ppm) : '— PPM',
+    eventos.length > 0 ? formatarPrecisao(dados.precisao) : '—%',
+    formatarTempo(dados.duracaoMs),
+  ].join(' · ')
+}
 
 export interface NumeroDoTeste {
   nome: string

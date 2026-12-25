@@ -17,9 +17,10 @@ ausente), a **H11** (Módulo 0 e "Papo reto antes de começar"), a **H10** (voca
 de palavras reais e `GET /api/vocabulario`), a **H17** (progresso salvo no navegador), a
 **H12a** (módulo 1 do começo ao fim: aula, treino e teste, mais a Jornada) e a **H13** (tela
 de resultado).
-**M2 — Linha central:** em andamento, com a **H12b** (módulos 2 a 5: aula, treino e teste, até
-fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste) e a **H14**
-(avanço de módulo: X testes em Y dias diferentes).
+**M2 — Linha central:** todas as histórias prontas: a **H12b** (módulos 2 a 5: aula, treino e
+teste, até fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste), a
+**H14** (avanço de módulo: X testes em Y dias diferentes), a **H15** (revisões espaçadas e
+manutenção) e a **H16** (recuperação depois de reprovar).
 
 ---
 
@@ -35,7 +36,8 @@ TreinaTecla/
 │     ├─ progresso/     O formato do progresso salvo no navegador: versão, conferência e conversão
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario)
-│     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo) e useCurso.ts (busca módulos e vocabulário)
+│     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário)
+│     │                 e useProximoPasso.ts (o que vem depois de um treino)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho e resumo da rodada),
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
@@ -104,7 +106,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
-| `gerador.ts` | Prática da aula, treino adaptativo e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
+| `gerador.ts` | Prática da aula, treino adaptativo, recuperação e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
 
@@ -177,7 +179,8 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
   na tela é fácil demais acertar. O que fica salvo é a parte em que a pessoa parou.
 - **Sem a aula feita,** `/treino` e `/teste` mandam para ela: nenhuma tecla aparece sem orientação.
 - **Teste sempre liberado depois da aula.** Se alguma tecla ainda não chegou na meta, a tela diz
-  qual é e deixa ir mesmo assim. Quem não passa faz uma rodada de treino, e o teste libera de novo.
+  qual é e deixa ir mesmo assim. Quem não passa treina e, se sobrou tecla fraca, faz a
+  [recuperação](#recuperação-depois-de-reprovar-recuperacao). Aí o teste libera de novo.
 - **Módulo que pede dias diferentes (RN15):** o 3 pede 2 testes em 2 dias, e o 5 pede 3 em 3. Os dias
   não precisam ser seguidos, e o dia vira às 4h (RN16). Quem faz a conta é o `avancoDaEtapa`, no motor.
   Se o teste de hoje já contou, as telas mostram um carimbo por dia, quando o próximo conta e por
@@ -254,7 +257,7 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
    const tecla = { tentativas: 500, acertos: 495, precisao: 0.99, tempoMs: 300, consolidadaEm: null }
    localStorage.setItem('treinatecla.teclado', 'abnt2')
    localStorage.setItem('treinatecla.progresso', JSON.stringify({
-     versao: 4,
+     versao: 5,
      comeco: { papoRetoVisto: true, modulo0Concluido: true },
      aulas: Object.fromEntries(ids.slice(0, indice).map((id) => [id, { partesFeitas: 9, concluida: true }])),
      aluno: {
@@ -270,6 +273,65 @@ aula: apresentação → aquisição → combinação → palavras reais  ──
 
    Com `4`, faltam a aula do módulo 5 e um teste (97%, 15 PPM, sem pedir ajuda) para ver a festa.
    Com `5`, a Jornada já abre com a linha central dominada.
+
+### Recuperação depois de reprovar (`/recuperacao`)
+
+Quem não passa no teste nunca refaz o módulo. A volta tem no máximo dois passos antes do próximo teste:
+
+```
+teste não passou ──► rodada de treino ──► recuperação ──► teste liberado
+                                          (só se sobrou tecla fraca)
+```
+
+- **Mira as teclas fracas:** as duas de menor média entre as que o teste ainda reprovaria
+  (`QTD_TECLAS_RECUPERACAO`). O espaço fica de fora: ele já separa todos os itens de qualquer treino.
+- **Uma rodada só, com três partes,** e o topo mostra em qual o aluno está:
+
+  | Parte | O que tem | Teclado na tela |
+  |---|---|---|
+  | 1 · Vizinhas | A tecla fraca com as outras da mesma mão ("kj", "lk") | Completo (nível 1) |
+  | 2 · Duas mãos | A tecla fraca alternando com a outra mão ("kd", "ksk") | Completo (nível 1) |
+  | 3 · Palavras | Palavras reais com ela. Para o K, que não tem palavra na linha central, metade é exercício com ele e metade são outras palavras | Só pedindo (nível 3) |
+
+  No módulo 1 ainda não há a outra mão: são duas partes, com as mesmas repetições no total.
+- **Tamanho:** cada tecla fraca aparece umas 25 vezes (`RECUPERACAO_VEZES` e `RECUPERACAO_PALAVRAS`).
+  Quem acerta todas leva a tecla de 90% para 95%. Dá uns 3 minutos a 10 PPM.
+- **Sem tecla fraca, só a rodada de treino.** Acontece quando o que faltou foi travada, velocidade ou
+  ajuda pedida. E, se a própria rodada já levar todas para a meta, o teste libera direto.
+- **O caminho nunca cresce:** só pede recuperação quem já tinha tecla fraca no fim do teste. Se uma
+  tecla cair durante a rodada de treino, a promessa da tela de resultado continua valendo.
+- **Terminou, liberou,** mesmo que a tecla ainda não tenha chegado na meta. O aviso de "ainda tá cedo"
+  antes do teste diz qual falta.
+- **Na revisão,** continua um passo só: com tecla fraca, a rodada de treino vira a recuperação.
+- **Para o motor é um treino:** mexe nas médias e nunca aprova. No histórico, o tipo é `recuperacao`.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/motor/progressao.ts` | `teclasParaRecuperar`: quais são as teclas fracas |
+| `src/motor/gerador.ts` | `gerarRecuperacao`: monta as três partes |
+| `src/stores/progresso.ts` | `caminhoDeVolta`: o que ainda falta para o teste liberar |
+| `src/curso/recuperacao.ts` | O nome da recuperação e onde cada parte acaba |
+| `src/composables/useProximoPasso.ts` | O próximo passo, igual para o treino e para a recuperação |
+| `src/views/RecuperacaoView.vue` | A tela |
+
+#### Conferir à mão (critério da H16)
+
+1. Numa **janela anônima**, use o atalho da H12b (logo acima) com `indice = 1`. Antes de recarregar,
+   cole também este, que dá a aula do módulo 2 como feita e deixa o K fraco:
+
+   ```js
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   salvo.aulas.jklc = { partesFeitas: 9, concluida: true }
+   salvo.aluno.unidades.k.precisao = 0.88
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+2. Recarregue, clique em **Fazer o teste** e em **Fazer o teste mesmo assim**. Digite até o fim: ele não
+   passa por causa do K, e o caminho de volta tem três passos.
+3. **Começar pelo treino** e termine a rodada. O botão roxo vira **Fazer a recuperação**, e o do teste
+   não aparece.
+4. Faça a recuperação. O teclado volta nas duas primeiras partes e some na terceira.
+5. No fim, aparece **Ir pro teste**, e ele abre.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -289,7 +351,7 @@ numa escada depois de dominado: revisão em 1, 3, 7, 14, 30 e 60 dias e, depois,
   | O que aconteceu | A escada | E agora |
   |---|---|---|
   | Passou | Sobe um degrau | A próxima fica mais longe |
-  | Não passou | Desce um degrau | Uma rodada de treino, e a revisão libera de novo, no mesmo dia |
+  | Não passou | Desce um degrau | Uma rodada de treino (com tecla fraca, a [recuperação](#recuperação-depois-de-reprovar-recuperacao)), e a revisão libera de novo, no mesmo dia |
   | Passou depois de não passar | Recupera um degrau | Uma falha e um acerto deixam tudo onde estava |
   | Pediu ajuda | Não mexe | Foi prática: a revisão continua esperando |
 
@@ -325,7 +387,8 @@ numa escada depois de dominado: revisão em 1, 3, 7, 14, 30 e 60 dias e, depois,
 2. Recarregue: a revisão é a primeira coisa da Jornada, com dois carimbos feitos e "7 dias: hoje".
 3. Clique em **Fazer a revisão** e erre de propósito, umas dez vezes. O resultado diz o que faltou, e
    sobra um carimbo só.
-4. **Começar pelo treino** e termine a rodada. O botão roxo vira **Fazer a revisão**.
+4. Siga o botão roxo (**Fazer a recuperação** ou, sem tecla fraca, **Começar pelo treino**) e termine.
+   Ele vira **Fazer a revisão**.
 5. Passe: o carimbo volta, e a próxima fica para daqui a 7 dias.
 6. Para ver a prática, cole de novo o trecho do passo 1, recarregue e clique em **Preciso de ajuda**
    no meio da revisão. No fim, a escada continua igual.
@@ -533,7 +596,7 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
 
   ```json
   {
-    "versao": 4,
+    "versao": 5,
     "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
     "aulas": { "asdf": { "partesFeitas": 9, "concluida": true } },
     "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
@@ -557,8 +620,9 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
   `versao`, e o app ganha a conversão da versão anterior para a nova. Um app mais velho que
   encontra uma versão mais nova (outra aba com o app já atualizado) não grava por cima e pede
   para recarregar a página. As versões antigas viram a atual sozinhas, sem perder nada: a 2 (H12a)
-  trouxe o `aulas`, a 3 (H13), o `dedoCerto`, e a 4 (H15), as falhas da revisão e a sessão do tipo
-  `revisao`.
+  trouxe o `aulas`, a 3 (H13), o `dedoCerto`, a 4 (H15), as falhas da revisão e a sessão do tipo
+  `revisao`, e a 5 (H16), a sessão do tipo `recuperacao` e o `teclaFraca` (se sobrou tecla fraca no
+  fim da sessão, sem dizer qual).
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -941,6 +1005,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
 | Curso | `RevisaoView.spec.ts`, `revisao.spec.ts` (`curso/`) | A revisão vencida no topo da Jornada (critério da H15); passar, não passar, treinar e recuperar o degrau; com ajuda vira prática; a manutenção; feita ou apagada em outra aba |
+| Curso | `RecuperacaoView.spec.ts`, `recuperacao.spec.ts` (`curso/`) | Reprovou, treinou, a recuperação mira as teclas fracas, e o teste libera (critério da H16); as três partes e o teclado que some; duas partes no módulo 1; para onde vai quem não precisa dela |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
 | Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
@@ -950,7 +1015,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |
-| Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas |
+| Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas; o caminho de volta pro teste (H16) |
 | Progresso | `formato.spec.ts` (`progresso/`) | Versão do formato; conferência campo por campo, aceitando tudo o que a simulação inteira produz; sessão estranha fica de fora; resumo com os campos da tabela `sessao` |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois (papo reto no começo; a tela pedida ao refazer) |
 | Módulo 0 | `Modulo0View.spec.ts` | As três partes: F e J, a casa de cada dedo e o teste; só conclui depois do teste; checklist da postura nas três (critério da H11) |
@@ -966,7 +1031,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; se dá para treinar neste aparelho; sem checagem, `/treino` desvia |
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
-| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35) |
+| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35); a recuperação mira as teclas fracas e leva elas para a meta (critério da H16) |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção, um degrau por vez para cima e para baixo |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
 | Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor |

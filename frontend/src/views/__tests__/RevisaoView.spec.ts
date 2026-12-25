@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { treinada } from '@/motor/__tests__/dados'
 import { comRevisao, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
 import { CHAVE_PROGRESSO, type SessaoSalva } from '@/progresso/formato'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import JornadaView from '../JornadaView.vue'
+import RecuperacaoView from '../RecuperacaoView.vue'
 import RevisaoView from '../RevisaoView.vue'
 import TreinoView from '../TreinoView.vue'
 
@@ -39,12 +41,18 @@ async function abrir(tela: typeof RevisaoView, endereco: string) {
     })
     await flushPromises()
   }
+  /** Digita certo, mas devagar: não passa pela velocidade, e nenhuma tecla fica fraca. */
+  async function digitarDevagar() {
+    const campo = wrapper.get('textarea').element
+    ;[...texto()].forEach((letra, i) => teclar(campo, letra, { t: i * 2000 }))
+    await flushPromises()
+  }
   /** Os botões da tela: [texto, endereço, é o principal?]. */
   const acoes = (seletor: string) =>
     wrapper
       .findAll(`${seletor} a, ${seletor} button`)
       .map((b) => [b.text(), b.attributes('href'), b.classes().includes('primario')])
-  return { wrapper, router, texto, digitarTudo, acoes }
+  return { wrapper, router, texto, digitarTudo, digitarDevagar, acoes }
 }
 const revisar = () => abrir(RevisaoView, '/revisao?modulo=5')
 const revisao = () => progressoSalvo()?.aluno.etapas.linha_central?.revisao
@@ -151,10 +159,10 @@ describe('RevisaoView', () => {
     async () => {
       salvarProgresso(comRevisao({ nivel: 2, proxima: HOJE, falhas: 0 }))
       const primeira = await revisar()
-      await primeira.digitarTudo(10)
+      await primeira.digitarDevagar()
       expect(primeira.wrapper.get('.resultado h2').text()).toContain('Quase!')
       expect(primeira.wrapper.get('.topo').text()).toContain('Desceu um degrau só')
-      expect(primeira.wrapper.get('.faltou').text()).toContain('a meta é 95%')
+      expect(primeira.wrapper.get('.faltou').text()).toContain('a meta é 13 PPM')
       expect(primeira.wrapper.findAll('.carimbos .feito')).toHaveLength(1)
       expect(primeira.acoes('.caminho')[0]).toEqual([
         'Começar pelo treino',
@@ -193,6 +201,45 @@ describe('RevisaoView', () => {
       expect(revisao()).toEqual({ nivel: 2, proxima: '2027-01-04', falhas: 0 })
     },
   )
+
+  it('não passou e sobrou tecla fraca: a rodada vira a recuperação (H16)', async () => {
+    const base = comRevisao({ nivel: 2, proxima: HOJE, falhas: 0 })
+    base.aluno.unidades.g = treinada({ precisao: 0.3 })
+    base.aluno.unidades.h = treinada({ precisao: 0.4 })
+    salvarProgresso(base)
+    const primeira = await revisar()
+    await primeira.digitarDevagar()
+    const passos = primeira.wrapper.findAll('.caminho li').map((li) => li.text())
+    expect(passos).toEqual([
+      expect.stringMatching(/^Recuperação do [GH] e do [GH]: uns 3 minutos/),
+      'Revisão de novo: libera assim que a recuperação terminar. Pode ser hoje mesmo.',
+    ])
+    const recuperar = ['Fazer a recuperação', '/recuperacao?modulo=5', true]
+    expect(primeira.acoes('.caminho')[0]).toEqual(recuperar)
+    primeira.wrapper.unmount()
+
+    const cedo = await revisar()
+    expect(cedo.wrapper.get('.caixa-aviso').text()).toContain('Primeiro, a recuperação do')
+    expect(cedo.acoes('.caixa-aviso')).toEqual([recuperar])
+    cedo.wrapper.unmount()
+    const jornada = await abrir(JornadaView, '/jornada')
+    expect(jornada.wrapper.get('.revisao').text()).toContain('A última não passou. Faz a recup')
+    expect(jornada.acoes('.revisao')).toEqual([recuperar])
+    jornada.wrapper.unmount()
+
+    // Com o curso concluído o treino é só texto (nível 5); aqui o teclado volta
+    const recuperacao = await abrir(RecuperacaoView, '/recuperacao?modulo=5')
+    expect(recuperacao.wrapper.find('.teclado').exists()).toBe(true)
+    expect(recuperacao.wrapper.text()).toContain('No fim dela, a revisão libera de novo.')
+    await recuperacao.digitarTudo()
+    expect(recuperacao.acoes('.resumo')).toEqual([
+      ['Mais uma rodada', undefined, false],
+      ['Fazer a revisão', '/revisao?modulo=5', true],
+      ['Voltar pra Jornada', '/jornada', false],
+    ])
+    recuperacao.wrapper.unmount()
+    expect((await revisar()).wrapper.find('.area').exists()).toBe(true)
+  })
 
   it('no primeiro degrau, a tela não fala em descer', async () => {
     salvarProgresso(comRevisao({ nivel: 0, proxima: HOJE, falhas: 0 }))
@@ -237,6 +284,7 @@ describe('RevisaoView', () => {
       taxaHesitacao: 0,
       duracaoMs: 90_000,
       qualificou: false,
+      teclaFraca: false,
       dedoCerto: null,
     })
     salvarProgresso({ ...base, sessoes: [sessao('revisao'), sessao('treino')] })

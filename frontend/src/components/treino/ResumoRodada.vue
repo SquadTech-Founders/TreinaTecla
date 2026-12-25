@@ -1,16 +1,22 @@
 <script setup lang="ts">
-// O fim da rodada de treino: curto, para emendar outra. Mostra os números e como cada tecla
-// ficou. As metas, o que faltou e a pergunta do dedo são só do teste (ResultadoTeste).
-import { onMounted, useTemplateRef } from 'vue'
+// O fim da rodada de treino ou da recuperação: curto, para emendar o próximo passo. Mostra os
+// números e como cada tecla ficou. As metas, o que faltou e a pergunta do dedo são só do teste
+// (ResultadoTeste).
+import { computed, onMounted, useTemplateRef } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import TeclaPorTecla from '@/components/resultado/TeclaPorTecla.vue'
+import { recuperacaoDe } from '@/curso/recuperacao'
 import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
 import type { ConfigMotor, ResultadoSessao } from '@/motor'
 
-defineProps<{
+const props = defineProps<{
   resultado: ResultadoSessao
   config: ConfigMotor
+  /** O que terminou foi a recuperação, e não uma rodada de treino. */
+  recuperou?: boolean
+  /** As teclas da recuperação que ainda falta para o teste liberar: o próximo passo é ela. */
+  recuperar?: readonly string[]
   /**
    * Mostra o caminho para o teste. 'pronto': todas as teclas já chegaram na meta. 'espera': o
    * teste de hoje já contou, então o próximo passo é treinar.
@@ -26,16 +32,28 @@ const emit = defineEmits<{ maisUma: [] }>()
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
   titulo: 'Fechou a rodada! \u{1F389}',
+  recuperou: 'Recuperação feita! \u{1F389}',
   precisao: 'Precisão',
   velocidade: 'Velocidade',
   tempo: 'Tempo',
   maisUma: 'Mais uma rodada',
   pronto: 'Todas as teclas do módulo já tão na meta. Bora pro teste?',
   teste: 'Ir pro teste',
+  testeLiberou: 'O teste liberou de novo. Quer chegar mais firme? Faz mais uma rodada antes.',
+  falta: (recuperacao: string) =>
+    `Aquecimento feito! Agora vem a ${recuperacao}: uns 3 minutos, e o teste libera de novo.`,
+  recuperar: 'Fazer a recuperação',
   revisaoLiberada: 'A revisão de hoje tá liberada. Bora?',
   revisar: 'Fazer a revisão',
   voltar: 'Voltar pra Jornada',
 }
+
+/** Só um botão fica roxo: o próximo passo que faz mais sentido. */
+const principal = computed(() => {
+  if (props.recuperar) return 'recuperar'
+  if (props.revisao) return 'revisao'
+  return props.teste === 'pronto' ? 'teste' : 'mais-uma'
+})
 
 // O texto sumiu da tela: leva o foco para o título. Não vai para o botão porque um
 // espaço apertado no embalo começaria outra rodada sem querer.
@@ -45,7 +63,9 @@ onMounted(() => titulo.value?.focus())
 
 <template>
   <section class="resumo" aria-labelledby="titulo-resumo">
-    <h2 id="titulo-resumo" ref="titulo" tabindex="-1">{{ TEXTOS.titulo }}</h2>
+    <h2 id="titulo-resumo" ref="titulo" tabindex="-1">
+      {{ recuperou ? TEXTOS.recuperou : TEXTOS.titulo }}
+    </h2>
     <dl class="numeros">
       <div>
         <dt>{{ TEXTOS.precisao }}</dt>
@@ -60,16 +80,22 @@ onMounted(() => titulo.value?.focus())
         <dd>{{ formatarTempo(resultado.duracaoMs) }}</dd>
       </div>
     </dl>
-    <TeclaPorTecla :resultado="resultado" :config="config" onde="nesta rodada" />
-    <p v-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
+    <TeclaPorTecla
+      :resultado="resultado"
+      :config="config"
+      :onde="recuperou ? 'nesta recuperação' : 'nesta rodada'"
+    />
+    <p v-if="recuperar" class="pronto">{{ TEXTOS.falta(recuperacaoDe(recuperar)) }}</p>
+    <p v-else-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
     <p v-else-if="teste === 'espera'" class="espera">
       O teste de hoje já contou. O próximo que conta é {{ proximoDia }}.
     </p>
+    <p v-else-if="teste === 'liberado' && recuperou" class="pronto">{{ TEXTOS.testeLiberou }}</p>
     <p v-if="revisao" class="pronto">{{ TEXTOS.revisaoLiberada }}</p>
-    <!-- Só um botão roxo: o próximo passo que faz mais sentido -->
     <div class="botoes">
+      <BotaoAcao v-if="recuperar" :to="{ name: 'recuperacao' }">{{ TEXTOS.recuperar }}</BotaoAcao>
       <BotaoAcao
-        :variante="teste === 'pronto' || revisao ? 'secundario' : 'primario'"
+        :variante="principal === 'mais-uma' ? 'primario' : 'secundario'"
         @click="emit('maisUma')"
       >
         {{ TEXTOS.maisUma }}
@@ -77,11 +103,15 @@ onMounted(() => titulo.value?.focus())
       <BotaoAcao
         v-if="teste"
         :to="{ name: 'teste' }"
-        :variante="teste === 'pronto' ? 'primario' : 'contorno'"
+        :variante="principal === 'teste' ? 'primario' : 'contorno'"
       >
         {{ TEXTOS.teste }}
       </BotaoAcao>
-      <BotaoAcao v-if="revisao" :to="{ name: 'revisao', query: { modulo: revisao } }">
+      <BotaoAcao
+        v-if="revisao"
+        :to="{ name: 'revisao', query: { modulo: revisao } }"
+        :variante="principal === 'revisao' ? 'primario' : 'contorno'"
+      >
         {{ TEXTOS.revisar }}
       </BotaoAcao>
       <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">{{ TEXTOS.voltar }}</BotaoAcao>

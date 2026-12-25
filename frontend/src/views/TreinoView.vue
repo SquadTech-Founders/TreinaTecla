@@ -9,7 +9,8 @@
 // O progresso fica salvo neste navegador (H17): fechar e abrir de novo continua de
 // onde parou, e o selo "Rodada" conta as rodadas de hoje no módulo.
 //
-// Antes do primeiro treino vem a aula (P05); depois, o teste fica a um clique (H12a). O
+// Antes do primeiro treino vem a aula (P05); depois, o teste fica a um clique (H12a). Para quem
+// reprovou, a rodada é o primeiro passo da volta, e a recuperação pode ser o segundo (H16). O
 // endereço pode pedir um módulo já dominado (?modulo=1), para treinar de novo (H12b).
 import { computed, shallowRef, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -20,29 +21,23 @@ import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
-import { useAgora } from '@/composables/useAgora'
 import { useCurso } from '@/composables/useCurso'
-import { proximoDia } from '@/curso/dias'
+import { useProximoPasso } from '@/composables/useProximoPasso'
 import { moduloPedido } from '@/curso/modulos'
+import { numerosAoVivo } from '@/curso/numeros'
+import { recuperacaoDe } from '@/curso/recuperacao'
 import { palavrasLiberadas } from '@/curso/vocabulario'
-import { formatarPpm, formatarPrecisao, formatarTempo, NOME_DA_AJUDA } from '@/formatos'
+import { NOME_DA_AJUDA } from '@/formatos'
 import {
-  analisarSessao,
-  avancoDaEtapa,
   diaDoAluno,
   gerarExercicio,
   nivelDeAjuda,
-  revisoesPendentes,
   teclasAte,
-  teclasInstaveis,
   type Conteudo,
   type Evento,
   type ResultadoSessao,
 } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
-
-/** Antes disso o PPM ainda pula demais para dizer alguma coisa. */
-const MIN_CARACTERES_PPM = 10
 
 // Emoji escritos como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
@@ -54,12 +49,15 @@ const TEXTOS = {
     'Treino não aprova ninguém: ele te deixa afiado pro teste. Errou? O cursor espera a tecla certa, e o erro fica contado.',
   irProTeste: 'Tô pronto, ir pro teste',
   testeDepois: 'O teste libera de novo no fim desta rodada.',
+  recuperacaoDepois: (recuperacao: string) =>
+    `Depois desta rodada vem a ${recuperacao}, e o teste libera de novo.`,
+  faltaRecuperacao: (recuperacao: string) => `Pro teste liberar, falta a ${recuperacao}.`,
+  recuperar: 'Fazer a recuperação',
 }
 
 const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
-const agora = useAgora()
 const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
 
 /** O módulo em treino. Muda só entre uma rodada e outra. */
@@ -91,34 +89,20 @@ const titulo = computed(() => {
 const ajuda = computed(() => nivelDeAjuda(ctx.value, estado.value, indice.value))
 const liberadas = computed(() => teclasAte(ctx.value, indice.value))
 
-/** O caminho para o teste. Módulo já dominado não tem mais teste. */
-const teste = computed(() => {
-  if (!etapa.value || indice.value !== progresso.aluno.etapaAtual) return undefined
-  if (progresso.precisaTreinar(etapa.value.id)) return 'bloqueado'
-  const aprovados = progresso.aluno.etapas[etapa.value.id]?.sessoesQualificadas ?? []
-  const hoje = diaDoAluno(ctx.value, agora.value)
-  if (avancoDaEtapa(etapa.value, aprovados, hoje).esperaOutroDia) return 'espera'
-  const instaveis = teclasInstaveis(ctx.value, progresso.aluno, indice.value)
-  return instaveis.length === 0 ? 'pronto' : 'liberado'
+const { caminho, fracas, teste, revisao, quando } = useProximoPasso(ctx, indice)
+/** A rodada já foi, e o que falta para o teste liberar é a recuperação. */
+const faltaRecuperacao = computed(() => caminho.value[0] === 'recuperacao')
+
+/** Para quem reprovou: o que falta até o teste, contando esta rodada. */
+const testeDepois = computed(() => {
+  if (!caminho.value.includes('recuperacao')) return TEXTOS.testeDepois
+  const recuperacao = recuperacaoDe(fracas.value)
+  return faltaRecuperacao.value
+    ? TEXTOS.faltaRecuperacao(recuperacao)
+    : TEXTOS.recuperacaoDepois(recuperacao)
 })
 
-/** O módulo tem revisão esperando: no fim da rodada, o próximo passo é ela. */
-const revisao = computed(() => {
-  const hoje = diaDoAluno(ctx.value, agora.value)
-  const pendentes = revisoesPendentes(ctx.value, progresso.aluno, hoje)
-  return pendentes.some((p) => p.indice === indice.value) ? etapa.value?.modulo : undefined
-})
-
-/** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
-const aoVivo = computed(() => {
-  const dados = analisarSessao(ctx.value, eventos.value)
-  const temPpm = dados.caracteres >= MIN_CARACTERES_PPM
-  return [
-    temPpm ? formatarPpm(dados.ppm) : '— PPM',
-    eventos.value.length ? formatarPrecisao(dados.precisao) : '—%',
-    formatarTempo(dados.duracaoMs),
-  ].join(' · ')
-})
+const aoVivo = computed(() => numerosAoVivo(ctx.value, eventos.value))
 
 /** Chegaram os módulos e as palavras. Sem a aula feita, vai para ela. */
 function abrir() {
@@ -193,8 +177,9 @@ function terminarRodada(todos: readonly Evento[]) {
           :resultado="resultado"
           :config="ctx.config"
           :teste="teste === 'bloqueado' ? undefined : teste"
+          :recuperar="faltaRecuperacao ? fracas : undefined"
           :revisao="revisao"
-          :proximo-dia="proximoDia(ctx, agora)"
+          :proximo-dia="quando"
           @mais-uma="novaRodada"
         />
         <AreaTreino
@@ -213,7 +198,12 @@ function terminarRodada(todos: readonly Evento[]) {
         <div class="rodape">
           <p class="explicacao">{{ TEXTOS.explicacao }}</p>
           <template v-if="!resultado">
-            <p v-if="teste === 'bloqueado'" class="explicacao">{{ TEXTOS.testeDepois }}</p>
+            <template v-if="teste === 'bloqueado'">
+              <p class="explicacao">{{ testeDepois }}</p>
+              <BotaoAcao v-if="faltaRecuperacao" :to="{ name: 'recuperacao' }" variante="contorno">
+                {{ TEXTOS.recuperar }}
+              </BotaoAcao>
+            </template>
             <BotaoAcao v-else-if="teste" :to="{ name: 'teste' }" variante="contorno">
               {{ TEXTOS.irProTeste }}
             </BotaoAcao>

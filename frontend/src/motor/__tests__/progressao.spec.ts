@@ -10,10 +10,11 @@ import {
   registrarSessao,
   revisoesPendentes,
   teclasInstaveis,
+  teclasParaRecuperar,
 } from '../progressao'
 import type { DadosSessao, Dia, EstadoAluno } from '../tipos'
 import { somarDias } from '../util'
-import { CTX, digitar, estadoTreinado, treinada } from './dados'
+import { contextoCom, CTX, digitar, estadoTreinado, treinada } from './dados'
 
 const HOJE = '2026-12-14'
 /** 200 caracteres sem erro, 200 ms entre as teclas (60 ppm): passa em qualquer teste. */
@@ -377,5 +378,54 @@ describe('teclasInstaveis', () => {
     estado.unidades.s = treinada({ precisao: 0.94 })
     expect(teclasInstaveis(CTX, estado, 0)).toEqual(['s', 'd', 'f'])
     expect(teclasInstaveis(CTX, estadoTreinado(0), 0)).toEqual([])
+  })
+})
+
+describe('teclasParaRecuperar (H16)', () => {
+  /** Módulo 2, com estas médias por cima de tudo treinado. */
+  function com(medias: Record<string, number>): EstadoAluno {
+    const estado = estadoTreinado(1)
+    for (const [tecla, precisao] of Object.entries(medias)) {
+      estado.unidades[tecla] = treinada({ precisao })
+    }
+    return estado
+  }
+
+  it('as duas de menor média entre as que reprovariam, da pior para a melhor', () => {
+    const estado = com({ j: 0.93, k: 0.8, ç: 0.9, l: 0.95 })
+    expect(teclasParaRecuperar(CTX, estado, 1)).toEqual(['k', 'ç'])
+    const tres = contextoCom({ QTD_TECLAS_RECUPERACAO: 3 })
+    expect(teclasParaRecuperar(tres, estado, 1)).toEqual(['k', 'ç', 'j'])
+  })
+
+  it('tecla nunca vista vem antes de todas', () => {
+    const estado = com({ j: 0.6 })
+    delete estado.unidades.k
+    expect(teclasParaRecuperar(CTX, estado, 1)).toEqual(['k', 'j'])
+  })
+
+  it('o espaço fica de fora, e só valem as teclas até o módulo', () => {
+    expect(teclasParaRecuperar(CTX, com({ ' ': 0.5 }), 1)).toEqual([])
+    expect(teclasParaRecuperar(CTX, com({ k: 0.5 }), 0)).toEqual([])
+  })
+
+  it('vai no resultado do teste e no da revisão, com a média de depois da sessão', () => {
+    const quase = com({ k: 0.949 })
+    const { resultado } = registrarSessao(CTX, quase, digitar('jk lç '.repeat(3)), HOJE)
+    expect(resultado.paraRecuperar).toEqual([]) // acertou 3 vezes e passou da meta
+    expect(registrarSessao(CTX, com({ k: 0.7 }), PERFEITO, HOJE).resultado.paraRecuperar).toEqual([
+      'k',
+    ])
+
+    const estado = estadoTreinado(5)
+    estado.unidades.g = treinada({ precisao: 0.7 })
+    estado.etapas.linha_central = {
+      status: 'dominada',
+      sessoesQualificadas: [HOJE],
+      dominadaEm: HOJE,
+      revisao: { nivel: 0, proxima: HOJE, falhas: 0 },
+    }
+    const revisao = registrarRevisao(CTX, estado, 4, PERFEITO, HOJE)
+    expect(revisao.resultado.paraRecuperar).toEqual(['g'])
   })
 })

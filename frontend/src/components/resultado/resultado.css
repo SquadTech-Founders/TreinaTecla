@@ -187,6 +187,15 @@ dd {
   line-height: 1.5;
 }
 
+.chamada {
+  margin: 0;
+  color: var(--roxo);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
 .passo {
   display: flex;
   flex-wrap: wrap;

@@ -11,6 +11,7 @@ import CarimbosDias from '@/components/base/CarimbosDias.vue'
 import { carimbosDosDias, POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe } from '@/curso/modulos'
 import { textoDoMotivo } from '@/curso/motivos'
+import { tituloDaRecuperacao } from '@/curso/recuperacao'
 import { quandoRevisar } from '@/curso/revisao'
 import { fraseDoQuePassou, numerosDoTeste } from '@/curso/numeros'
 import { diaDoAluno, nomeTecla, somarDias, type ContextoMotor, type ResultadoSessao } from '@/motor'
@@ -45,6 +46,7 @@ const TEXTOS = {
   passou: 'Mandou bem! Teste aprovado. \u{1F389}',
   quase: 'Quase! Ainda não foi dessa vez.',
   relaxa: 'Relaxa: você não precisa refazer o módulo.',
+  rapidinha: 'É só uma recuperação rapidinha, e o teste libera de novo.',
   outraAba: 'Esse módulo já tava dominado',
   outraAbaTexto: 'Ele foi fechado em outra aba. O que você digitou aqui entrou como treino.',
   comAjuda: 'Feito com ajuda na tela. Neste módulo, vale do mesmo jeito.',
@@ -57,8 +59,12 @@ const TEXTOS = {
   treinarMais: 'Treinar mais um pouco',
   outroMesmoAssim: 'Fazer outro teste mesmo assim',
   hojeVale: 'E o teste que você já passou hoje continua valendo.',
+  sobMedida: 'Feito sob medida pra você',
   caminho: 'O caminho de volta pro teste',
+  aquecer: 'normal, pra aquecer. Se ela já resolver, o teste libera direto.',
+  recuperacao: 'uns 3 minutos, só com o que tá te travando, e fecha com palavras reais.',
   testeNovo: 'libera assim que a rodada terminar.',
+  testeDepois: 'libera assim que a recuperação terminar.',
   treinar: 'Começar pelo treino',
   erroConta: 'Erro corrigido também conta. É assim que a gente sabe o que treinar.',
   depois: 'Fazer depois',
@@ -73,6 +79,9 @@ const fim = computed(() => {
 
 /** Dominou o último módulo do curso. */
 const fechouTudo = computed(() => fim.value === 'dominou' && !props.proximo)
+
+/** Sobrou tecla fraca: o caminho de volta ganha a recuperação (DEC-034). */
+const recupera = computed(() => props.resultado.paraRecuperar.length > 0)
 
 /** A tecla mais longe da meta: ela aparece no recado e no treino que vem depois. */
 const maisFraca = computed(() => {
@@ -121,7 +130,13 @@ const texto = computed(() => {
     case 'passou':
       return quantosTestes()
     case 'quase': {
-      const relaxa = espera.value ? `${TEXTOS.relaxa} ${TEXTOS.hojeVale}` : TEXTOS.relaxa
+      // Com o dia de hoje já contado, o que importa é que ele não se perdeu
+      const depois = espera.value
+        ? ` ${TEXTOS.hojeVale}`
+        : recupera.value
+          ? ` ${TEXTOS.rapidinha}`
+          : ''
+      const relaxa = `${TEXTOS.relaxa}${depois}`
       return maisFraca.value
         ? `Eita, o ${maisFraca.value} tá te dando trabalho \u{1F605} ${relaxa}`
         : relaxa
@@ -235,14 +250,22 @@ onMounted(() => cabeca.value?.focus())
         :onde="fim === 'outra-aba' ? 'nesta rodada' : 'neste teste'"
       />
       <div v-if="fim === 'quase'" class="painel caminho">
+        <p v-if="recupera" class="chamada">{{ TEXTOS.sobMedida }}</p>
         <h3>{{ TEXTOS.caminho }}</h3>
         <ol>
-          <li>
+          <li v-if="recupera"><strong>Uma rodada de treino</strong> {{ TEXTOS.aquecer }}</li>
+          <li v-else>
             <strong>Uma rodada de treino:</strong>
             {{ maisFraca ? `ela já puxa mais o ${maisFraca}.` : 'pra firmar a mão.' }}
           </li>
+          <li v-if="recupera">
+            <strong>{{ tituloDaRecuperacao(resultado.paraRecuperar) }}:</strong>
+            {{ TEXTOS.recuperacao }}
+          </li>
           <li v-if="espera"><strong>Teste novo:</strong> o próximo que conta é {{ quando }}.</li>
-          <li v-else><strong>Teste novo:</strong> {{ TEXTOS.testeNovo }}</li>
+          <li v-else>
+            <strong>Teste novo:</strong> {{ recupera ? TEXTOS.testeDepois : TEXTOS.testeNovo }}
+          </li>
         </ol>
         <div class="botoes">
           <BotaoAcao :to="{ name: 'treino' }">{{ TEXTOS.treinar }}</BotaoAcao>

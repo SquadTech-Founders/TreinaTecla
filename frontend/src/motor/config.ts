@@ -100,6 +100,19 @@ export const CONFIG_PADRAO = {
   /** Nível 4: erros seguidos na mesma tecla até a dica do dedo aparecer. */
   ERROS_PARA_DICA: 2,
 
+  // --- Recuperação depois de reprovar (doc 01, seção 13) --------------------
+  /** Quantas teclas fracas ela mira por vez: as de menor média. */
+  QTD_TECLAS_RECUPERACAO: 2,
+  /**
+   * Quantas vezes cada tecla fraca aparece em cada uma das duas partes de exercício. Com 10,
+   * mais as da última parte, são umas 25: quem acerta todas leva a tecla de 90% para 95%.
+   */
+  RECUPERACAO_VEZES: 10,
+  /** Quantos itens tem a última parte, a das palavras reais. */
+  RECUPERACAO_PALAVRAS: 10,
+  /** O teclado volta nas partes de exercício e sai nas palavras, porque depois vem o teste. */
+  AJUDA_NA_RECUPERACAO: { exercicio: 1 as NivelAjuda, palavras: 3 as NivelAjuda },
+
   // --- Aula do módulo (blocos curtos: doc 01, seção 7) ----------------------
   /** Na prática de uma dupla de teclas novas, quantas vezes cada tecla aparece. */
   AULA_VEZES_AQUISICAO: 12,

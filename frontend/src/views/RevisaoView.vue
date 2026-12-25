@@ -14,6 +14,7 @@ import ResultadoRevisao from '@/components/resultado/ResultadoRevisao.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import { useCurso } from '@/composables/useCurso'
+import { recuperacaoDe } from '@/curso/recuperacao'
 import { emDias, oQueRevisar } from '@/curso/revisao'
 import { palavrasLiberadas } from '@/curso/vocabulario'
 import { formatarPpm, formatarPrecisao, NOME_DA_AJUDA } from '@/formatos'
@@ -24,6 +25,7 @@ import {
   metaPpmDaRevisao,
   revisoesPendentes,
   teclasAte,
+  teclasParaRecuperar,
   type Conteudo,
   type Evento,
   type ResultadoRevisao as Resultado,
@@ -48,6 +50,10 @@ const TEXTOS = {
   treino:
     'A última revisão não passou. Uma rodada já puxa as teclas mais fracas, e a revisão libera de novo.',
   treinar: 'Fazer uma rodada de treino',
+  recuperacaoTitulo: (recuperacao: string) => `Primeiro, a ${recuperacao}`,
+  recuperacao:
+    'A última revisão não passou. É um treino curtinho, só com o que tá te travando, e a revisão libera de novo.',
+  recuperar: 'Fazer a recuperação',
 }
 
 const route = useRoute()
@@ -81,6 +87,17 @@ const degrau = computed(() => {
   const revisao = etapa.value && progresso.aluno.etapas[etapa.value.id]?.revisao
   const dias = revisao && ctx.value.config.INTERVALOS_REVISAO[degrauDaRevisao(revisao)]
   return dias ? emDias(dias) : TEXTOS.manutencao
+})
+
+/** O que vem antes da nova tentativa: a recuperação ou, sem tecla fraca, uma rodada normal. */
+const antes = computed(() => {
+  const fracas = teclasParaRecuperar(ctx.value, progresso.aluno, indice.value)
+  if (fracas.length === 0) {
+    const { treinoTitulo: titulo, treino: texto, treinar: botao } = TEXTOS
+    return { titulo, texto, botao, rota: 'treino' }
+  }
+  const titulo = TEXTOS.recuperacaoTitulo(recuperacaoDe(fracas))
+  return { titulo, texto: TEXTOS.recuperacao, botao: TEXTOS.recuperar, rota: 'recuperacao' }
 })
 
 /**
@@ -154,17 +171,17 @@ function terminar(eventos: readonly Evento[]) {
         @de-novo="comecar"
       />
 
-      <CaixaAviso v-else-if="fase === 'antes'" :titulo="TEXTOS.treinoTitulo" tag-titulo="h2">
+      <CaixaAviso v-else-if="fase === 'antes'" :titulo="antes.titulo" tag-titulo="h2">
         <template #icone>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
             <circle cx="12" cy="13" r="8" />
             <path d="M12 9v4l3 2M9 2h6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </template>
-        {{ TEXTOS.treino }}
+        {{ antes.texto }}
         <template #acoes>
-          <BotaoAcao :to="{ name: 'treino', query: { modulo: etapa?.modulo } }">
-            {{ TEXTOS.treinar }}
+          <BotaoAcao :to="{ name: antes.rota, query: { modulo: etapa?.modulo } }">
+            {{ antes.botao }}
           </BotaoAcao>
         </template>
       </CaixaAviso>
