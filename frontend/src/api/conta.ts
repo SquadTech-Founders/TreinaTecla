@@ -1,4 +1,4 @@
-// Cadastro, login e "Esqueci minha senha", no backend (/api/auth/...).
+// Criar conta, login e "Esqueci minha senha", no backend (/api/auth/...).
 //
 // Quem mantém a pessoa logada é um cookie que o JavaScript não consegue ler: o navegador
 // guarda e manda sozinho. Por isso não há token nem senha em lugar nenhum deste código. A
@@ -19,10 +19,20 @@ export interface PedidoLogin {
 }
 
 /** O que a aba "Criar conta" manda. Igual ao PedidoCadastroDto do backend. */
-export interface PedidoCadastro extends PedidoLogin {
-  nome: string
+export interface PedidoCadastro {
+  email: string
   /** A caixinha "Tenho 13 anos ou mais" (DEC-036). */
   temIdadeMinima: boolean
+}
+
+/** O que a tela "Terminar minha conta" manda. Igual ao PedidoContaNovaDto do backend. */
+export interface PedidoContaNova {
+  /** Veio no link do e-mail. Funciona uma vez só. */
+  codigo: string
+  nome: string
+  senha: string
+  /** false = sai ao fechar o navegador. */
+  continuarConectado: boolean
 }
 
 /** O que a tela "Criar a senha nova" manda. Igual ao PedidoNovaSenhaDto do backend. */
@@ -33,7 +43,7 @@ export interface PedidoNovaSenha {
 }
 
 /** Um campo do formulário. O código do link não aparece na tela, mas pode ser o que está errado. */
-export type CampoDaConta = keyof PedidoCadastro | keyof PedidoNovaSenha
+export type CampoDaConta = keyof PedidoCadastro | keyof PedidoContaNova
 
 const SEM_RESPOSTA = 'Não deu pra falar com o servidor. Confere a internet e tenta de novo.'
 
@@ -78,9 +88,35 @@ async function usuarioDa(resposta: Response): Promise<Usuario> {
   return ((await resposta.json()) as { usuario: Usuario }).usuario
 }
 
-/** Cria a conta e já entra nela. */
-export async function cadastrar(pedido: PedidoCadastro): Promise<Usuario> {
-  return usuarioDa(await postar('/api/auth/cadastro', pedido))
+/** Pede um link por e-mail e devolve quantos minutos ele vale. */
+async function pedirLink(endereco: string, corpo: unknown): Promise<number> {
+  const resposta = await postar(endereco, corpo)
+  if (!resposta.ok) throw await erroDa(resposta)
+  return ((await resposta.json()) as { validadeEmMinutos: number }).validadeEmMinutos
+}
+
+/** O link ainda vale? Devolve de qual e-mail ele é. Se não vale, o erro vem no campo "codigo". */
+async function conferirLink(endereco: string, codigo: string): Promise<string> {
+  const resposta = await postar(endereco, { codigo })
+  if (!resposta.ok) throw await erroDa(resposta)
+  return ((await resposta.json()) as { email: string }).email
+}
+
+/**
+ * Passo 1 de criar a conta: pede o link para o e-mail. A resposta é a mesma com ou sem conta
+ * naquele e-mail, e a conta ainda não existe.
+ */
+export function pedirCadastro(pedido: PedidoCadastro): Promise<number> {
+  return pedirLink('/api/auth/cadastro', pedido)
+}
+
+export function conferirCadastro(codigo: string): Promise<string> {
+  return conferirLink('/api/auth/cadastro/conferir', codigo)
+}
+
+/** Passo 2: a conta nasce, com o e-mail do link, e a pessoa já entra nela. */
+export async function concluirCadastro(pedido: PedidoContaNova): Promise<Usuario> {
+  return usuarioDa(await postar('/api/auth/cadastro/concluir', pedido))
 }
 
 export async function entrar(pedido: PedidoLogin): Promise<Usuario> {
@@ -99,21 +135,13 @@ export async function sair(): Promise<void> {
   if (!resposta.ok) throw await erroDa(resposta)
 }
 
-/**
- * Pede o link para criar outra senha e devolve quantos minutos ele vale. A resposta é a mesma
- * com ou sem conta naquele e-mail.
- */
-export async function pedirLinkDeSenha(email: string): Promise<number> {
-  const resposta = await postar('/api/auth/senha/pedir', { email })
-  if (!resposta.ok) throw await erroDa(resposta)
-  return ((await resposta.json()) as { validadeEmMinutos: number }).validadeEmMinutos
+/** Pede o link para criar outra senha. A resposta é a mesma com ou sem conta naquele e-mail. */
+export function pedirLinkDeSenha(email: string): Promise<number> {
+  return pedirLink('/api/auth/senha/pedir', { email })
 }
 
-/** O link ainda vale? Devolve o e-mail da conta. Se não vale, o erro vem no campo "codigo". */
-export async function conferirLinkDeSenha(codigo: string): Promise<string> {
-  const resposta = await postar('/api/auth/senha/conferir', { codigo })
-  if (!resposta.ok) throw await erroDa(resposta)
-  return ((await resposta.json()) as { email: string }).email
+export function conferirLinkDeSenha(codigo: string): Promise<string> {
+  return conferirLink('/api/auth/senha/conferir', codigo)
 }
 
 /** Troca a senha e já entra. Os outros computadores saem da conta. */

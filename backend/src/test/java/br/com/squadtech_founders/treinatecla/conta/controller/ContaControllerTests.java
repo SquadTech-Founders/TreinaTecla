@@ -48,6 +48,10 @@ class ContaControllerTests {
 	/** O mesmo codificador da API, com a chave de verdade. */
 	private final JwtEncoder codificadorDaApi;
 
+	private final String emailDaAna = ApiComLogin.emailNovo("ana");
+
+	private final String emailDaBia = ApiComLogin.emailNovo("bia");
+
 	private MvcTestResult ana;
 
 	private MvcTestResult bia;
@@ -63,9 +67,9 @@ class ContaControllerTests {
 
 	@BeforeEach
 	void criaAsDuasContas() {
-		ana = api.cadastrar("Ana", "ana@teste.com");
-		bia = api.cadastrar("Bia", "bia@teste.com");
-		idDaBia = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'bia@teste.com'", String.class);
+		ana = api.cadastrar("Ana", emailDaAna);
+		bia = api.cadastrar("Bia", emailDaBia);
+		idDaBia = jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", String.class, emailDaBia);
 	}
 
 	@AfterEach
@@ -87,8 +91,8 @@ class ContaControllerTests {
 	@Test
 	@DisplayName("Cada token abre só a conta do próprio dono")
 	void cadaUmVeASua() {
-		assertThat(api.eu(tokenDe(ana))).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("ana@teste.com");
-		assertThat(api.eu(tokenDe(bia))).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("bia@teste.com");
+		assertThat(api.eu(tokenDe(ana))).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo(emailDaAna);
+		assertThat(api.eu(tokenDe(bia))).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo(emailDaBia);
 	}
 
 	@Test
@@ -97,7 +101,7 @@ class ContaControllerTests {
 		assertThat(api.mvc().get().uri("/api/me?id={id}&usuarioId={id}&sub={id}", idDaBia, idDaBia, idDaBia)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenDe(ana))
 				.cookie(cookieDe(bia)))
-				.hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("ana@teste.com");
+				.hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo(emailDaAna);
 	}
 
 	@Test
@@ -145,7 +149,7 @@ class ContaControllerTests {
 	@Test
 	@DisplayName("Conta que não existe mais: o token que sobrou não abre nada")
 	void contaExcluida() {
-		jdbc.update("DELETE FROM usuario WHERE email = 'ana@teste.com'");
+		jdbc.update("DELETE FROM usuario WHERE email = ?", emailDaAna);
 
 		assertThat(api.eu(tokenDe(ana))).hasStatus(HttpStatus.UNAUTHORIZED);
 		assertThat(api.renovar(cookieDe(ana))).hasStatus(HttpStatus.UNAUTHORIZED);

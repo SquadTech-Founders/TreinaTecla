@@ -72,8 +72,9 @@ export const useContaStore = defineStore('conta', () => {
     entrou(await api.entrar(pedido))
   }
 
-  async function cadastrar(pedido: api.PedidoCadastro) {
-    entrou(await api.cadastrar(pedido))
+  /** Terminou a conta pelo link do e-mail: já entra. */
+  async function concluirCadastro(pedido: api.PedidoContaNova) {
+    entrou(await api.concluirCadastro(pedido))
   }
 
   /** Criou a senha nova pelo link do e-mail: já entra. */
@@ -100,5 +101,5 @@ export const useContaStore = defineStore('conta', () => {
   window.addEventListener('storage', outraAba)
   onScopeDispose(() => window.removeEventListener('storage', outraAba))
 
-  return { usuario, conferindo, continuar, entrar, cadastrar, trocarSenha, sair }
+  return { usuario, conferindo, continuar, entrar, concluirCadastro, trocarSenha, sair }
 })

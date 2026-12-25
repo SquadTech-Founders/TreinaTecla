@@ -49,7 +49,7 @@ class LimiteDeTentativasTests {
 	private final RelogioDeMentira relogio = new RelogioDeMentira();
 
 	private final LimiteDeTentativas limite = new LimiteDeTentativas(relogio, new LoginPropriedades(
-			null, null, null, null, 4, Duration.ofMinutes(15), 0, 0, 0, 0));
+			null, null, null, null, 4, Duration.ofMinutes(15), 0, 0, 0));
 
 	private void contar(String chave, int vezes) {
 		for (int i = 0; i < vezes; i++) {

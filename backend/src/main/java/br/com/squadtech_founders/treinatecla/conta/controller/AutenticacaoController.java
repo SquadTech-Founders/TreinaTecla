@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.squadtech_founders.treinatecla.conta.dto.AcessoDto;
-import br.com.squadtech_founders.treinatecla.conta.dto.PedidoCadastroDto;
 import br.com.squadtech_founders.treinatecla.conta.dto.PedidoLoginDto;
 import br.com.squadtech_founders.treinatecla.conta.service.LoginFeito;
 import br.com.squadtech_founders.treinatecla.conta.service.LoginService;
@@ -29,16 +28,6 @@ public class AutenticacaoController {
 
 	public AutenticacaoController(LoginService loginService) {
 		this.loginService = loginService;
-	}
-
-	/** POST /api/auth/cadastro → 201: cria a conta e já entra. */
-	@PostMapping("/cadastro")
-	public ResponseEntity<AcessoDto> cadastrar(@Valid @RequestBody PedidoCadastroDto pedido,
-			@CookieValue(name = CookieDoLogin.NOME, required = false) String codigoAntigo,
-			HttpServletRequest http) {
-		LoginFeito feito = loginService.cadastrar(pedido, http.getRemoteAddr());
-		encerrarAntigo(codigoAntigo);
-		return CookieDoLogin.resposta(HttpStatus.CREATED, feito);
 	}
 
 	/** POST /api/auth/login → 200 com o token, ou 401. */

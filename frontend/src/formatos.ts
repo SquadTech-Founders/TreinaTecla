@@ -39,6 +39,15 @@ export function formatarTempo(ms: number): string {
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
 }
 
+/** Quanto um link vale: 30 → "30 minutos", 1440 → "24 horas" */
+export function formatarPrazo(minutos: number): string {
+  if (minutos >= 60 && minutos % 60 === 0) {
+    const horas = minutos / 60
+    return horas === 1 ? '1 hora' : `${horas} horas`
+  }
+  return minutos === 1 ? '1 minuto' : `${minutos} minutos`
+}
+
 /** '2026-12-28' → "28/12" */
 export function formatarDia(dia: Dia): string {
   const [, mes, diaDoMes] = dia.split('-')

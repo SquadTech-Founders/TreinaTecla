@@ -35,6 +35,7 @@ const JornadaView = () => import('@/views/JornadaView.vue')
 const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
 const PapoRetoView = () => import('@/views/PapoRetoView.vue')
 const EntrarView = () => import('@/views/EntrarView.vue')
+const TerminarContaView = () => import('@/views/TerminarContaView.vue')
 const EsqueciSenhaView = () => import('@/views/EsqueciSenhaView.vue')
 const NovaSenhaView = () => import('@/views/NovaSenhaView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
@@ -60,6 +61,13 @@ export const rotas: RouteRecordRaw[] = [
     name: 'entrar',
     component: EntrarView,
     meta: { titulo: 'Entrar', area: 'publica' },
+  },
+  {
+    // O link do e-mail abre aqui. O backend monta esse endereço (CadastroService): mudou aqui, muda lá
+    path: '/terminar-conta',
+    name: 'terminar-conta',
+    component: TerminarContaView,
+    meta: { titulo: 'Terminar minha conta', area: 'publica' },
   },
   {
     path: '/esqueci-senha',

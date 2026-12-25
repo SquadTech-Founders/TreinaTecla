@@ -4,6 +4,7 @@ import {
   acessoDe,
   ANA,
   linkNaoVale,
+  linkVale as vale,
   recusa,
   semInternet,
   usarLoginDeMentira,
@@ -20,8 +21,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
-
-const vale = () => new Response(JSON.stringify({ email: ANA.email }))
 
 async function montar(
   respostas: Parameters<typeof usarLoginDeMentira>[0],

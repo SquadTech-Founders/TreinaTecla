@@ -10,7 +10,7 @@ import { ErroDaConta, pedirLinkDeSenha } from '@/api/conta'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CampoTexto from '@/components/base/CampoTexto.vue'
 import RecadoErro from '@/components/base/RecadoErro.vue'
-import CartaoSenha from '@/components/conta/CartaoSenha.vue'
+import CartaoConta from '@/components/conta/CartaoConta.vue'
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
@@ -57,7 +57,7 @@ async function enviar() {
 </script>
 
 <template>
-  <CartaoSenha :titulo="TEXTOS.titulo">
+  <CartaoConta :titulo="TEXTOS.titulo">
     <p class="explicacao">{{ TEXTOS.explicacao }}</p>
     <form ref="formulario" novalidate @submit.prevent="enviar">
       <CampoTexto
@@ -92,7 +92,7 @@ async function enviar() {
       </p>
     </div>
     <RouterLink :to="{ name: 'entrar' }" class="voltar">{{ TEXTOS.voltar }}</RouterLink>
-  </CartaoSenha>
+  </CartaoConta>
 </template>
 
 <style scoped>

@@ -42,6 +42,8 @@ class PortasFechadasTests {
 			"GET /api/etapas",
 			"GET /api/vocabulario",
 			"POST /api/auth/cadastro",
+			"POST /api/auth/cadastro/concluir",
+			"POST /api/auth/cadastro/conferir",
 			"POST /api/auth/login",
 			"POST /api/auth/logout",
 			"POST /api/auth/refresh",

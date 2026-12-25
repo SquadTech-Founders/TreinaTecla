@@ -21,8 +21,8 @@ de resultado).
 teste, até fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste), a
 **H14** (avanço de módulo: X testes em Y dias diferentes), a **H15** (revisões espaçadas e
 manutenção) e a **H16** (recuperação depois de reprovar).
-**M3 — Contas:** em andamento, com a **H18** (cadastro e login) e a **H33** ("Esqueci minha senha", com
-link por e-mail).
+**M3 — Contas:** em andamento, com a **H18** (cadastro e login), a **H33** ("Esqueci minha senha", com
+link por e-mail) e a **H33b** (a conta só nasce depois de confirmar o e-mail).
 
 ---
 
@@ -39,14 +39,14 @@ TreinaTecla/
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario,
 │     │                 conta.ts → /api/auth)
-│     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário)
-│     │                 e useProximoPasso.ts (o que vem depois de um treino)
+│     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário),
+│     │                 useProximoPasso.ts (o que vem depois de um treino) e useLinkDoEmail.ts (as telas que abrem por link)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho e resumo da rodada),
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
-│     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o cartão da senha nova)
+│     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
 │     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, quem está logado, o tema, o layout do teclado e a posição das mãos
@@ -54,9 +54,9 @@ TreinaTecla/
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/
 │  │  ├─ curso/         Módulo "curso": catálogo de módulos e vocabulário
 │  │  ├─ conta/         Módulo "conta": cadastro, login, senha e quem está conectado
-│  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros e o envio de e-mail
+│  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -687,8 +687,7 @@ entrar ──► confere a senha ──► token (no corpo) + código (no cookie
 - **Limite de tentativas:** 5 erros no mesmo e-mail e na mesma rede, e a API pede para esperar até
   15 minutos. Há um limite mais folgado por rede e outro por e-mail.
 - **Não entrega quem tem conta:** no login, senha errada e e-mail sem conta recebem a mesma resposta,
-  no mesmo tempo. No cadastro, a frase é neutra, mas quem insistir ainda consegue deduzir: esconder
-  de vez exige confirmar por e-mail, que chega com a H33b.
+  no mesmo tempo. No cadastro também: veja [Criar conta](#criar-conta-entrar-e-terminar-conta).
 - **Senha óbvia não passa:** mínimo de 8 caracteres, e nada de `Senha@123`, `flamengo10`, fileira do
   teclado ou o próprio nome. Não exige maiúscula nem símbolo: frase é melhor.
 - **Tudo fechado, menos uma lista:** endereço novo já nasce pedindo login. O `PortasFechadasTests`
@@ -704,7 +703,7 @@ Todos os números ficam no `application.properties` (`treinatecla.login.*`).
 | `compartilhado/seguranca/AlunoLogado.java` | Quem está fazendo o pedido. É tudo o que os outros módulos sabem do login |
 | `compartilhado/erro/TratadorDeErros.java` | Todo erro no mesmo formato (Problem Details), em português |
 | `conta/service/LoginService.java` | Entrar, renovar e sair |
-| `conta/service/ContaService.java` | Criar e consultar a conta |
+| `conta/service/ContaService.java` | Consultar a conta de quem está logado |
 | `conta/service/RegrasDaSenha.java` | Que senha serve |
 | `conta/service/LimiteDeTentativas.java` | O freio contra quem tenta adivinhar |
 | `frontend/src/stores/conta.ts` | Quem está logado neste navegador |
@@ -712,12 +711,11 @@ Todos os números ficam no `application.properties` (`treinatecla.login.*`).
 
 #### Conferir à mão (critério da H18)
 
-Com o banco, o backend e o frontend de pé:
+Com o banco, o Mailpit, o backend e o frontend de pé:
 
-1. Abra http://localhost:5173/entrar, clique em **Criar conta** e envie em branco: cada campo diz o que
-   falta. Tente a senha `flamengo10`: não passa.
-2. Preencha direito, marque os 13 anos e **Continuar conectado**, e crie. Você cai na Jornada, com o
-   círculo da sua inicial no alto.
+1. Crie uma conta, seguindo os passos 1 a 5 de [Criar conta](#conferir-à-mão-critério-da-h33b).
+2. Saia, pelo círculo da sua inicial no alto. Em **Entrar**, use o mesmo e-mail e a senha, marque
+   **Continuar conectado** e entre.
 3. Feche o navegador inteiro e abra http://localhost:5173 de novo: continua logado.
 4. Abra uma segunda aba, clique no círculo e em **Sair**: a primeira aba sai junto.
 5. Entre de novo **sem** marcar **Continuar conectado**, feche o navegador inteiro e abra: saiu. (Se
@@ -742,6 +740,67 @@ Com o banco, o backend e o frontend de pé:
    # Sem o token: 401
    curl.exe -s -i http://localhost:8080/api/me
    ```
+
+### Criar conta (`/entrar` e `/terminar-conta`)
+
+```
+Criar conta ──► digita o e-mail ──► chega um link ──► escolhe nome e senha ──► a conta nasce,
+                                     (24 horas,                                  e já entra
+                                      uma vez só)
+```
+
+**Sem o clique no link, a conta não existe.** Até lá há só uma linha na tabela `cadastro_pendente`, com o
+e-mail, o hash do código e o prazo. Isso resolve três coisas:
+
+- **Ninguém descobre quem tem conta.** A tela diz "Mandamos um link" sempre, e a API responde `202` antes
+  de olhar o banco, então nem o tempo entrega. Quem já tem conta recebe outro e-mail: "Você já tem conta".
+- **Ninguém cria conta com o e-mail dos outros.** É por isso que a senha vem depois do clique. Se ela
+  viesse antes, alguém digitaria o seu e-mail e uma senha dele, você clicaria no link sem desconfiar, e a
+  sua conta nasceria com uma senha que ele sabe.
+- **E-mail digitado errado aparece na hora,** e não no dia em que a pessoa esquecer a senha.
+
+O link segue as mesmas regras do link da senha, explicadas logo abaixo: sorteado, guardado como hash,
+depois do `#`, e só o último pedido vale. O e-mail da conta sai do link, nunca do formulário do passo 2.
+
+- **Limite de pedidos:** 5 por e-mail e 40 por rede, a cada 15 minutos.
+- **E-mail de quem desistiu não fica guardado:** a cada pedido novo, a API apaga os vencidos.
+- **Dois pedidos no mesmo instante:** às vezes o MySQL trava os dois (deadlock) e desfaz um. O
+  `DepoisDaResposta` tenta de novo, até 3 vezes, para ninguém ficar sem o e-mail.
+
+Os números ficam no `application.properties` (`treinatecla.cadastro.*`).
+
+| Arquivo | O que faz |
+|---|---|
+| `conta/service/CadastroService.java` | Pedir o link, conferir e criar a conta |
+| `compartilhado/DepoisDaResposta.java` | A fila do que roda depois da resposta. O "Esqueci minha senha" usa também |
+| `frontend/src/components/conta/FormularioConta.vue` | O formulário das duas abas |
+| `frontend/src/components/conta/ConfereEmail.vue` | "Confere seu e-mail": mandar de novo, corrigir o e-mail ou entrar |
+| `frontend/src/views/TerminarContaView.vue` | A tela que abre pelo link |
+| `frontend/src/composables/useLinkDoEmail.ts` | Confere o link ao abrir. A tela da senha nova usa também |
+
+#### Conferir à mão (critério da H33b)
+
+Com o banco, o Mailpit, o backend e o frontend de pé:
+
+1. Abra http://localhost:5173/entrar, clique em **Criar conta** e envie em branco: cada campo diz o que
+   falta.
+2. Digite um e-mail (pode ser inventado), marque os 13 anos e clique em **Criar conta**: aparece "Confere
+   seu e-mail".
+3. A conta ainda não existe. Veja no banco: o e-mail está na primeira tabela e não está na segunda.
+
+   ```sql
+   SELECT email, expira_em FROM cadastro_pendente;
+   SELECT nome, email FROM usuario;
+   ```
+
+4. Clique em **Mandar de novo** e abra http://localhost:8025: chegaram dois e-mails. O link do primeiro
+   mostra "Esse link não vale mais".
+5. Abra o link do segundo. Tente a senha `flamengo10`: não passa. Escolha nome e senha de verdade: você cai
+   na Jornada, já logado, e a aba que estava em "Confere seu e-mail" vai junto.
+6. Clique de novo no link que você usou: "Esse link não vale mais", com o botão **Entrar**.
+7. Numa **janela anônima**, tente criar outra conta com o mesmo e-mail: a tela é igualzinha à do passo 2,
+   mas o e-mail que chega é "Você já tem conta no TreinaTecla".
+8. Ainda nela, clique em **Errei o e-mail**: o formulário volta com o e-mail lá, pronto para corrigir.
 
 ### Esqueci minha senha (`/esqueci-senha` e `/nova-senha`)
 
@@ -783,7 +842,7 @@ Os números ficam no `application.properties` (`treinatecla.senha.*`).
 |---|---|
 | `conta/service/SenhaService.java` | Pedir, conferir e trocar |
 | `conta/service/EmailsDaConta.java` | O texto dos e-mails |
-| `conta/service/CodigoSecreto.java` | Sorteia o código e calcula o hash. O login usa também |
+| `conta/service/CodigoSecreto.java` | Sorteia o código e calcula o hash. O login e o cadastro usam também |
 | `compartilhado/email/ModeloDeEmail.java` | Põe o texto dentro do desenho |
 | `compartilhado/email/EnviadorDeEmail.java` | Entrega para o servidor de e-mail |
 | `frontend/src/views/EsqueciSenhaView.vue` | Pedir o link |
@@ -791,7 +850,7 @@ Os números ficam no `application.properties` (`treinatecla.senha.*`).
 
 #### Conferir à mão (critério da H33)
 
-Com o banco, o Mailpit, o backend e o frontend de pé, e uma conta criada (H18):
+Com o banco, o Mailpit, o backend e o frontend de pé, e uma conta criada (H33b):
 
 1. Entre na conta numa **janela anônima** e deixe aberta: ela faz o papel do outro computador.
 2. Na janela normal, abra http://localhost:5173/entrar e clique em **Recuperar senha**. Digite o e-mail da
@@ -922,11 +981,12 @@ Migrating schema `treinatecla` to version "1 - estrutura"
 Migrating schema `treinatecla` to version "2 - dados iniciais"
 Migrating schema `treinatecla` to version "3 - contas"
 Migrating schema `treinatecla` to version "4 - pedido senha"
+Migrating schema `treinatecla` to version "5 - cadastro pendente"
 Migrating schema `treinatecla` with repeatable migration "vocabulario"
-Successfully applied 5 migrations to schema `treinatecla`, now at version v4
+Successfully applied 6 migrations to schema `treinatecla`, now at version v5
 ```
 
-O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v4") e
+O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v5") e
 roda de novo só quando o arquivo muda. Nas próximas vezes aparece
 `Schema `treinatecla` is up to date. No migration necessary.`
 
@@ -1004,7 +1064,9 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 |---|---|
 | `GET /api/etapas` | Os módulos do curso, na ordem, com os parâmetros de cada um |
 | `GET /api/vocabulario` | O vocabulário validado inteiro, com a versão (H10) |
-| `POST /api/auth/cadastro` | Cria a conta e já entra: `201` com o token, e o cookie (H18) |
+| `POST /api/auth/cadastro` | Manda o link para criar a conta: `202` sempre, com `validadeEmMinutos` (H33b) |
+| `POST /api/auth/cadastro/conferir` | O link ainda vale? `200` com o e-mail, ou `400` no campo `codigo` |
+| `POST /api/auth/cadastro/concluir` | Cria a conta e já entra: `201` com o token, e o cookie |
 | `POST /api/auth/login` | Entra: `200` com o token, e o cookie |
 | `POST /api/auth/refresh` | Outro token, usando o cookie; `401` se precisa da senha de novo |
 | `POST /api/auth/logout` | Sai deste navegador: `204` |
@@ -1017,19 +1079,20 @@ Os dois primeiros e os de `/api/auth` abrem sem login. Todo o resto responde `40
 
 ### `/api/auth` e `GET /api/me`
 
-Criar a conta (`POST /api/auth/cadastro`). O login manda só `email`, `senha` e `continuarConectado`:
+Criar a conta tem dois passos. O primeiro (`POST /api/auth/cadastro`) manda
+`{"email": "...", "temIdadeMinima": true}`. O segundo (`POST /api/auth/cadastro/concluir`), depois do clique
+no link, manda:
 
 ```json
 {
+  "codigo": "o que vem no link, depois de #codigo=",
   "nome": "Ana",
-  "email": "ana@teste.com",
   "senha": "o gato comeu a pipoca",
-  "temIdadeMinima": true,
   "continuarConectado": false
 }
 ```
 
-A resposta do cadastro, do login e da renovação:
+O login manda `email`, `senha` e `continuarConectado`. A resposta de criar a conta, do login e da renovação:
 
 ```json
 {
@@ -1062,7 +1125,6 @@ só aparece quando o erro é de um campo do formulário:
 |---|---|
 | `400` | Campo errado, ou JSON quebrado |
 | `401` | Sem login, login vencido, ou e-mail e senha que não batem |
-| `409` | Não deu para criar a conta com aquele e-mail |
 | `429` | Tentativas demais. O cabeçalho `Retry-After` diz quantos segundos esperar |
 
 ### `GET /api/etapas`
@@ -1190,6 +1252,7 @@ npx vitest run treino      # só os testes da área e da tela de treino
 npx vitest run progresso   # só os testes do progresso salvo
 npx vitest run conta       # só os testes da conta
 npx vitest run Senha       # só os testes das telas de "Esqueci minha senha"
+npx vitest run Entrar Terminar   # só os testes das telas de entrar e criar conta
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
@@ -1198,7 +1261,7 @@ npm run lint       # Oxlint + ESLint
 
 # Só uma classe de teste (estes nem precisam do Docker)
 .\mvnw.cmd test "-Dtest=EtapaMapperTests"
-.\mvnw.cmd test "-Dtest=RegrasDaSenhaTests,SenhaServiceTests,EmailsDaContaTests"
+.\mvnw.cmd test "-Dtest=RegrasDaSenhaTests,CadastroServiceTests,SenhaServiceTests,EmailsDaContaTests"
 
 # Igual ao CI: testes + o .jar
 .\mvnw.cmd verify
@@ -1212,12 +1275,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V4 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
-| Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: criar conta, entrar, renovar e sair; só hash no banco; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; dois cadastros e duas abas no mesmo instante; código roubado derruba o login |
+| Backend | `MigracoesTests` | V1 a V5 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
+| Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos |
-| Backend | `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
+| Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
+| Backend | `DepoisDaRespostaTests` | O banco travou: tenta de novo, até 3 vezes; outro erro não se repete, para o e-mail não sair duas vezes; sem banco |
 | Backend | `TratadorDeErrosTests` | Erro inesperado não vaza detalhe do servidor; sem banco |
 | Backend | `RegrasDaSenhaTests`, `LimiteDeTentativasTests`, `LoginServiceTests` | Que senha serve; a contagem das tentativas, até com mil juntas; quem não tem conta também passa pela conferência da senha; senha trocada no meio de um login; sem banco |
 | Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
@@ -1232,7 +1297,8 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
-| Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador |
+| Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; o "Confere seu e-mail", mandar de novo e corrigir o e-mail; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador |
+| Conta | `TerminarContaView.spec.ts` | Critério da H33b na tela: confere o link ao abrir, nome e senha, entra; link vencido ou usado leva para pedir outro ou entrar; API fora do ar |
 | Conta | `EsqueciSenhaView.spec.ts`, `NovaSenhaView.spec.ts` | Pedir o link sem dizer quem tem conta, mandar de novo; conferir o link ao abrir, senhas diferentes, senha fraca, link vencido no meio do caminho, API fora do ar |
 | Conta | `MenuConta.spec.ts`, `CampoTexto.spec.ts` | O círculo no lugar do "Entrar", o menu com o teclado e com o mouse, sair sem internet; rótulo, dica e erro ligados ao campo |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
@@ -1371,7 +1437,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V5__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V6__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
@@ -1380,6 +1446,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Entrei na conta, mas ao recarregar a página ela saiu | O cookie do login só viaja em HTTPS ou no `localhost`. Abriu o app pelo IP da rede (`http://192.168...`)? O navegador não guarda o cookie. Use http://localhost:5173, no Chrome, no Edge ou no Firefox. |
 | "Muitas tentativas seguidas" ao entrar | Foram 5 erros em 15 minutos. Espere, ou, no desenvolvimento, reinicie o backend: a contagem fica na memória. |
 | Esqueci a senha da conta de teste | Use o **Recuperar senha** da tela Entrar. O e-mail cai no Mailpit (http://localhost:8025), até de um endereço inventado. |
+| Pedi o link para criar a conta e o e-mail não chegou | No desenvolvimento, ele nunca chega no seu e-mail de verdade: veja no Mailpit, http://localhost:8025. Não está lá? O Mailpit está desligado: o log do backend mostra `O e-mail do cadastro não saiu`. Rode `docker compose up -d --wait` na raiz e clique em **Mandar de novo**. |
 | Pedi o link da senha e o e-mail não chegou | No desenvolvimento, ele nunca chega no seu e-mail de verdade: veja no Mailpit, http://localhost:8025. Não está lá? Ou aquele e-mail não tem conta (a tela não conta isso, de propósito), ou o Mailpit está desligado: o log do backend mostra `O e-mail da senha não saiu`. Rode `docker compose up -d --wait` na raiz e peça de novo. |
 | O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com a conta (H19), ele vai para o servidor. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |

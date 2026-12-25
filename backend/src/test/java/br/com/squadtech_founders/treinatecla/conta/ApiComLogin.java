@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.context.WebApplicationContext;
 
+import br.com.squadtech_founders.treinatecla.CaixaDeEntrada;
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -33,27 +34,41 @@ public final class ApiComLogin {
 	 */
 	private static final AtomicInteger PROXIMO_IP = new AtomicInteger(1);
 
+	private static final AtomicInteger PROXIMO_EMAIL = new AtomicInteger(1);
+
 	private final MockMvcTester mvc;
+
+	private final CaixaDeEntrada caixa;
 
 	private final String ip;
 
-	private ApiComLogin(MockMvcTester mvc, String ip) {
+	private ApiComLogin(MockMvcTester mvc, CaixaDeEntrada caixa, String ip) {
 		this.mvc = mvc;
+		this.caixa = caixa;
 		this.ip = ip;
 	}
 
 	public static ApiComLogin montar(WebApplicationContext contexto) {
-		return new ApiComLogin(MockMvcTester.from(contexto, api -> api.apply(springSecurity()).build()), ipNovo());
+		return new ApiComLogin(MockMvcTester.from(contexto, api -> api.apply(springSecurity()).build()),
+				contexto.getBean(CaixaDeEntrada.class), ipNovo());
 	}
 
 	/** A mesma API, vista de outra rede. */
 	public ApiComLogin deOutraRede() {
-		return new ApiComLogin(mvc, ipNovo());
+		return new ApiComLogin(mvc, caixa, ipNovo());
 	}
 
 	private static String ipNovo() {
 		int n = PROXIMO_IP.getAndIncrement();
 		return "10.0." + (n / 250) + "." + (n % 250 + 1);
+	}
+
+	/**
+	 * Um e-mail que nenhum outro teste usa ("ana" vira "ana17@teste.com"): o limite
+	 * de pedidos também conta por e-mail.
+	 */
+	public static String emailNovo(String nome) {
+		return nome + PROXIMO_EMAIL.getAndIncrement() + "@teste.com";
 	}
 
 	public MockMvcTester mvc() {
@@ -69,15 +84,35 @@ public final class ApiComLogin {
 		return cookies.length == 0 ? pedido.exchange() : pedido.cookie(cookies).exchange();
 	}
 
-	public MvcTestResult cadastrar(String nome, String email, String senha, boolean continuar) {
+	/** Passo 1 de criar a conta: pede o link para este e-mail. */
+	public MvcTestResult pedirCadastro(String email) {
 		return post("/api/auth/cadastro", """
-				{"nome": "%s", "email": "%s", "senha": "%s", "temIdadeMinima": true, "continuarConectado": %s}
-				""".formatted(nome, email, senha, continuar));
+				{"email": "%s", "temIdadeMinima": true}
+				""".formatted(email));
 	}
 
-	/** Cria uma conta com a senha padrão, conectada por 30 dias. */
+	public MvcTestResult conferirCadastro(String codigo) {
+		return post("/api/auth/cadastro/conferir", """
+				{"codigo": "%s"}
+				""".formatted(codigo));
+	}
+
+	/** Passo 2: escolhe o nome e a senha pelo link. */
+	public MvcTestResult concluirCadastro(String codigo, String nome, String senha, boolean continuar,
+			Cookie... cookies) {
+		return post("/api/auth/cadastro/concluir", """
+				{"codigo": "%s", "nome": "%s", "senha": "%s", "continuarConectado": %s}
+				""".formatted(codigo, nome, senha, continuar), cookies);
+	}
+
+	/**
+	 * Para o teste que só precisa de uma conta pronta: os dois passos, com a senha
+	 * padrão, conectada por 30 dias. O e-mail do link sai da caixa, para não se
+	 * misturar com os que o teste vai ler.
+	 */
 	public MvcTestResult cadastrar(String nome, String email) {
-		return cadastrar(nome, email, SENHA, true);
+		pedirCadastro(email);
+		return concluirCadastro(caixa.abrirETirar(email).codigoDoLink(), nome, SENHA, true);
 	}
 
 	public MvcTestResult entrar(String email, String senha, boolean continuar) {

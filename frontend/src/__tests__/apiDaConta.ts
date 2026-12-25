@@ -21,8 +21,23 @@ export function recusa(status: number, detail: string, campos?: Record<string, s
 export const linkNaoVale = () =>
   recusa(400, 'Confere os campos marcados.', { codigo: 'Ele dura 30 minutos. Pede outro.' })
 
+/** 202: o link foi pedido. A mesma resposta com ou sem conta. */
+export const linkPedido = (validadeEmMinutos: number) =>
+  new Response(JSON.stringify({ validadeEmMinutos }), { status: 202 })
+
+/** 200: o link do e-mail vale, e é da Ana. */
+export const linkVale = () => new Response(JSON.stringify({ email: ANA.email }))
+
 type Endereco =
-  'cadastro' | 'login' | 'refresh' | 'logout' | 'senha/pedir' | 'senha/conferir' | 'senha/trocar'
+  | 'cadastro'
+  | 'cadastro/conferir'
+  | 'cadastro/concluir'
+  | 'login'
+  | 'refresh'
+  | 'logout'
+  | 'senha/pedir'
+  | 'senha/conferir'
+  | 'senha/trocar'
 type Resposta = () => Response | Promise<Response>
 
 /** Troca o fetch do navegador. Desfaça com vi.unstubAllGlobals(). */

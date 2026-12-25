@@ -109,7 +109,6 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 			case 400 -> "Pedido inválido";
 			case 401 -> "Precisa entrar";
 			case 404 -> "Não encontrado";
-			case 409 -> "Não deu pra concluir";
 			case 429 -> "Calma aí";
 			default -> status >= 500 ? "Erro no servidor" : "Pedido recusado";
 		};

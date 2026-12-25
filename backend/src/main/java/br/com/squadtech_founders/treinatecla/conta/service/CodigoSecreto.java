@@ -8,8 +8,9 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * Os códigos que abrem alguma coisa: o do cookie do login e o do link de
- * "Esqueci minha senha". O código vai para a pessoa, e o banco guarda só o hash.
+ * Os códigos que abrem alguma coisa: o do cookie do login e os dos links de
+ * terminar a conta e de "Esqueci minha senha". O código vai para a pessoa, e o
+ * banco guarda só o hash.
  */
 final class CodigoSecreto {
 

@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { acessoDe, ANA, recusa, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
+import {
+  acessoDe,
+  ANA,
+  linkPedido,
+  recusa,
+  semInternet,
+  usarLoginDeMentira,
+} from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import { flushPromises } from '@vue/test-utils'
@@ -14,9 +21,12 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function montar(respostas: Parameters<typeof usarLoginDeMentira>[0] = {}) {
+async function montar(
+  respostas: Parameters<typeof usarLoginDeMentira>[0] = {},
+  endereco = '/entrar',
+) {
   const pedidos = usarLoginDeMentira(respostas)
-  const { wrapper, router } = await montarNaRota(EntrarView, '/entrar', { naPagina: true })
+  const { wrapper, router } = await montarNaRota(EntrarView, endereco, { naPagina: true })
   const aba = (texto: string) =>
     wrapper.findAll('[role="tab"]').find((botao) => botao.text() === texto)!
   const campo = (nome: string) => wrapper.get<HTMLInputElement>(`[name="${nome}"]`)
@@ -89,64 +99,54 @@ describe('EntrarView: aba Entrar', () => {
 })
 
 describe('EntrarView: aba Criar conta', () => {
-  it('pede nome e confirma os 13 anos, com o caminho para quem é mais novo', async () => {
+  it('pede só o e-mail e confirma os 13 anos, com o caminho para quem é mais novo', async () => {
     const { wrapper, aba, campo } = await montar()
     await aba('Criar conta').trigger('click')
     expect(wrapper.findAll('input').map((input) => input.attributes('name'))).toEqual([
-      'nome',
       'email',
-      'senha',
       'temIdadeMinima',
-      'continuarConectado',
     ])
     expect(campo('temIdadeMinima').element.checked).toBe(false)
+    expect(wrapper.text()).toContain('A gente manda um link pra confirmar que ele é seu.')
     expect(wrapper.text()).toContain('Tenho 13 anos ou mais')
     expect(wrapper.text()).toContain('Tem menos? Dá pra fazer o curso inteiro sem conta.')
     expect(wrapper.get('button[type="submit"]').text()).toBe('Criar conta')
   })
 
-  it('cria a conta e vai para a Jornada', async () => {
-    const { router, pedidos, aba, campo, enviar } = await montar({
-      cadastro: () => acessoDe(ANA, 201),
-    })
-    await aba('Criar conta').trigger('click')
-    await campo('nome').setValue('Ana')
-    await campo('email').setValue('ana@teste.com')
-    await campo('senha').setValue('o gato comeu')
-    await campo('temIdadeMinima').setValue(true)
-    await enviar()
-    expect(pedidos).toEqual([
-      {
-        endereco: 'cadastro',
-        corpo: {
-          nome: 'Ana',
-          email: 'ana@teste.com',
-          senha: 'o gato comeu',
-          temIdadeMinima: true,
-          continuarConectado: false,
-        },
-      },
-    ])
-    await esperarRota(router, 'jornada')
+  it('/entrar?aba=criar já abre nela: é para lá que um link vencido manda', async () => {
+    const { aba } = await montar({}, '/entrar?aba=criar')
+    expect(aba('Criar conta').attributes('aria-selected')).toBe('true')
   })
 
   it('erro nos campos: cada recado embaixo do seu, e o foco vai para o primeiro', async () => {
-    const { wrapper, aba, campo, enviar } = await montar({
+    const { wrapper, pedidos, aba, campo, enviar } = await montar({
       cadastro: () =>
         recusa(400, 'Confere os campos marcados.', {
-          senha: 'Faltou a senha.',
+          email: 'Faltou o e-mail.',
           temIdadeMinima: 'Precisa ter 13 anos ou mais.',
         }),
     })
     await aba('Criar conta').trigger('click')
     await enviar()
+    expect(pedidos[0]!.corpo).toEqual({ email: '', temIdadeMinima: false })
     const recadoDe = (nome: string) =>
       wrapper.get(`[id="${campo(nome).attributes('aria-describedby')}"]`).text()
-    expect(recadoDe('senha')).toBe('Faltou a senha.')
+    expect(recadoDe('email')).toBe('Faltou o e-mail.')
     expect(recadoDe('temIdadeMinima')).toBe('Precisa ter 13 anos ou mais.')
-    expect(campo('nome').attributes('aria-invalid')).toBeUndefined()
-    expect(document.activeElement).toBe(campo('senha').element)
+    expect(document.activeElement).toBe(campo('email').element)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Confere seu e-mail')
+  })
+
+  it('clicar duas vezes manda um pedido só', async () => {
+    const { wrapper, pedidos, aba } = await montar({
+      cadastro: () => new Promise<Response>(() => {}),
+    })
+    await aba('Criar conta').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('button[type="submit"]').text()).toBe('Mandando o link...')
+    expect(pedidos).toHaveLength(1)
   })
 
   it('trocar de aba mantém o que foi digitado e limpa os erros', async () => {
@@ -167,6 +167,115 @@ describe('EntrarView: aba Criar conta', () => {
     expect(aba('Criar conta').attributes('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(aba('Criar conta').element)
     expect(aba('Entrar').attributes('tabindex')).toBe('-1')
+  })
+})
+
+describe('EntrarView: confere seu e-mail', () => {
+  /** Pede o link com o e-mail da Ana e chega no "Confere seu e-mail". */
+  async function esperar(respostas: Parameters<typeof usarLoginDeMentira>[0] = {}) {
+    const tela = await montar({ cadastro: () => linkPedido(1440), ...respostas })
+    await tela.aba('Criar conta').trigger('click')
+    await tela.campo('email').setValue(' ana@teste.com ')
+    await tela.campo('temIdadeMinima').setValue(true)
+    await tela.enviar()
+    const botao = (texto: string) =>
+      tela.wrapper.findAll('.confere button').find((item) => item.text() === texto)!
+    const recado = () => tela.wrapper.get('.confere [role="status"]').text().replace(/\s+/g, ' ')
+    return { ...tela, botao, recado }
+  }
+
+  it('pediu o link: diz para onde foi e por quanto tempo vale, e não entra em conta nenhuma', async () => {
+    const { wrapper, router, pedidos, recado } = await esperar()
+    expect(pedidos).toEqual([
+      { endereco: 'cadastro', corpo: { email: 'ana@teste.com', temIdadeMinima: true } },
+    ])
+    expect(recado()).toBe(
+      'Mandamos um link pra ana@teste.com. Clica nele pra terminar a conta. ' +
+        'Ele vale por 24 horas. Olha o spam também.',
+    )
+    expect(wrapper.get('[role="tablist"]').isVisible()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('.confere h2').element)
+    expect(router.currentRoute.value.name).toBe('entrar')
+    expect(useContaStore().usuario).toBeNull()
+    expect(localStorage.getItem(CHAVE_CONTA)).toBeNull()
+  })
+
+  it('mandar de novo: pede outro para o mesmo e-mail e avisa que só o mais novo funciona', async () => {
+    const { pedidos, botao, recado } = await esperar()
+    await botao('Mandar de novo').trigger('click')
+    await flushPromises()
+    expect(pedidos).toHaveLength(2)
+    expect(pedidos[1]).toEqual(pedidos[0])
+    expect(recado()).toContain('Mandamos outro link pra ana@teste.com. Só o mais novo funciona')
+  })
+
+  it('mandar de novo com dois cliques manda um pedido só, e o recado some até a resposta', async () => {
+    let vez = 0
+    const { pedidos, botao, recado } = await esperar({
+      cadastro: () => (++vez === 1 ? linkPedido(1440) : new Promise<Response>(() => {})),
+    })
+    await botao('Mandar de novo').trigger('click')
+    await botao('Mandando...').trigger('click')
+    expect(recado()).toBe('')
+    expect(pedidos).toHaveLength(2)
+  })
+
+  it.each([
+    ['tentativas demais', () => recusa(429, 'Espera 15 minutos.'), 'Espera 15 minutos.'],
+    ['sem internet', semInternet, 'Não deu pra falar com o servidor'],
+  ])(
+    'mandar de novo com %s: mostra o erro, e o link de antes continua valendo',
+    async (_, falha, texto) => {
+      let vez = 0
+      const { wrapper, botao, recado } = await esperar({
+        cadastro: () => (++vez === 1 ? linkPedido(1440) : falha()),
+      })
+      await botao('Mandar de novo').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.confere [role="alert"]').text()).toContain(texto)
+      expect(recado()).toContain('Mandamos um link pra ana@teste.com')
+      expect(botao('Mandar de novo')).toBeDefined()
+    },
+  )
+
+  it('mandar de novo deu certo depois de um erro: o erro some', async () => {
+    let vez = 0
+    const { wrapper, botao, recado } = await esperar({
+      cadastro: () => (++vez === 2 ? semInternet() : linkPedido(1440)),
+    })
+    for (let i = 0; i < 2; i++) {
+      await botao('Mandar de novo').trigger('click')
+      await flushPromises()
+    }
+    expect(wrapper.find('.confere [role="alert"]').exists()).toBe(false)
+    expect(recado()).toContain('Mandamos outro link')
+  })
+
+  it('errei o e-mail: volta para o formulário, com o e-mail lá e o foco nele', async () => {
+    const { wrapper, aba, campo, botao } = await esperar()
+    await botao('Errei o e-mail').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.confere').exists()).toBe(false)
+    expect(aba('Criar conta').attributes('aria-selected')).toBe('true')
+    expect(campo('email').element.value).toBe('ana@teste.com')
+    expect(campo('temIdadeMinima').element.checked).toBe(true)
+    expect(document.activeElement).toBe(campo('email').element)
+  })
+
+  it('terminou pelo celular: vai para a aba Entrar, com o e-mail lá e o foco na senha', async () => {
+    const { aba, campo, botao } = await esperar()
+    await botao('entrar').trigger('click')
+    await flushPromises()
+    expect(aba('Entrar').attributes('aria-selected')).toBe('true')
+    expect(campo('email').element.value).toBe('ana@teste.com')
+    expect(document.activeElement).toBe(campo('senha').element)
+  })
+
+  it('terminou a conta em outra aba deste navegador: esta vai junto para a Jornada', async () => {
+    const { router } = await esperar({ refresh: () => acessoDe(ANA) })
+    localStorage.setItem(CHAVE_CONTA, 'sim')
+    window.dispatchEvent(new StorageEvent('storage', { key: CHAVE_CONTA }))
+    await esperarRota(router, 'jornada')
   })
 })
 

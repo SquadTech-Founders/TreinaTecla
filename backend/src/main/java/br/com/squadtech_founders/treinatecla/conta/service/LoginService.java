@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
 import br.com.squadtech_founders.treinatecla.conta.config.LoginPropriedades;
-import br.com.squadtech_founders.treinatecla.conta.dto.PedidoCadastroDto;
 import br.com.squadtech_founders.treinatecla.conta.dto.PedidoLoginDto;
 import br.com.squadtech_founders.treinatecla.conta.entity.LoginAberto;
 import br.com.squadtech_founders.treinatecla.conta.entity.Usuario;
@@ -22,7 +21,8 @@ import br.com.squadtech_founders.treinatecla.conta.repository.LoginAbertoReposit
 import br.com.squadtech_founders.treinatecla.conta.repository.UsuarioRepository;
 
 /**
- * Entrar, continuar conectado e sair. A troca de senha fica no SenhaService.
+ * Entrar, continuar conectado e sair. Criar a conta fica no CadastroService, e a
+ * troca de senha, no SenhaService.
  *
  * São duas chaves, como num prédio:
  * - o TOKEN é o crachá do dia: vai em cada pedido e vence em minutos;
@@ -38,8 +38,6 @@ public class LoginService {
 
 	private final LoginAbertoRepository logins;
 
-	private final ContaService contaService;
-
 	private final PasswordEncoder codificador;
 
 	private final GeradorDeToken geradorDeToken;
@@ -53,28 +51,16 @@ public class LoginService {
 	/** Hash de uma senha que não existe. Ver {@link #entrar}. */
 	private final String hashDeMentira;
 
-	public LoginService(UsuarioRepository usuarios, LoginAbertoRepository logins, ContaService contaService,
-			PasswordEncoder codificador, GeradorDeToken geradorDeToken, LimiteDeTentativas limite,
-			LoginPropriedades propriedades, Clock relogio) {
+	public LoginService(UsuarioRepository usuarios, LoginAbertoRepository logins, PasswordEncoder codificador,
+			GeradorDeToken geradorDeToken, LimiteDeTentativas limite, LoginPropriedades propriedades, Clock relogio) {
 		this.usuarios = usuarios;
 		this.logins = logins;
-		this.contaService = contaService;
 		this.codificador = codificador;
 		this.geradorDeToken = geradorDeToken;
 		this.limite = limite;
 		this.propriedades = propriedades;
 		this.relogio = relogio;
 		this.hashDeMentira = codificador.encode(CodigoSecreto.sortear());
-	}
-
-	/** Cria a conta e já entra nela. */
-	public LoginFeito cadastrar(PedidoCadastroDto pedido, String ip) {
-		// Senha fraca não gasta tentativa: a pessoa só está escolhendo a senha
-		RegrasDaSenha.problema(pedido.senha(), pedido.nome(), pedido.email()).ifPresent(problema -> {
-			throw PedidoRecusadoException.campo("senha", problema);
-		});
-		limite.contar("cadastro|" + ip, propriedades.cadastrosPorIp());
-		return abrir(contaService.criar(pedido), pedido.continuarConectado());
 	}
 
 	/**
@@ -184,7 +170,8 @@ public class LoginService {
 		logins.encerrar(CodigoSecreto.hashDe(codigo));
 	}
 
-	private LoginFeito abrir(Usuario usuario, boolean continuarConectado) {
+	/** Abre um login. Quem chama já conferiu quem é a pessoa: pela senha ou pelo link do e-mail. */
+	LoginFeito abrir(Usuario usuario, boolean continuarConectado) {
 		LocalDateTime agora = LocalDateTime.now(relogio);
 		logins.apagarVencidos(usuario.getId(), agora);
 
