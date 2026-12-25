@@ -9,6 +9,7 @@ import { nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { ErroDaConta, type CampoDaConta } from '@/api/conta'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CampoTexto from '@/components/base/CampoTexto.vue'
+import RecadoErro from '@/components/base/RecadoErro.vue'
 import { useContaStore } from '@/stores/conta'
 
 const props = defineProps<{ modo: 'entrar' | 'criar' }>()
@@ -150,7 +151,7 @@ async function enviar() {
       </div>
     </div>
 
-    <p v-if="erroGeral" class="erro-geral" role="alert">{{ erroGeral }}</p>
+    <RecadoErro v-if="erroGeral">{{ erroGeral }}</RecadoErro>
 
     <BotaoAcao type="submit" grande :aria-busy="enviando">
       <template v-if="modo === 'criar'">{{ enviando ? TEXTOS.criando : TEXTOS.criar }}</template>
@@ -195,15 +196,5 @@ async function enviar() {
 .marcar p.erro {
   color: var(--erro);
   font-size: 13px;
-}
-
-.erro-geral {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--erro);
-  border-radius: var(--raio-m);
-  background: var(--erro-fundo);
-  font-size: 14px;
-  line-height: 1.5;
 }
 </style>

@@ -1,10 +1,11 @@
 # ===========================================================================
-# docker-compose.yml — banco de dados de DESENVOLVIMENTO do TreinaTecla
+# docker-compose.yml — banco de dados e e-mail de DESENVOLVIMENTO do TreinaTecla
 # ---------------------------------------------------------------------------
-# Sobe um MySQL 8.4 LTS num container, sem instalar MySQL no Windows.
+# Sobe dois containers, sem instalar nada no Windows: um MySQL 8.4 LTS e o
+# Mailpit, uma caixa de entrada de mentira (http://localhost:8025).
 # Rode os comandos na raiz do repositório (a pasta deste arquivo):
 #
-#   docker compose up -d --wait   liga o banco e espera ele ficar pronto
+#   docker compose up -d --wait   liga os dois e espera ficarem prontos
 #   docker compose ps             mostra se está rodando ("healthy" = pronto)
 #   docker compose stop           desliga (os dados continuam guardados)
 #   docker compose down -v        APAGA o banco inteiro (o volume vai junto)
@@ -58,6 +59,16 @@ services:
       timeout: 5s
       retries: 20
       start_period: 30s
+
+  # E-mail (H33). O Mailpit recebe todo e-mail que a API manda e mostra em
+  # http://localhost:8025. Nada chega na caixa de entrada de ninguém: dá para testar com
+  # qualquer endereço, até inventado. Desligou o container, os e-mails somem.
+  mailpit:
+    # Linha 1.35, sempre na última correção. A imagem já vem com o próprio healthcheck.
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:1025:1025"   # por onde a API manda (SMTP)
+      - "127.0.0.1:8025:8025"   # a caixa de entrada, no navegador
 
 volumes:
   mysql-dados:

@@ -1,14 +1,8 @@
 package br.com.squadtech_founders.treinatecla.conta.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -28,7 +22,7 @@ import br.com.squadtech_founders.treinatecla.conta.repository.LoginAbertoReposit
 import br.com.squadtech_founders.treinatecla.conta.repository.UsuarioRepository;
 
 /**
- * Entrar, continuar conectado e sair.
+ * Entrar, continuar conectado e sair. A troca de senha fica no SenhaService.
  *
  * São duas chaves, como num prédio:
  * - o TOKEN é o crachá do dia: vai em cada pedido e vence em minutos;
@@ -56,8 +50,6 @@ public class LoginService {
 
 	private final Clock relogio;
 
-	private final SecureRandom sorteio = new SecureRandom();
-
 	/** Hash de uma senha que não existe. Ver {@link #entrar}. */
 	private final String hashDeMentira;
 
@@ -72,7 +64,7 @@ public class LoginService {
 		this.limite = limite;
 		this.propriedades = propriedades;
 		this.relogio = relogio;
-		this.hashDeMentira = codificador.encode(sortearCodigo());
+		this.hashDeMentira = codificador.encode(CodigoSecreto.sortear());
 	}
 
 	/** Cria a conta e já entra nela. */
@@ -96,7 +88,7 @@ public class LoginService {
 	 * com o banco enquanto o bcrypt trabalha.
 	 */
 	public LoginFeito entrar(PedidoLoginDto pedido, String ip) {
-		String chaveContaEIp = "login|" + ip + "|" + pedido.email();
+		String chaveContaEIp = chaveContaEIp(pedido.email(), ip);
 		String chaveConta = "login|" + pedido.email();
 		String chaveIp = "login|" + ip;
 		// Do mais específico para o mais geral: quem errou a própria senha trava só
@@ -109,13 +101,46 @@ public class LoginService {
 		String hash = usuario.map(Usuario::getSenhaHash).orElse(hashDeMentira);
 		boolean senhaCerta = codificador.matches(pedido.senha(), hash);
 		if (usuario.isEmpty() || !senhaCerta) {
-			throw PedidoRecusadoException.com(HttpStatus.UNAUTHORIZED, "E-mail ou senha não batem.");
+			throw senhaNaoBate();
 		}
 
+		LoginFeito feito = abrir(usuario.get(), pedido.continuarConectado());
+		if (!aSenhaAindaEEssa(usuario.get(), hash)) {
+			sair(feito.codigo());
+			throw senhaNaoBate();
+		}
 		limite.zerar(chaveContaEIp);
 		limite.devolver(chaveConta);
 		limite.devolver(chaveIp);
-		return abrir(usuario.get(), pedido.continuarConectado());
+		return feito;
+	}
+
+	/**
+	 * A senha pode ser trocada enquanto a antiga era conferida, e a troca derruba
+	 * só os logins que já existiam. Olhando de novo DEPOIS de abrir, não sobra
+	 * brecha: ou a troca veio antes, e este login cai aqui, ou vem depois, e cai
+	 * junto com os outros.
+	 */
+	private boolean aSenhaAindaEEssa(Usuario usuario, String hash) {
+		return usuarios.findById(usuario.getId()).map(Usuario::getSenhaHash).filter(hash::equals).isPresent();
+	}
+
+	private static PedidoRecusadoException senhaNaoBate() {
+		return PedidoRecusadoException.com(HttpStatus.UNAUTHORIZED, "E-mail ou senha não batem.");
+	}
+
+	/**
+	 * Acabou de criar a senha nova pelo link do e-mail: entra direto. Também esquece
+	 * os erros de antes, porque quem esqueceu a senha costuma ter errado várias
+	 * vezes, e ficaria travado no próximo login.
+	 */
+	public LoginFeito entrarDepoisDaTroca(Usuario usuario, String ip) {
+		limite.zerar(chaveContaEIp(usuario.getEmail(), ip));
+		return abrir(usuario, false);
+	}
+
+	private static String chaveContaEIp(String email, String ip) {
+		return "login|" + ip + "|" + email;
 	}
 
 	/**
@@ -128,9 +153,9 @@ public class LoginService {
 	@Transactional
 	public Optional<LoginFeito> renovar(String codigo) {
 		LocalDateTime agora = LocalDateTime.now(relogio);
-		String hash = hashDo(codigo);
-		String codigoNovo = sortearCodigo();
-		String hashNovo = hashDo(codigoNovo);
+		String hash = CodigoSecreto.hashDe(codigo);
+		String codigoNovo = CodigoSecreto.sortear();
+		String hashNovo = CodigoSecreto.hashDe(codigoNovo);
 
 		if (logins.trocarCodigo(hash, hashNovo, agora) == 1) {
 			LoginAberto login = logins.findByCodigoHash(hashNovo).orElseThrow();
@@ -156,7 +181,7 @@ public class LoginService {
 
 	/** Encerra o login deste navegador. Os outros computadores continuam conectados. */
 	public void sair(String codigo) {
-		logins.encerrar(hashDo(codigo));
+		logins.encerrar(CodigoSecreto.hashDe(codigo));
 	}
 
 	private LoginFeito abrir(Usuario usuario, boolean continuarConectado) {
@@ -164,9 +189,9 @@ public class LoginService {
 		logins.apagarVencidos(usuario.getId(), agora);
 
 		Duration validade = continuarConectado ? propriedades.validadeConectado() : propriedades.validadeSemConectar();
-		String codigo = sortearCodigo();
+		String codigo = CodigoSecreto.sortear();
 		LoginAberto login = logins.save(
-				new LoginAberto(usuario, hashDo(codigo), agora, agora.plus(validade), continuarConectado));
+				new LoginAberto(usuario, CodigoSecreto.hashDe(codigo), agora, agora.plus(validade), continuarConectado));
 		return feito(login, codigo, agora);
 	}
 
@@ -174,27 +199,6 @@ public class LoginService {
 		// Os 30 dias contam a partir da senha: renovar não estica o prazo
 		Duration guardarPor = login.isContinuarConectado() ? Duration.between(agora, login.getExpiraEm()) : null;
 		return new LoginFeito(geradorDeToken.acessoPara(login.getUsuario()), codigo, guardarPor);
-	}
-
-	/** 32 bytes sorteados (256 bits): impossível de adivinhar. */
-	private String sortearCodigo() {
-		byte[] bytes = new byte[32];
-		sorteio.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-	}
-
-	/**
-	 * SHA-256, e não bcrypt: o bcrypt é lento para proteger senha, que gente
-	 * escolhe mal. O código já é um sorteio enorme, então não há o que adivinhar.
-	 */
-	private static String hashDo(String codigo) {
-		try {
-			byte[] resumo = MessageDigest.getInstance("SHA-256").digest(codigo.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(resumo);
-		}
-		catch (NoSuchAlgorithmException erro) {
-			throw new IllegalStateException("Todo Java tem o SHA-256", erro);
-		}
 	}
 
 }

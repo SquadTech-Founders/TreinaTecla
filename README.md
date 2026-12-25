@@ -21,7 +21,8 @@ de resultado).
 teste, até fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste), a
 **H14** (avanço de módulo: X testes em Y dias diferentes), a **H15** (revisões espaçadas e
 manutenção) e a **H16** (recuperação depois de reprovar).
-**M3 — Contas:** em andamento, com a **H18** (cadastro e login).
+**M3 — Contas:** em andamento, com a **H18** (cadastro e login) e a **H33** ("Esqueci minha senha", com
+link por e-mail).
 
 ---
 
@@ -45,7 +46,7 @@ TreinaTecla/
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
-│     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta)
+│     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o cartão da senha nova)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
 │     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, quem está logado, o tema, o layout do teclado e a posição das mãos
@@ -53,12 +54,13 @@ TreinaTecla/
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/
 │  │  ├─ curso/         Módulo "curso": catálogo de módulos e vocabulário
 │  │  ├─ conta/         Módulo "conta": cadastro, login, senha e quem está conectado
-│  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço e o formato dos erros
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, R__vocabulario gerada)
+│  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros e o envio de e-mail
+│  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
-├─ docker-compose.yml   Banco MySQL 8.4 de desenvolvimento, rodando no Docker
+├─ docker-compose.yml   Banco MySQL 8.4 e caixa de e-mail (Mailpit) de desenvolvimento, rodando no Docker
 ├─ .editorconfig        Mesmo estilo de arquivo em qualquer editor
 ├─ .gitattributes       Fins de linha (LF) e binários
 └─ .gitignore           O que nunca vai para o repositório
@@ -686,7 +688,7 @@ entrar ──► confere a senha ──► token (no corpo) + código (no cookie
   15 minutos. Há um limite mais folgado por rede e outro por e-mail.
 - **Não entrega quem tem conta:** no login, senha errada e e-mail sem conta recebem a mesma resposta,
   no mesmo tempo. No cadastro, a frase é neutra, mas quem insistir ainda consegue deduzir: esconder
-  de vez exige confirmar por e-mail, que chega com a H33.
+  de vez exige confirmar por e-mail, que chega com a H33b.
 - **Senha óbvia não passa:** mínimo de 8 caracteres, e nada de `Senha@123`, `flamengo10`, fileira do
   teclado ou o próprio nome. Não exige maiúscula nem símbolo: frase é melhor.
 - **Tudo fechado, menos uma lista:** endereço novo já nasce pedindo login. O `PortasFechadasTests`
@@ -740,6 +742,67 @@ Com o banco, o backend e o frontend de pé:
    # Sem o token: 401
    curl.exe -s -i http://localhost:8080/api/me
    ```
+
+### Esqueci minha senha (`/esqueci-senha` e `/nova-senha`)
+
+```
+Recuperar senha ──► digita o e-mail ──► chega um link ──► cria a senha nova ──► já entra
+                                         (30 minutos,      (os outros computadores
+                                          uma vez só)       saem da conta)
+```
+
+Quem abre o link prova que lê aquele e-mail. Por isso, o código que vai nele é tratado como uma senha:
+
+- **Sorteado e guardado só como hash:** 256 bits de sorteio, e na tabela `pedido_senha` fica só o SHA-256.
+- **Vale 30 minutos, uma vez só, e só o último:** a tabela tem uma linha por conta. Pedir outro link
+  troca a linha, e usar o link apaga.
+- **Ninguém descobre quem tem conta:** a resposta é a mesma com ou sem conta. E no mesmo tempo, porque
+  procurar a conta e mandar o e-mail acontecem numa fila, depois de a resposta sair.
+- **O código não fica em log:** no link, ele vem depois do `#`, a parte do endereço que o navegador não
+  manda para servidor nenhum. Para a API, ele vai no corpo de um POST.
+- **O link nunca sai do pedido:** o começo dele vem do `application.properties`
+  (`treinatecla.email.endereco-do-app`). Se viesse do cabeçalho `Host`, quem ataca mandaria a pessoa
+  para um site falso.
+- **Trocar a senha derruba todos os logins** e manda um segundo e-mail avisando. O token que já estava
+  com alguém ainda abre a API por até 15 minutos, porque um JWT entregue não tem como ser cancelado.
+- **Limite de pedidos:** 5 por e-mail e 30 por rede, a cada 15 minutos, para ninguém encher a caixa de
+  entrada de outra pessoa.
+
+**O e-mail** sai em HTML (claro e escuro) e em texto puro. A versão escura aparece quando o aparelho está
+no modo escuro e o programa de e-mail entende isso (o Apple Mail, por exemplo). O Gmail não entende: nele
+vale a clara, e no celular ele mesmo pode escurecer as cores. O desenho está em
+`backend/src/main/resources/email/modelo.html`, que abre direto no navegador.
+
+**Para onde o e-mail vai:** no desenvolvimento, para o **Mailpit** (http://localhost:8025), uma caixa de
+entrada de mentira que sobe junto com o banco. Nada chega no Gmail de ninguém. Em produção (H31), o
+serviço de verdade entra por variável de ambiente (`SPRING_MAIL_HOST` e companhia), sem mudar código.
+
+Os números ficam no `application.properties` (`treinatecla.senha.*`).
+
+| Arquivo | O que faz |
+|---|---|
+| `conta/service/SenhaService.java` | Pedir, conferir e trocar |
+| `conta/service/EmailsDaConta.java` | O texto dos e-mails |
+| `conta/service/CodigoSecreto.java` | Sorteia o código e calcula o hash. O login usa também |
+| `compartilhado/email/ModeloDeEmail.java` | Põe o texto dentro do desenho |
+| `compartilhado/email/EnviadorDeEmail.java` | Entrega para o servidor de e-mail |
+| `frontend/src/views/EsqueciSenhaView.vue` | Pedir o link |
+| `frontend/src/views/NovaSenhaView.vue` | A tela que abre pelo link |
+
+#### Conferir à mão (critério da H33)
+
+Com o banco, o Mailpit, o backend e o frontend de pé, e uma conta criada (H18):
+
+1. Entre na conta numa **janela anônima** e deixe aberta: ela faz o papel do outro computador.
+2. Na janela normal, abra http://localhost:5173/entrar e clique em **Recuperar senha**. Digite o e-mail da
+   conta e clique em **Mandar o link**.
+3. Abra http://localhost:8025: o e-mail está lá. Para ver a versão escura, ponha o Windows no modo escuro.
+4. Clique em **Criar senha nova** no e-mail. Digite duas senhas diferentes: a tela avisa. Tente
+   `flamengo10`: não passa. Crie uma de verdade: você cai na Jornada, já logado.
+5. Recarregue a janela anônima: ela saiu da conta.
+6. No Mailpit chegou o segundo e-mail, "Sua senha do TreinaTecla mudou".
+7. Clique de novo no link do primeiro e-mail: "Esse link não vale mais".
+8. Peça o link para um e-mail que não tem conta: a tela diz a mesma coisa, e nada chega no Mailpit.
 
 ### Vocabulário (`ferramentas/vocabulario/`)
 
@@ -800,7 +863,8 @@ importar.py ──► R__vocabulario.sql ──► Flyway ──► tabela palav
 | Spring Boot | 4.2.0 | Escolhe as versões de Flyway (12.11), Hibernate (7.4), driver do MySQL e Testcontainers (2.0) |
 | Maven | via Maven Wrapper | Não precisa instalar: o `mvnw` baixa a versão certa |
 | MySQL | 8.4 LTS | Imagem `mysql:8.4` no Docker (sempre a última correção da linha 8.4) |
-| Docker Desktop | atual | Obrigatório para o banco e para os testes do backend |
+| Mailpit | 1.35 | Imagem `axllent/mailpit:v1.35` no Docker: a caixa de entrada de mentira do desenvolvimento (H33) |
+| Docker Desktop | atual | Obrigatório para o banco, o Mailpit e os testes do backend |
 | Python | 3.12 ou mais novo | **Só para o importador de vocabulário** (`ferramentas/`). O app não usa Python |
 | wordfreq / spylls | 3.1.1 / 0.1.7 | Travados no `ferramentas/vocabulario/requirements.txt` (H10) |
 | CI (GitHub Actions) | Ubuntu 26.04 | Com Node 24, Java 21 (Temurin) e Python 3.13. Definido em `.github/workflows/ci.yml` |
@@ -827,7 +891,7 @@ docker --version   # se der erro, o Docker Desktop não está instalado ou abert
 São três partes: banco, backend e frontend. Use um terminal para cada uma
 das duas últimas.
 
-### 1. Banco de dados (MySQL 8.4 no Docker)
+### 1. Banco de dados e e-mail (MySQL 8.4 e Mailpit no Docker)
 
 Na **raiz** do repositório:
 
@@ -836,8 +900,9 @@ docker compose up -d --wait
 ```
 
 - `-d` deixa o banco rodando em segundo plano (o terminal fica livre).
-- `--wait` só devolve o terminal quando o banco está pronto para conexões.
-- Na primeira vez demora mais: o Docker baixa a imagem do MySQL.
+- `--wait` só devolve o terminal quando o banco e o Mailpit estão prontos.
+- Na primeira vez demora mais: o Docker baixa as imagens.
+- Os e-mails que a API manda aparecem em http://localhost:8025.
 
 O banco continua ligado até você desligar o Docker Desktop ou rodar
 `docker compose stop`. Não precisa repetir o comando toda hora.
@@ -856,11 +921,12 @@ algo como:
 Migrating schema `treinatecla` to version "1 - estrutura"
 Migrating schema `treinatecla` to version "2 - dados iniciais"
 Migrating schema `treinatecla` to version "3 - contas"
+Migrating schema `treinatecla` to version "4 - pedido senha"
 Migrating schema `treinatecla` with repeatable migration "vocabulario"
-Successfully applied 4 migrations to schema `treinatecla`, now at version v3
+Successfully applied 5 migrations to schema `treinatecla`, now at version v4
 ```
 
-O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v3") e
+O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v4") e
 roda de novo só quando o arquivo muda. Nas próximas vezes aparece
 `Schema `treinatecla` is up to date. No migration necessary.`
 
@@ -942,6 +1008,9 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 | `POST /api/auth/login` | Entra: `200` com o token, e o cookie |
 | `POST /api/auth/refresh` | Outro token, usando o cookie; `401` se precisa da senha de novo |
 | `POST /api/auth/logout` | Sai deste navegador: `204` |
+| `POST /api/auth/senha/pedir` | Manda o link por e-mail, se houver conta: `202` sempre, com `validadeEmMinutos` (H33) |
+| `POST /api/auth/senha/conferir` | O link ainda vale? `200` com o e-mail da conta, ou `400` no campo `codigo` |
+| `POST /api/auth/senha/trocar` | Troca a senha e entra: a mesma resposta do login |
 | `GET /api/me` | Nome e e-mail de quem está logado. **Pede o token** |
 
 Os dois primeiros e os de `/api/auth` abrem sem login. Todo o resto responde `401` sem o token.
@@ -971,6 +1040,9 @@ A resposta do cadastro, do login e da renovação:
 ```
 
 O código de renovação nunca aparece no JSON: ele vai no cookie `treinatecla_login`.
+
+Os três de `/api/auth/senha` recebem, nesta ordem: `{"email": "..."}`, `{"codigo": "..."}` e
+`{"codigo": "...", "senha": "..."}`. O `codigo` é o que vem no link, depois de `#codigo=`.
 
 ### Erros
 
@@ -1082,8 +1154,8 @@ Comandos úteis (na raiz do repositório):
 
 ```powershell
 docker compose ps        # está rodando? "healthy" = pronto
-docker compose logs -f   # log do MySQL (Ctrl + C para sair)
-docker compose stop      # desliga o banco (os dados continuam no volume)
+docker compose logs -f   # log do MySQL e do Mailpit (Ctrl + C para sair)
+docker compose stop      # desliga os dois (os dados do banco continuam no volume)
 docker compose down -v   # APAGA o banco inteiro; o Flyway recria tudo na próxima subida da API
 
 # Terminal do MySQL dentro do container (pede a senha: treinatecla)
@@ -1092,7 +1164,7 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V4__descricao.sql`).
+`backend/src/main/resources/db/migration` com a próxima versão (`V5__descricao.sql`).
 A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
 quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
 importador.
@@ -1117,6 +1189,7 @@ npx vitest run src/motor   # só os testes do motor
 npx vitest run treino      # só os testes da área e da tela de treino
 npx vitest run progresso   # só os testes do progresso salvo
 npx vitest run conta       # só os testes da conta
+npx vitest run Senha       # só os testes das telas de "Esqueci minha senha"
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
@@ -1125,7 +1198,7 @@ npm run lint       # Oxlint + ESLint
 
 # Só uma classe de teste (estes nem precisam do Docker)
 .\mvnw.cmd test "-Dtest=EtapaMapperTests"
-.\mvnw.cmd test "-Dtest=RegrasDaSenhaTests,LimiteDeTentativasTests"
+.\mvnw.cmd test "-Dtest=RegrasDaSenhaTests,SenhaServiceTests,EmailsDaContaTests"
 
 # Igual ao CI: testes + o .jar
 .\mvnw.cmd verify
@@ -1139,12 +1212,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V3 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V4 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: criar conta, entrar, renovar e sair; só hash no banco; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; dois cadastros e duas abas no mesmo instante; código roubado derruba o login |
+| Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos |
+| Backend | `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
 | Backend | `TratadorDeErrosTests` | Erro inesperado não vaza detalhe do servidor; sem banco |
-| Backend | `RegrasDaSenhaTests`, `LimiteDeTentativasTests`, `LoginServiceTests` | Que senha serve; a contagem das tentativas, até com mil juntas; quem não tem conta também passa pela conferência da senha; sem banco |
+| Backend | `RegrasDaSenhaTests`, `LimiteDeTentativasTests`, `LoginServiceTests` | Que senha serve; a contagem das tentativas, até com mil juntas; quem não tem conta também passa pela conferência da senha; senha trocada no meio de um login; sem banco |
 | Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
 | Backend | `VocabularioRegrasTests` | Critério da H10, sobre as ~26 mil palavras: máscara de cada uma recalculada do zero em Java, RN01 módulo por módulo (conta de bits no MySQL = conferência letra por letra), nenhuma palavra da lista de bloqueio no banco, origem registrada |
@@ -1158,6 +1233,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador |
+| Conta | `EsqueciSenhaView.spec.ts`, `NovaSenhaView.spec.ts` | Pedir o link sem dizer quem tem conta, mandar de novo; conferir o link ao abrir, senhas diferentes, senha fraca, link vencido no meio do caminho, API fora do ar |
 | Conta | `MenuConta.spec.ts`, `CampoTexto.spec.ts` | O círculo no lugar do "Entrar", o menu com o teclado e com o mouse, sair sem internet; rótulo, dica e erro ligados ao campo |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
@@ -1201,7 +1277,8 @@ confere no `GET /api/etapas`.
 Os testes do backend **não usam o banco do docker-compose**. Cada execução
 sobe um MySQL 8.4 descartável com o **Testcontainers**, roda as migrações nele,
 confere o resultado e joga o container fora. Por isso o seu banco de
-desenvolvimento nunca é afetado pelos testes. Na primeira vez demora mais
+desenvolvimento nunca é afetado pelos testes. Os e-mails dos testes também não vão para o Mailpit:
+caem na `CaixaDeEntrada`, uma classe dos testes que só guarda. Na primeira vez demora mais
 (download da imagem).
 
 ## Branch, PR e CI
@@ -1294,15 +1371,16 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V4__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V5__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
-| `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
+| `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta que aparece na mensagem: 3307 (banco), 1025 ou 8025 (Mailpit). Feche o programa, ou troque a porta no `docker-compose.yml` e, se for a 3307 ou a 1025, **também** no `application.properties`. |
 | Comentários do Java com acento ou cedilha quebrados no IntelliJ (`Ã§` no lugar de `ç`) | O IntelliJ está lendo os arquivos como `windows-1252`, mas eles são UTF-8. Ajuste o **File Encodings** (veja [Pelo IntelliJ](#pelo-intellij)). Se algum arquivo continuar quebrado, clique na codificação no canto de baixo, à direita, escolha `UTF-8` e depois **Reload**. Nunca clique em **Convert**: ele grava o arquivo com os caracteres estragados. Depois, rode `git status`: se aparecer algum `.java` alterado sem você ter mexido, desfaça com `git restore <arquivo>`. |
 | Entrei na conta, mas ao recarregar a página ela saiu | O cookie do login só viaja em HTTPS ou no `localhost`. Abriu o app pelo IP da rede (`http://192.168...`)? O navegador não guarda o cookie. Use http://localhost:5173, no Chrome, no Edge ou no Firefox. |
 | "Muitas tentativas seguidas" ao entrar | Foram 5 erros em 15 minutos. Espere, ou, no desenvolvimento, reinicie o backend: a contagem fica na memória. |
-| Esqueci a senha da conta de teste | O "Esqueci minha senha" chega na H33. Até lá, apague a conta no banco (`DELETE FROM usuario WHERE email = '...';`) e crie de novo. |
+| Esqueci a senha da conta de teste | Use o **Recuperar senha** da tela Entrar. O e-mail cai no Mailpit (http://localhost:8025), até de um endereço inventado. |
+| Pedi o link da senha e o e-mail não chegou | No desenvolvimento, ele nunca chega no seu e-mail de verdade: veja no Mailpit, http://localhost:8025. Não está lá? Ou aquele e-mail não tem conta (a tela não conta isso, de propósito), ou o Mailpit está desligado: o log do backend mostra `O e-mail da senha não saiu`. Rode `docker compose up -d --wait` na raiz e peça de novo. |
 | O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com a conta (H19), ele vai para o servidor. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |

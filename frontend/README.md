@@ -26,15 +26,15 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada, em qual o aluno treina e o módulo pedido no endereço), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números ao vivo e os do teste, cada um com a meta), `recuperacao.ts` (o nome da recuperação e onde cada parte acaba), `dias.ts` (o que a tela diz nos módulos que pedem dias diferentes), `revisao.ts` (os carimbos e a data das revisões) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
-| `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`), `vocabulario.ts` (`GET /api/vocabulario`) e `conta.ts` (cadastro e login, em `/api/auth`) |
-| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CampoTexto` (rótulo, campo, dica e erro), `CarimbosDias` (os dias que o módulo pede e os degraus da escada de revisões) |
+| `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`), `vocabulario.ts` (`GET /api/vocabulario`) e `conta.ts` (cadastro, login e "Esqueci minha senha", em `/api/auth`) |
+| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CampoTexto` (rótulo, campo, dica e erro), `RecadoErro` (o erro que não é de um campo só), `CarimbosDias` (os dias que o módulo pede e os degraus da escada de revisões) |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` e `MenuConta` (o círculo de quem está logado) |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino` e `ResumoRodada` |
 | `components/resultado/` | `ResultadoTeste` e `ResultadoRevisao` (com o `resultado.css` em comum), `TeclaPorTecla` (também no fim do treino) e `PerguntaDedo` |
 | `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
 | `components/jornada/` | `CartaoModulo`: um módulo na Jornada. `CartaoRevisao`: a escada de revisões, no topo |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
-| `components/conta/` | `FormularioConta`: entrar e criar conta |
+| `components/conta/` | `FormularioConta`: entrar e criar conta. `CartaoSenha`: a moldura das duas telas de "Esqueci minha senha" |
 | `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
 | `components/` | `AvisoApi`: o aviso de API fora do ar |
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo), `useCurso` (busca os módulos e o vocabulário), `useProximoPasso` (o que vem depois de um treino ou de uma recuperação) e `useAgora` (a hora, atualizada quando a pessoa volta para a aba) |
@@ -51,6 +51,8 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 |---|---|---|
 | `/` | Página inicial | público, com "Entrar" |
 | `/entrar` | Entrar ou criar conta; quem já está logado vai para a Jornada | público |
+| `/esqueci-senha` | Esqueci minha senha: pedir o link por e-mail | público |
+| `/nova-senha` | Criar a senha nova. Abre pelo link do e-mail, com o código depois do `#` | público |
 | `/checar-teclado` | Checagem do teclado ABNT2 (passo 1 do onboarding) | público, com "Passo 1 de 2" |
 | `/papo-reto` | Papo reto antes de começar: a curva de adaptação (passo 2) | público, com "Passo 2 de 2" |
 | `/sem-teclado` | Aviso "Opa, cadê o teclado?" (no celular, no lugar da checagem e do treino) | público |

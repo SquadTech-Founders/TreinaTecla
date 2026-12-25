@@ -38,7 +38,7 @@ public class AutenticacaoController {
 			HttpServletRequest http) {
 		LoginFeito feito = loginService.cadastrar(pedido, http.getRemoteAddr());
 		encerrarAntigo(codigoAntigo);
-		return resposta(HttpStatus.CREATED, feito);
+		return CookieDoLogin.resposta(HttpStatus.CREATED, feito);
 	}
 
 	/** POST /api/auth/login → 200 com o token, ou 401. */
@@ -48,7 +48,7 @@ public class AutenticacaoController {
 			HttpServletRequest http) {
 		LoginFeito feito = loginService.entrar(pedido, http.getRemoteAddr());
 		encerrarAntigo(codigoAntigo);
-		return resposta(HttpStatus.OK, feito);
+		return CookieDoLogin.resposta(HttpStatus.OK, feito);
 	}
 
 	/** POST /api/auth/refresh → 200 com outro token, ou 401 se precisa entrar de novo. */
@@ -59,7 +59,7 @@ public class AutenticacaoController {
 			return precisaEntrar();
 		}
 		return loginService.renovar(codigo)
-				.map(feito -> resposta(HttpStatus.OK, feito))
+				.map(feito -> CookieDoLogin.resposta(HttpStatus.OK, feito))
 				.orElseGet(AutenticacaoController::precisaEntrar);
 	}
 
@@ -77,14 +77,6 @@ public class AutenticacaoController {
 		if (codigo != null) {
 			loginService.sair(codigo);
 		}
-	}
-
-	private static ResponseEntity<AcessoDto> resposta(HttpStatus status, LoginFeito feito) {
-		ResponseEntity.BodyBuilder resposta = ResponseEntity.status(status);
-		if (feito.codigo() != null) {
-			resposta.header(HttpHeaders.SET_COOKIE, CookieDoLogin.com(feito.codigo(), feito.guardarPor()).toString());
-		}
-		return resposta.body(feito.acesso());
 	}
 
 	/** 401 sem corpo: não é um erro para mostrar na tela, só "não tem login aberto". */

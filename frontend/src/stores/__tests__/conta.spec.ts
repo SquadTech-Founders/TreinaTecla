@@ -56,6 +56,13 @@ describe('store conta', () => {
     expect(localStorage.getItem(CHAVE_CONTA)).not.toBeNull()
   })
 
+  it('trocar a senha pelo link do e-mail também já entra', async () => {
+    usarLoginDeMentira({ 'senha/trocar': () => acessoDe(ANA) })
+    await store.trocarSenha({ codigo: 'abc', senha: 'o gato comeu' })
+    expect(store.usuario).toEqual(ANA)
+    expect({ ...localStorage }).toEqual({ [CHAVE_CONTA]: 'sim' })
+  })
+
   it('no navegador fica só uma marca: nem senha, nem token, nem e-mail', async () => {
     usarLoginDeMentira({ login: () => acessoDe(ANA) })
     await store.entrar(LOGIN)

@@ -28,6 +28,9 @@ public class SegurancaConfig {
 						// Entrar, criar conta, renovar e sair: quem usa ainda não tem token
 						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
 								"/api/auth/refresh", "/api/auth/logout").permitAll()
+						// Esqueci minha senha: a prova de quem é a pessoa é o código do link do e-mail
+						.requestMatchers(HttpMethod.POST, "/api/auth/senha/pedir", "/api/auth/senha/conferir",
+								"/api/auth/senha/trocar").permitAll()
 						// O curso é aberto: o convidado treina sem conta (DEC-006)
 						.requestMatchers(HttpMethod.GET, "/api/etapas", "/api/vocabulario").permitAll()
 						// "A API está de pé?"

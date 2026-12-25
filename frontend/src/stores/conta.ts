@@ -76,6 +76,11 @@ export const useContaStore = defineStore('conta', () => {
     entrou(await api.cadastrar(pedido))
   }
 
+  /** Criou a senha nova pelo link do e-mail: já entra. */
+  async function trocarSenha(pedido: api.PedidoNovaSenha) {
+    entrou(await api.trocarSenha(pedido))
+  }
+
   /**
    * Só diz que saiu depois que o servidor confirmou. Sem internet, o cookie continuaria
    * valendo, e fingir que saiu seria perigoso num computador compartilhado.
@@ -95,5 +100,5 @@ export const useContaStore = defineStore('conta', () => {
   window.addEventListener('storage', outraAba)
   onScopeDispose(() => window.removeEventListener('storage', outraAba))
 
-  return { usuario, conferindo, continuar, entrar, cadastrar, sair }
+  return { usuario, conferindo, continuar, entrar, cadastrar, trocarSenha, sair }
 })

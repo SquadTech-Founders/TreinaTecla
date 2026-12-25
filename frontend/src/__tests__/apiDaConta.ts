@@ -17,7 +17,12 @@ export function recusa(status: number, detail: string, campos?: Record<string, s
   return new Response(JSON.stringify({ title: 'Erro', status, detail, campos }), { status })
 }
 
-type Endereco = 'cadastro' | 'login' | 'refresh' | 'logout'
+/** O link do e-mail venceu, já foi usado ou é inventado. */
+export const linkNaoVale = () =>
+  recusa(400, 'Confere os campos marcados.', { codigo: 'Ele dura 30 minutos. Pede outro.' })
+
+type Endereco =
+  'cadastro' | 'login' | 'refresh' | 'logout' | 'senha/pedir' | 'senha/conferir' | 'senha/trocar'
 type Resposta = () => Response | Promise<Response>
 
 /** Troca o fetch do navegador. Desfaça com vi.unstubAllGlobals(). */

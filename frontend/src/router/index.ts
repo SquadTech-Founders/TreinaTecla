@@ -35,6 +35,8 @@ const JornadaView = () => import('@/views/JornadaView.vue')
 const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
 const PapoRetoView = () => import('@/views/PapoRetoView.vue')
 const EntrarView = () => import('@/views/EntrarView.vue')
+const EsqueciSenhaView = () => import('@/views/EsqueciSenhaView.vue')
+const NovaSenhaView = () => import('@/views/NovaSenhaView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
 const Modulo0View = () => import('@/views/Modulo0View.vue')
 const AulaView = () => import('@/views/AulaView.vue')
@@ -58,6 +60,19 @@ export const rotas: RouteRecordRaw[] = [
     name: 'entrar',
     component: EntrarView,
     meta: { titulo: 'Entrar', area: 'publica' },
+  },
+  {
+    path: '/esqueci-senha',
+    name: 'esqueci-senha',
+    component: EsqueciSenhaView,
+    meta: { titulo: 'Esqueci minha senha', area: 'publica' },
+  },
+  {
+    // O link do e-mail abre aqui. O backend monta esse endereço (SenhaService): mudou aqui, muda lá
+    path: '/nova-senha',
+    name: 'nova-senha',
+    component: NovaSenhaView,
+    meta: { titulo: 'Criar a senha nova', area: 'publica' },
   },
   {
     path: '/sobre',
