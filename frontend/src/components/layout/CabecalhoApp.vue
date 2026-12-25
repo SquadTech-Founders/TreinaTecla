@@ -6,15 +6,19 @@
 // - telas do app (meta.area = 'app'): logo com "SquadTech Founders" bem pequeno
 //   embaixo do nome (DEC-081), menu principal no topo (DEC-030) e o atalho
 //   para Configurações e perfil.
+// Quem está logado vê o círculo com a inicial dele (MenuConta), em qualquer tela, no lugar
+// do "Entrar" e do atalho.
 // No onboarding (checagem do teclado e papo reto), mostra também "Passo 1 de 2".
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import logoSquadTech from '@/assets/squadtech.png'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { useContaStore } from '@/stores/conta'
 import { useProgressoStore } from '@/stores/progresso'
 import BotaoTema from './BotaoTema.vue'
 import LogoTreinaTecla from './LogoTreinaTecla.vue'
+import MenuConta from './MenuConta.vue'
 
 /** Itens do menu principal, na ordem dos mockups (nome da rota + texto). */
 const MENU = [
@@ -28,6 +32,8 @@ const MENU = [
 const route = useRoute()
 
 const telaDoApp = computed(() => route.meta.area === 'app')
+
+const conta = useContaStore()
 
 /** O passo da rota, só enquanto o onboarding não terminou: refazer a checagem não é passo. */
 const progresso = useProgressoStore()
@@ -67,11 +73,17 @@ const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo
 
     <div class="acoes">
       <BotaoTema />
-      <BotaoAcao v-if="route.name === 'inicio'" :to="{ name: 'entrar' }" variante="contorno">
+      <MenuConta v-if="conta.usuario" :usuario="conta.usuario" />
+      <!-- Enquanto confere quem está logado, nada: senão o "Entrar" piscaria antes do círculo -->
+      <BotaoAcao
+        v-else-if="route.name === 'inicio' && !conta.conferindo"
+        :to="{ name: 'entrar' }"
+        variante="contorno"
+      >
         Entrar
       </BotaoAcao>
       <RouterLink
-        v-if="telaDoApp"
+        v-else-if="telaDoApp"
         :to="{ name: 'configuracoes' }"
         class="perfil"
         aria-label="Configurações e perfil"

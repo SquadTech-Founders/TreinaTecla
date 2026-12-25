@@ -37,6 +37,11 @@ describe('App', () => {
     expect(wrapper.find('nav[aria-label="Menu principal"]').exists()).toBe(true)
   })
 
+  it('em /entrar mostra a tela de entrar ou criar conta', async () => {
+    const { wrapper } = await montarNaRota(App, '/entrar', { stubs })
+    expect(wrapper.get('main h1').text()).toBe('Conta é opcional. Mas é bem útil.')
+  })
+
   it('em /treino sai o cabeçalho do app: a tela traz o dela', async () => {
     localStorage.setItem(CHAVE_TECLADO, 'abnt2')
     const { wrapper } = await montarNaRota(App, '/treino', { stubs })

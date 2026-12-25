@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
 import { salvarProgresso } from '@/__tests__/progresso'
+import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import CabecalhoApp from '../CabecalhoApp.vue'
 
 beforeEach(() => {
   localStorage.clear()
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('CabecalhoApp', () => {
@@ -36,6 +40,19 @@ describe('CabecalhoApp', () => {
     expect(wrapper.find('nav').exists()).toBe(false)
     expect(wrapper.get('a[href="/entrar"]').text()).toBe('Entrar')
     expect(wrapper.get('a[href="/"]').text()).toContain('TreinaTecla')
+  })
+
+  it('enquanto confere quem está logado, o "Entrar" não pisca na tela', async () => {
+    localStorage.setItem(CHAVE_CONTA, 'sim')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => new Promise<Response>(() => {})),
+    )
+    const { wrapper } = await montarNaRota(CabecalhoApp, '/')
+    expect(wrapper.find('a[href="/entrar"]').exists()).toBe(true)
+    void useContaStore().continuar()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('a[href="/entrar"]').exists()).toBe(false)
   })
 
   it('nas outras telas públicas: sem menu e sem "Entrar"', async () => {

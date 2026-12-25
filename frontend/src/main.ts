@@ -7,6 +7,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { useContaStore } from './stores/conta'
 import { useTemaStore } from './stores/tema'
 
 const app = createApp(App)
@@ -17,6 +18,9 @@ app.use(router)
 
 // Liga o tema salvo (ou o padrão) antes de a tela aparecer
 useTemaStore(pinia)
+
+// Quem já tinha entrado continua logado. Não espera a resposta: o app abre na hora
+void useContaStore(pinia).continuar()
 
 // Espera a primeira tela carregar: assim o cabeçalho certo (público, app ou treino)
 // já aparece de cara, sem piscar outro antes

@@ -47,7 +47,7 @@ const TEXTOS = {
   fazer: 'Fazer o Módulo 0',
   icone: '\u{1F4BE}',
   salvo:
-    'Seu progresso fica salvo neste navegador. Limpar os dados do navegador (ou usar janela anônima) apaga ele. Quando a conta chegar, dá pra levar pra outro computador.',
+    'Seu progresso fica salvo neste navegador. Limpar os dados do navegador (ou usar janela anônima) apaga ele. Em breve, dá pra levar ele pra outro computador com a sua conta.',
   bloqueadoTitulo: 'Seu navegador não tá deixando salvar',
   bloqueado:
     'Dá pra treinar, mas o progresso some quando fechar a aba. Confere se ele não tá bloqueando os dados dos sites.',
