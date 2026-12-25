@@ -1,9 +1,9 @@
-// Ajudante dos testes: grava e lê o progresso do convidado no localStorage, no formato
-// de verdade (progresso/formato.ts), como se o aluno já tivesse usado o app antes.
+// Ajudante dos testes: grava e lê o progresso no localStorage, no formato de verdade
+// (progresso/formato.ts), como se o aluno já tivesse usado o app antes.
 import type { Revisao } from '@/motor'
 import { estadoTreinado } from '@/motor/__tests__/dados'
 import {
-  CHAVE_PROGRESSO,
+  chaveDaGaveta,
   lerProgresso,
   progressoVazio,
   type AulaSalva,
@@ -12,22 +12,27 @@ import {
   type SessaoSalva,
 } from '@/progresso/formato'
 
-/** Grava um progresso salvo: o de quem nunca fez nada, com o que mudar por cima. */
-export function salvarProgresso(
-  mudancas: Partial<Omit<ProgressoSalvo, 'comeco'>> & { comeco?: Partial<Comeco> } = {},
-) {
+type Mudancas = Partial<Omit<ProgressoSalvo, 'comeco'>> & { comeco?: Partial<Comeco> }
+
+/** Um progresso: o de quem nunca fez nada, com o que mudar por cima. */
+export function progressoCom(mudancas: Mudancas = {}): ProgressoSalvo {
   const vazio = progressoVazio()
-  const progresso: ProgressoSalvo = {
+  return {
     ...vazio,
+    mudancas: (mudancas.sessoes?.length ?? 0) + 1,
     ...mudancas,
     comeco: { ...vazio.comeco, ...mudancas.comeco },
   }
-  localStorage.setItem(CHAVE_PROGRESSO, JSON.stringify(progresso))
+}
+
+/** Grava na gaveta de quem está sem conta ou, com o id, na de uma conta. */
+export function salvarProgresso(mudancas: Mudancas = {}, dono: number | null = null) {
+  localStorage.setItem(chaveDaGaveta(dono), JSON.stringify(progressoCom(mudancas)))
 }
 
 /** O progresso que está salvo agora, já conferido. null = nada salvo (ou ilegível). */
-export function progressoSalvo(): ProgressoSalvo | null {
-  const leitura = lerProgresso(localStorage.getItem(CHAVE_PROGRESSO))
+export function progressoSalvo(dono: number | null = null): ProgressoSalvo | null {
+  const leitura = lerProgresso(localStorage.getItem(chaveDaGaveta(dono)))
   return leitura.tipo === 'ok' ? leitura.progresso : null
 }
 
@@ -56,6 +61,8 @@ export function comRevisao(revisao: Revisao): Pick<ProgressoSalvo, 'aulas' | 'al
 
 /** Um teste do módulo 1 que não passou, sem deixar tecla fraca (só errou espalhado). */
 export const TESTE_REPROVADO: SessaoSalva = {
+  codigo: '33333333-3333-4333-8333-333333333333',
+  mudanca: 1,
   tipo: 'teste',
   etapaId: 'asdf',
   iniciadaEm: '2026-12-22T21:00:00.000Z',
@@ -72,6 +79,7 @@ export const TESTE_REPROVADO: SessaoSalva = {
   qualificou: false,
   teclaFraca: false,
   dedoCerto: null,
+  porUnidade: null,
 }
 
 /** O mesmo, mas com tecla fraca no fim: a volta passa pela recuperação (H16). */

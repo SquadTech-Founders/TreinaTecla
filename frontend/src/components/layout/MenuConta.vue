@@ -9,6 +9,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { ErroDaConta, type Usuario } from '@/api/conta'
 import { useContaStore } from '@/stores/conta'
+import { useEnvioStore } from '@/stores/envio'
 
 const props = defineProps<{ usuario: Usuario }>()
 
@@ -60,6 +61,7 @@ watch(
 )
 
 const conta = useContaStore()
+const envio = useEnvioStore()
 const router = useRouter()
 
 async function sair() {
@@ -67,6 +69,8 @@ async function sair() {
   saindo.value = true
   erro.value = ''
   try {
+    // O último treino pode ainda não ter subido, e este computador pode ser de outra pessoa
+    await envio.enviar()
     await conta.sair()
     await router.push({ name: 'inicio' })
   } catch (motivo) {

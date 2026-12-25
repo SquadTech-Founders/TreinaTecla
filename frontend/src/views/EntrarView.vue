@@ -4,13 +4,16 @@
 // lugar delas. Quem já está logado passa direto para a Jornada, inclusive quando termina a
 // conta em outra aba.
 //
-// Até a H19, a conta ainda não guarda o progresso, e a tela diz isso.
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+// Até a H20, a conta guarda o progresso, mas ele ainda não aparece em outro computador, e a tela
+// diz isso.
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ConfereEmail from '@/components/conta/ConfereEmail.vue'
 import FormularioConta from '@/components/conta/FormularioConta.vue'
+import { formatarTreinos } from '@/formatos'
 import { useContaStore } from '@/stores/conta'
+import { useProgressoStore } from '@/stores/progresso'
 
 type Modo = 'entrar' | 'criar'
 
@@ -19,12 +22,12 @@ const TEXTOS = {
   explicacao:
     'Dá pra fazer o curso inteiro sem cadastro. A conta serve pra você não perder nada se trocar de computador ou limpar o navegador.',
   vantagens: [
-    'Só pede nome (ou apelido), e-mail e senha.',
+    'O que você já treinou sem conta vai junto, sem refazer nada.',
+    'A gente guarda só o resumo dos treinos. Nunca cada tecla que você aperta.',
     'Sua senha fica embaralhada: nem a gente consegue ler.',
-    'A gente nunca guarda cada tecla que você aperta.',
   ],
   porEnquanto:
-    'Por enquanto, seu progresso continua só neste navegador. Levar ele pra conta é o próximo passo do TreinaTecla.',
+    'Por enquanto, a conta guarda seu progresso, mas ele ainda não aparece em outro computador. É o próximo passo do TreinaTecla.',
   abas: 'Entrar ou criar conta',
   prefere: 'Prefere ficar assim?',
   semConta: 'Continuar sem conta',
@@ -59,6 +62,10 @@ function voltar(para: Modo) {
   modo.value = para
   void formulario.value?.focar(para === 'criar' ? 'email' : 'senha')
 }
+
+/** Os treinos feitos sem conta neste navegador. Depois de entrar, a Jornada pergunta de quem são. */
+const progresso = useProgressoStore()
+const treinosAqui = computed(() => (progresso.dono === null ? progresso.sessoes.length : 0))
 
 const conta = useContaStore()
 const router = useRouter()
@@ -103,6 +110,23 @@ watch(
           <path d="M2 20h20" stroke-linecap="round" />
         </svg>
         {{ TEXTOS.porEnquanto }}
+      </p>
+      <p v-if="treinosAqui > 0" class="por-enquanto">
+        <!-- Seta descendo para a bandeja, a mesma do mockup -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+        </svg>
+        <span>
+          Achamos <strong>{{ formatarTreinos(treinosAqui) }}</strong> neste navegador. Depois de
+          entrar, você diz se {{ treinosAqui === 1 ? 'é seu' : 'são seus' }}, e
+          {{ treinosAqui === 1 ? 'ele vai' : 'eles vão' }} pra sua conta.
+        </span>
       </p>
     </section>
 

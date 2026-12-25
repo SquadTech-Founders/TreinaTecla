@@ -33,6 +33,7 @@ export { criarEstado, teclasAte } from './estado'
 export {
   avancoDaEtapa,
   degrauDaRevisao,
+  fecharSeCompletou,
   metaPpmDaRevisao,
   motivosParaNaoQualificar,
   registrarRevisao,

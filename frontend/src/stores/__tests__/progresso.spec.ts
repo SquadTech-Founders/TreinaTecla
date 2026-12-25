@@ -10,14 +10,16 @@ import {
 import { criarEstado } from '@/motor'
 import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import {
+  chaveDaGaveta,
   CHAVE_COPIA,
   CHAVE_PROGRESSO,
   CHAVES_ANTIGAS,
+  novoCodigo,
   progressoVazio,
   VERSAO_PROGRESSO,
   type SessaoSalva,
 } from '@/progresso/formato'
-import { useProgressoStore } from '../progresso'
+import { CHAVE_DONO, useProgressoStore } from '../progresso'
 
 beforeEach(() => {
   localStorage.clear()
@@ -136,22 +138,9 @@ describe('store do progresso: o dia e as rodadas de hoje', () => {
 
   it('treinosNoDia conta só os treinos daquele módulo, naquele dia', () => {
     const sessao = (mudancas: Partial<SessaoSalva>): SessaoSalva => ({
+      ...TESTE_REPROVADO,
       tipo: 'treino',
-      etapaId: 'asdf',
-      iniciadaEm: '2026-12-19T21:57:00.000Z',
       dia: '2026-12-19',
-      nivelAjuda: 1,
-      usouAjuda: false,
-      caracteres: 150,
-      acertos: 150,
-      erros: 0,
-      ppm: 10,
-      precisao: 1,
-      taxaHesitacao: 0,
-      duracaoMs: 180_000,
-      qualificou: false,
-      teclaFraca: false,
-      dedoCerto: null,
       ...mudancas,
     })
     salvarProgresso({
@@ -189,7 +178,9 @@ describe('store do progresso: "você usou o dedo certo?"', () => {
     salvarProgresso({ aluno: estadoTreinado(0), sessoes: [TESTE_REPROVADO] })
     useProgressoStore().responderDedo(TESTE_REPROVADO.iniciadaEm, 'nao-reparei')
     expect(progressoSalvo()?.aluno).toEqual(estadoTreinado(0))
-    expect(progressoSalvo()?.sessoes).toEqual([{ ...TESTE_REPROVADO, dedoCerto: 'nao-reparei' }])
+    expect(progressoSalvo()?.sessoes).toEqual([
+      { ...TESTE_REPROVADO, dedoCerto: 'nao-reparei', mudanca: 3 },
+    ])
   })
 
   it('outra aba salvou uma rodada enquanto a pergunta tava na tela: ela não some', () => {
@@ -478,5 +469,334 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     expect(progresso.aluno.unidades.s!.precisao).toBeGreaterThan(0.95)
     expect(progresso.aluno.etapas.asdf?.sessoesQualificadas ?? []).toEqual([])
     expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'recuperacao', etapaId: 'asdf' })
+  })
+})
+
+describe('store do progresso: uma gaveta por dono (H19)', () => {
+  const ANA = 7
+  const BIA = 8
+
+  it('entrou: passa a usar a da conta, e o progresso sem conta fica guardado', () => {
+    const progresso = useProgressoStore()
+    treinar(progresso)
+    progresso.trocarDono(ANA)
+    expect(progresso.dono).toBe(ANA)
+    expect(progresso.sessoes).toHaveLength(0)
+    treinar(progresso)
+    treinar(progresso)
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(2)
+  })
+
+  it('saiu: some da tela, e volta de onde parou quando entrar de novo', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    const daAna = progresso.aluno
+
+    progresso.trocarDono(null)
+    expect(progresso.sessoes).toHaveLength(0)
+    expect(progresso.aluno).toEqual(criarEstado())
+
+    progresso.trocarDono(ANA)
+    expect(progresso.aluno).toEqual(daAna)
+    expect(progresso.sessoes).toHaveLength(1)
+  })
+
+  it('duas contas no mesmo computador não se misturam', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    progresso.trocarDono(BIA)
+    expect(progresso.sessoes).toHaveLength(0)
+    progresso.concluirModulo0()
+    expect(progressoSalvo(ANA)).toMatchObject({ comeco: { modulo0Concluido: false } })
+    expect(progressoSalvo(BIA)?.sessoes).toHaveLength(0)
+  })
+
+  it('fechou e abriu o navegador: continua na gaveta da conta, mesmo se o login venceu', () => {
+    useProgressoStore().trocarDono(ANA)
+    treinar()
+    const progresso = abrirDeNovo()
+    expect(progresso.dono).toBe(ANA)
+    expect(progresso.sessoes).toHaveLength(1)
+  })
+
+  it('entrou ou saiu em outra aba: esta troca de gaveta junto', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] }, ANA)
+    const abaB = useProgressoStore()
+    localStorage.setItem(CHAVE_DONO, String(ANA))
+    avisarOutraAba(CHAVE_DONO)
+    expect(abaB.dono).toBe(ANA)
+    expect(abaB.sessoes).toHaveLength(1)
+
+    localStorage.removeItem(CHAVE_DONO)
+    avisarOutraAba(CHAVE_DONO)
+    expect(abaB.dono).toBeNull()
+    expect(abaB.sessoes).toHaveLength(0)
+  })
+
+  it.each(['abc', '0', '-3', '1.5', ''])(
+    'dono estranho (%j): a gaveta de quem está sem conta',
+    (id) => {
+      localStorage.setItem(CHAVE_DONO, id)
+      expect(useProgressoStore().dono).toBeNull()
+    },
+  )
+
+  it('já leu o papo reto neste navegador: não precisa ler de novo só porque entrou', () => {
+    const progresso = useProgressoStore()
+    progresso.marcarPapoReto()
+    progresso.trocarDono(ANA)
+    expect(progresso.papoRetoVisto).toBe(true)
+    expect(progresso.paraLevar).toBeNull() // e isso não vira pergunta
+  })
+
+  it('as palavras do último treino são de quem treinou', () => {
+    const progresso = useProgressoStore()
+    progresso.lembrarPalavras('asdf', ['asa'])
+    progresso.trocarDono(ANA)
+    expect(progresso.palavrasDoUltimoTreino('asdf')).toEqual([])
+  })
+
+  it('navegador que não deixa gravar: as gavetas valem na memória', () => {
+    bloquear('getItem')
+    bloquear('setItem')
+    const progresso = useProgressoStore()
+    treinar(progresso)
+    progresso.trocarDono(ANA)
+    expect(progresso.sessoes).toHaveLength(0)
+    expect(progresso.paraLevar?.sessoes).toHaveLength(1)
+    progresso.levarParaConta(CTX)
+    expect(progresso.sessoes).toHaveLength(1)
+    expect(progresso.paraLevar).toBeNull()
+    progresso.trocarDono(null)
+    expect(progresso.sessoes).toHaveLength(0)
+  })
+})
+
+describe('store do progresso: sem espaço para gravar, com conta (H19)', () => {
+  const ANA = 7
+
+  it('sair não esconde nem apaga o que foi feito sem conta', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    bloquear('setItem')
+    treinar(progresso)
+    expect(progresso.situacao).toBe('bloqueado')
+
+    progresso.trocarDono(null)
+    expect(progresso.sessoes).toHaveLength(1)
+    vi.restoreAllMocks() // liberou espaço
+    treinar(progresso)
+    expect(progressoSalvo()?.sessoes).toHaveLength(2)
+
+    progresso.trocarDono(ANA) // o que não coube da Ana ainda está na memória desta aba
+    expect(progresso.sessoes).toHaveLength(1)
+  })
+
+  it('voltou a caber: vale o que está salvo, e não a cópia velha da memória', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    bloquear('setItem')
+    treinar(progresso)
+    vi.restoreAllMocks()
+    treinar(progresso)
+    expect(progresso.situacao).toBe('ok')
+
+    progresso.trocarDono(null)
+    progresso.trocarDono(ANA)
+    expect(progresso.sessoes).toHaveLength(2)
+  })
+})
+
+describe('store do progresso: levar para a conta o que foi feito sem ela (DEC-265)', () => {
+  const ANA = 7
+
+  it('sem conta, não há o que perguntar', () => {
+    treinar()
+    expect(abrirDeNovo().paraLevar).toBeNull()
+  })
+
+  it.each([
+    ['um treino', { sessoes: [TESTE_REPROVADO] }],
+    ['uma parte da aula', { aulas: { asdf: { partesFeitas: 1, concluida: false } } }],
+    ['o Módulo 0', { comeco: { modulo0Concluido: true } }],
+  ])('entrou, e tem %s sem conta: pergunta', (_nome, feito) => {
+    salvarProgresso(feito)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.paraLevar).toMatchObject(feito)
+  })
+
+  it('"são meus": vão para a gaveta da conta, falta mandar, e a sem conta fica vazia', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], aluno: estadoTreinado(1) })
+    salvarProgresso({ sessoes: [], mudancas: 2, enviadas: 2 }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.faltaEnviar).toBe(false)
+
+    progresso.levarParaConta(CTX)
+    expect(progresso.aluno.etapaAtual).toBe(1)
+    expect(progresso.sessoes).toHaveLength(1)
+    expect(progresso.treinosEsperando).toBe(1)
+    expect(progresso.paraLevar).toBeNull()
+    expect(progressoSalvo()).toBeNull()
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(1)
+  })
+
+  it('um teste aprovado sem conta mais um da conta completam o módulo', () => {
+    const aprovado = { ...TESTE_REPROVADO, qualificou: true }
+    const aluno = {
+      ...estadoTreinado(0),
+      etapas: {
+        asdf: {
+          status: 'em_treino' as const,
+          sessoesQualificadas: ['2026-12-22'],
+          dominadaEm: null,
+          revisao: null,
+        },
+      },
+    }
+    salvarProgresso({ sessoes: [aprovado], aluno })
+    salvarProgresso({ sessoes: [{ ...aprovado, codigo: novoCodigo() }], aluno }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.aluno.etapaAtual).toBe(0)
+    progresso.levarParaConta(CTX)
+    expect(progresso.aluno.etapaAtual).toBe(1)
+    expect(progresso.aluno.etapas.asdf?.status).toBe('dominada')
+  })
+
+  it('"não são meus": não pergunta mais, até alguém treinar sem conta de novo', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    progresso.recusarSemConta()
+    expect(progresso.paraLevar).toBeNull()
+    expect(progresso.sessoes).toHaveLength(0)
+
+    progresso.trocarDono(null)
+    expect(progresso.sessoes).toHaveLength(1) // continuam com quem está sem conta
+    progresso.trocarDono(ANA)
+    expect(progresso.paraLevar).toBeNull()
+
+    progresso.trocarDono(null)
+    treinar(progresso)
+    progresso.trocarDono(ANA)
+    expect(progresso.paraLevar?.sessoes).toHaveLength(2)
+  })
+
+  it('não coube na gaveta da conta: a sem conta não é apagada', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    bloquear('setItem')
+    progresso.levarParaConta(CTX)
+    vi.restoreAllMocks()
+    expect(progresso.sessoes).toHaveLength(1)
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+    expect(progresso.paraLevar).toBeNull() // já respondeu: não pergunta de novo nesta aba
+  })
+
+  it('a outra aba já respondeu: esta não leva duas vezes', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const abaA = useProgressoStore(createPinia())
+    const abaB = useProgressoStore(createPinia())
+    abaA.trocarDono(ANA)
+    abaB.trocarDono(ANA)
+    abaA.levarParaConta(CTX)
+    abaB.levarParaConta(CTX)
+    abaB.recusarSemConta()
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(1)
+  })
+
+  it('progresso de uma versão antiga: os códigos sorteados na conversão não mudam mais', () => {
+    const { codigo: _c, mudanca: _m, porUnidade: _p, ...sessaoAntiga } = TESTE_REPROVADO
+    const { mudancas: _x, enviadas: _e, recusou: _r, ...semEnvio } = progressoVazio()
+    localStorage.setItem(
+      CHAVE_PROGRESSO,
+      JSON.stringify({ ...semEnvio, versao: 5, sessoes: [sessaoAntiga] }),
+    )
+    const progresso = useProgressoStore()
+    const codigo = progressoSalvo()?.sessoes[0]?.codigo
+    expect(progresso.sessoes[0]?.codigo).toBe(codigo)
+    progresso.trocarDono(ANA)
+    progresso.levarParaConta(CTX)
+    expect(progresso.sessoes[0]?.codigo).toBe(codigo)
+  })
+})
+
+describe('store do progresso: o que falta mandar para a conta', () => {
+  const ANA = 7
+
+  it('cada mudança conta, e o envio leva até a última', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.montarEnvio()).toBeNull()
+    treinar(progresso)
+    progresso.salvarParteDaAula('asdf', 1, false)
+    expect(progresso.treinosEsperando).toBe(1)
+    expect(progresso.montarEnvio()).toMatchObject({
+      ate: 2,
+      corpo: { sessoes: [{ tipo: 'treino' }] },
+    })
+  })
+
+  it('a conta recebeu: nada falta, e o tecla por tecla da sessão sai do navegador', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    expect(progresso.sessoes[0]?.porUnidade?.a?.[0]).toBe(3)
+    expect(progresso.marcarEnviado(ANA, 1)).toBe(true)
+    expect(progresso.faltaEnviar).toBe(false)
+    expect(progresso.treinosEsperando).toBe(0)
+    expect(progressoSalvo(ANA)?.sessoes[0]?.porUnidade).toBeNull()
+  })
+
+  it('terminou outra sessão enquanto o pedido viajava: ela continua faltando', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    const envio = progresso.montarEnvio()!
+    treinar(progresso)
+    progresso.marcarEnviado(ANA, envio.ate)
+    expect(progresso.treinosEsperando).toBe(1)
+    expect(progresso.montarEnvio()?.corpo.sessoes[0]?.codigo).toBe(progresso.sessoes[1]?.codigo)
+  })
+
+  it('a resposta do dedo chega depois da sessão: ela vai outra vez, com o mesmo código', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], mudancas: 1, enviadas: 1 }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    progresso.responderDedo(TESTE_REPROVADO.iniciadaEm, 'sim')
+    expect(progresso.montarEnvio()?.corpo.sessoes).toMatchObject([
+      { codigo: TESTE_REPROVADO.codigo, dedoCerto: 'sim' },
+    ])
+  })
+
+  it('a pessoa saiu, ou alguém limpou tudo, enquanto o pedido viajava: não anota nada', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    progresso.trocarDono(null)
+    expect(progresso.marcarEnviado(ANA, 1)).toBe(false)
+    expect(progressoSalvo(ANA)?.enviadas).toBe(0)
+
+    progresso.trocarDono(ANA)
+    localStorage.removeItem(chaveDaGaveta(ANA))
+    expect(progresso.marcarEnviado(ANA, 1)).toBe(false)
+  })
+
+  it('outra pessoa entrou enquanto o pedido viajava: o que falta dela continua faltando', () => {
+    const BIA = 8
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    progresso.trocarDono(BIA)
+    treinar(progresso)
+    expect(progresso.marcarEnviado(ANA, 1)).toBe(false)
+    expect(progresso.treinosEsperando).toBe(1)
   })
 })

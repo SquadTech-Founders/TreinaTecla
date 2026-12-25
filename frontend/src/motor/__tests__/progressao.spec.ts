@@ -4,6 +4,7 @@ import { mapaDeCalor } from '../dominio'
 import {
   avancoDaEtapa,
   degrauDaRevisao,
+  fecharSeCompletou,
   metaPpmDaRevisao,
   motivosParaNaoQualificar,
   registrarRevisao,
@@ -427,5 +428,44 @@ describe('teclasParaRecuperar (H16)', () => {
     }
     const revisao = registrarRevisao(CTX, estado, 4, PERFEITO, HOJE)
     expect(revisao.resultado.paraRecuperar).toEqual(['g'])
+  })
+})
+
+describe('fecharSeCompletou (H19): depois de juntar dois progressos', () => {
+  const com = (etapaAtual: number, id: string, sessoesQualificadas: string[]) => ({
+    ...estadoTreinado(etapaAtual),
+    etapas: {
+      [id]: { status: 'em_treino' as const, sessoesQualificadas, dominadaEm: null, revisao: null },
+    },
+  })
+
+  it('os testes dos dois completam o módulo: domina e abre o próximo', () => {
+    const antes = com(0, 'asdf', ['2026-12-20', '2026-12-22'])
+    const depois = fecharSeCompletou(CTX, antes, '2026-12-25')
+    expect(depois.etapaAtual).toBe(1)
+    expect(depois.etapas.asdf).toMatchObject({ status: 'dominada', dominadaEm: '2026-12-25' })
+    expect(depois.etapas.jklc?.status).toBe('em_treino')
+    expect(antes.etapaAtual).toBe(0) // não mexe no que recebeu
+  })
+
+  it('no Módulo 5, a primeira revisão fica para amanhã', () => {
+    const dias = ['2026-12-20', '2026-12-21', '2026-12-22']
+    const depois = fecharSeCompletou(CTX, com(4, 'linha_central', dias), '2026-12-25')
+    expect(depois.etapas.linha_central?.revisao).toEqual({
+      nivel: 0,
+      proxima: '2026-12-26',
+      falhas: 0,
+    })
+  })
+
+  it('falta teste, falta dia ou o curso acabou: fica como está', () => {
+    for (const estado of [
+      com(0, 'asdf', ['2026-12-20']),
+      com(2, 'integracao', ['2026-12-20', '2026-12-20']),
+      estadoTreinado(0),
+      estadoTreinado(5),
+    ]) {
+      expect(fecharSeCompletou(CTX, estado, '2026-12-25')).toBe(estado)
+    }
   })
 })

@@ -27,12 +27,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** O que sobra do AcessoDto para a tela. */
+const ACESSO = { token: 'token-de-teste', usuario: ANA }
+
 const LOGIN = { email: 'ana@teste.com', senha: 'o gato comeu', continuarConectado: true }
 
 describe('api/conta', () => {
-  it('entrar manda e-mail, senha e a escolha da caixinha, e devolve a conta', async () => {
+  it('entrar manda e-mail, senha e a escolha da caixinha, e devolve a conta com o token', async () => {
     const pedidos = usarLoginDeMentira({ login: () => acessoDe(ANA) })
-    expect(await entrar(LOGIN)).toEqual(ANA)
+    expect(await entrar(LOGIN)).toEqual(ACESSO)
     expect(pedidos).toEqual([{ endereco: 'login', corpo: LOGIN }])
   })
 
@@ -61,7 +64,7 @@ describe('api/conta', () => {
 
   it('renovar devolve a conta, ou null quando precisa da senha', async () => {
     usarLoginDeMentira({ refresh: () => acessoDe(ANA) })
-    expect(await renovar()).toEqual(ANA)
+    expect(await renovar()).toEqual(ACESSO)
     usarLoginDeMentira({ refresh: () => new Response(null, { status: 401 }) })
     expect(await renovar()).toBeNull()
   })
@@ -94,7 +97,7 @@ describe('api/conta: criar conta', () => {
     })
     const pedido = { codigo: 'abc', nome: 'Ana', senha: 'o gato comeu', continuarConectado: false }
     expect(await conferirCadastro('abc')).toBe('ana@teste.com')
-    expect(await concluirCadastro(pedido)).toEqual(ANA)
+    expect(await concluirCadastro(pedido)).toEqual(ACESSO)
     expect(pedidos).toEqual([
       { endereco: 'cadastro/conferir', corpo: { codigo: 'abc' } },
       { endereco: 'cadastro/concluir', corpo: pedido },
@@ -124,7 +127,7 @@ describe('api/conta: esqueci minha senha', () => {
       'senha/trocar': () => acessoDe(ANA),
     })
     expect(await conferirLinkDeSenha('abc')).toBe('ana@teste.com')
-    expect(await trocarSenha({ codigo: 'abc', senha: 'o gato comeu' })).toEqual(ANA)
+    expect(await trocarSenha({ codigo: 'abc', senha: 'o gato comeu' })).toEqual(ACESSO)
     expect(pedidos).toEqual([
       { endereco: 'senha/conferir', corpo: { codigo: 'abc' } },
       { endereco: 'senha/trocar', corpo: { codigo: 'abc', senha: 'o gato comeu' } },

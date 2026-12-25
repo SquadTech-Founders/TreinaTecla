@@ -15,8 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Confere as migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas,
- * V4 pedido de senha, V5 cadastro pendente e o vocabulário, R__vocabulario) num
- * MySQL 8.4 de verdade, o mesmo banco que roda no docker-compose e no deploy.
+ * V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta e o vocabulário,
+ * R__vocabulario) num MySQL 8.4 de verdade, o mesmo banco que roda no
+ * docker-compose e no deploy.
  *
  * Critério de aceite da H02: "o banco sobe e as migrações rodam sozinhas".
  * Ninguém roda SQL à mão aqui: a aplicação sobe, o Flyway aplica as
@@ -35,7 +36,7 @@ class MigracoesTests {
 	private JdbcTemplate jdbc;
 
 	@Test
-	@DisplayName("O Flyway roda da V1 à V5 e depois o vocabulário (repetível) sozinho, na ordem, sem erro")
+	@DisplayName("O Flyway roda da V1 à V6 e depois o vocabulário (repetível) sozinho, na ordem, sem erro")
 	void asMigracoesRodamSozinhas() {
 		List<String> versionadas = jdbc.queryForList("""
 				SELECT version FROM flyway_schema_history
@@ -48,7 +49,7 @@ class MigracoesTests {
 				WHERE type = 'SQL' AND success AND version IS NULL
 				""", String.class);
 
-		assertThat(versionadas).containsExactly("1", "2", "3", "4", "5");
+		assertThat(versionadas).containsExactly("1", "2", "3", "4", "5", "6");
 		assertThat(repetiveis).containsExactly("vocabulario");
 	}
 

@@ -8,6 +8,7 @@ import {
   formatarPrecisaoExata,
   formatarTempo,
   formatarTravadas,
+  formatarTreinos,
 } from '../formatos'
 
 describe('formatos', () => {
@@ -38,6 +39,12 @@ describe('formatos', () => {
     expect(formatarTempo(102_000)).toBe('1:42')
     expect(formatarTempo(5_400)).toBe('0:05')
     expect(formatarTempo(59_700)).toBe('1:00')
+  })
+
+  it('quantos treinos', () => {
+    expect(formatarTreinos(1)).toBe('1 treino')
+    expect(formatarTreinos(14)).toBe('14 treinos')
+    expect(formatarTreinos(1200)).toBe('1.200 treinos')
   })
 
   it('prazo de um link, como a gente fala', () => {
