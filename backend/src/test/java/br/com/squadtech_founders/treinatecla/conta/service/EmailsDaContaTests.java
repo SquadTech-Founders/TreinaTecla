@@ -2,6 +2,7 @@ package br.com.squadtech_founders.treinatecla.conta.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -20,7 +21,19 @@ class EmailsDaContaTests {
 	private static final String LINK = "http://localhost:5173/nova-senha#codigo=abc-123_X";
 
 	static Stream<Email> todos() {
-		return Stream.of(EmailsDaConta.linkDeSenha(LINK, 30), EmailsDaConta.senhaMudou(LINK));
+		return Stream.of(EmailsDaConta.terminarConta(LINK, Duration.ofHours(24)), EmailsDaConta.jaTemConta(LINK),
+				EmailsDaConta.linkDeSenha(LINK, 30), EmailsDaConta.senhaMudou(LINK));
+	}
+
+	@Test
+	@DisplayName("O e-mail de terminar a conta diz o prazo, que é de uso único e o que fazer se não foi a pessoa")
+	void oEmailDaConta() {
+		Email email = EmailsDaConta.terminarConta(LINK, Duration.ofHours(24));
+
+		assertThat(email.assunto()).isEqualTo("Termina de criar sua conta no TreinaTecla");
+		for (String versao : List.of(email.texto(), email.html())) {
+			assertThat(versao).contains("vale por 24 horas e funciona uma vez só", "nenhuma conta foi criada", LINK);
+		}
 	}
 
 	@Test

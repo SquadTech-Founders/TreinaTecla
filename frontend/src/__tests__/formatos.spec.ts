@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatarPpm,
+  formatarPrazo,
   listarTeclas,
   formatarPrecisao,
   formatarPrecisaoExata,
@@ -37,6 +38,14 @@ describe('formatos', () => {
     expect(formatarTempo(102_000)).toBe('1:42')
     expect(formatarTempo(5_400)).toBe('0:05')
     expect(formatarTempo(59_700)).toBe('1:00')
+  })
+
+  it('prazo de um link, como a gente fala', () => {
+    expect(formatarPrazo(1440)).toBe('24 horas')
+    expect(formatarPrazo(60)).toBe('1 hora')
+    expect(formatarPrazo(90)).toBe('90 minutos')
+    expect(formatarPrazo(30)).toBe('30 minutos')
+    expect(formatarPrazo(1)).toBe('1 minuto')
   })
 })
 

@@ -1,41 +1,44 @@
 <script setup lang="ts">
-// O formulário da tela "Entrar" (tela 02 dos mockups), nos dois modos. É um componente só
-// para o e-mail e a senha digitados continuarem ali quando a pessoa troca de aba.
+// O formulário da tela "Entrar" (telas 02 e 02b dos mockups), nos dois modos. É um componente
+// só para o e-mail digitado continuar ali quando a pessoa troca de aba.
 //
-// Quem confere os campos é a API, e a tela só mostra a resposta: as regras (senha, e-mail,
-// idade) moram num lugar só, no backend.
-import { nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+// Criar conta começa só com o e-mail: o nome e a senha vêm depois, pela tela que abre pelo
+// link (TerminarContaView). Senão, alguém criaria a conta com o e-mail de outra pessoa e uma
+// senha que só ele sabe, e bastaria o dono do e-mail clicar no link sem desconfiar.
+//
+// Quem confere os campos é a API, e a tela só mostra a resposta: as regras moram num lugar
+// só, no backend.
+import { nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
 
-import { ErroDaConta, type CampoDaConta } from '@/api/conta'
+import { ErroDaConta, pedirCadastro, type CampoDaConta } from '@/api/conta'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CampoMarcar from '@/components/base/CampoMarcar.vue'
 import CampoTexto from '@/components/base/CampoTexto.vue'
 import RecadoErro from '@/components/base/RecadoErro.vue'
+import ContinuarConectado from '@/components/conta/ContinuarConectado.vue'
 import { useContaStore } from '@/stores/conta'
 
 const props = defineProps<{ modo: 'entrar' | 'criar' }>()
 
+/** O link para criar a conta foi pedido, e vale por tantos minutos. */
+const emit = defineEmits<{ pediu: [pedido: { email: string; minutos: number }] }>()
+
 const TEXTOS = {
-  nome: 'Como quer ser chamado?',
-  exemploNome: 'Seu nome ou apelido',
   email: 'E-mail',
   exemploEmail: 'voce@email.com',
+  dicaEmail: 'A gente manda um link pra confirmar que ele é seu.',
   senha: 'Senha',
-  exemploSenha: 'Mínimo de 8 caracteres',
-  dicaSenha: 'Dica: inventa uma frase. Bônus: é treino de digitação.',
   idade: 'Tenho 13 anos ou mais',
   dicaIdade: 'Tem menos? Dá pra fazer o curso inteiro sem conta.',
-  continuar: 'Continuar conectado neste computador',
-  dicaContinuar: 'Computador da escola ou de outra pessoa? Deixa desmarcado.',
   entrar: 'Entrar',
   criar: 'Criar conta',
   entrando: 'Entrando...',
-  criando: 'Criando...',
+  mandando: 'Mandando o link...',
 }
 
 const conta = useContaStore()
 
 const dados = reactive({
-  nome: '',
   email: '',
   senha: '',
   temIdadeMinima: false,
@@ -47,8 +50,6 @@ const erroGeral = ref('')
 const enviando = ref(false)
 
 const formulario = useTemplateRef('formulario')
-const idIdade = useId()
-const idContinuar = useId()
 
 // Os erros eram do outro modo
 watch(
@@ -66,7 +67,9 @@ async function enviar() {
   erroGeral.value = ''
   try {
     if (props.modo === 'criar') {
-      await conta.cadastrar({ ...dados })
+      const { email, temIdadeMinima } = dados
+      const minutos = await pedirCadastro({ email, temIdadeMinima })
+      emit('pediu', { email, minutos })
     } else {
       const { email, senha, continuarConectado } = dados
       await conta.entrar({ email, senha, continuarConectado })
@@ -82,79 +85,55 @@ async function enviar() {
     enviando.value = false
   }
 }
+
+/** Leva o foco para um campo, quando a pessoa volta para o formulário. */
+async function focar(campo: 'email' | 'senha') {
+  await nextTick()
+  formulario.value?.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus()
+}
+defineExpose({ focar })
 </script>
 
 <template>
   <!-- novalidate: os balões do navegador mudam de texto em cada um, então o recado é o nosso -->
   <form ref="formulario" class="formulario" novalidate @submit.prevent="enviar">
     <CampoTexto
-      v-if="modo === 'criar'"
-      v-model="dados.nome"
-      :rotulo="TEXTOS.nome"
-      :placeholder="TEXTOS.exemploNome"
-      :erro="erros.nome"
-      name="nome"
-      type="text"
-      autocomplete="nickname"
-      required
-    />
-    <CampoTexto
       v-model="dados.email"
       :rotulo="TEXTOS.email"
       :placeholder="TEXTOS.exemploEmail"
+      :dica="modo === 'criar' ? TEXTOS.dicaEmail : undefined"
       :erro="erros.email"
       name="email"
       type="email"
       autocomplete="username"
       required
     />
-    <CampoTexto
-      v-model="dados.senha"
-      :rotulo="TEXTOS.senha"
-      :placeholder="modo === 'criar' ? TEXTOS.exemploSenha : undefined"
-      :dica="modo === 'criar' ? TEXTOS.dicaSenha : undefined"
-      :erro="erros.senha"
-      name="senha"
-      type="password"
-      :autocomplete="modo === 'criar' ? 'new-password' : 'current-password'"
-      required
+
+    <CampoMarcar
+      v-if="modo === 'criar'"
+      v-model="dados.temIdadeMinima"
+      :rotulo="TEXTOS.idade"
+      :dica="TEXTOS.dicaIdade"
+      :erro="erros.temIdadeMinima"
+      name="temIdadeMinima"
     />
-
-    <div v-if="modo === 'criar'" class="marcar">
-      <input
-        :id="idIdade"
-        v-model="dados.temIdadeMinima"
-        type="checkbox"
-        name="temIdadeMinima"
-        :aria-invalid="erros.temIdadeMinima ? 'true' : undefined"
-        :aria-describedby="`${idIdade}-recado`"
+    <template v-else>
+      <CampoTexto
+        v-model="dados.senha"
+        :rotulo="TEXTOS.senha"
+        :erro="erros.senha"
+        name="senha"
+        type="password"
+        autocomplete="current-password"
+        required
       />
-      <div>
-        <label :for="idIdade">{{ TEXTOS.idade }}</label>
-        <p :id="`${idIdade}-recado`" :class="{ erro: erros.temIdadeMinima }">
-          {{ erros.temIdadeMinima ?? TEXTOS.dicaIdade }}
-        </p>
-      </div>
-    </div>
-
-    <div class="marcar">
-      <input
-        :id="idContinuar"
-        v-model="dados.continuarConectado"
-        type="checkbox"
-        name="continuarConectado"
-        :aria-describedby="`${idContinuar}-recado`"
-      />
-      <div>
-        <label :for="idContinuar">{{ TEXTOS.continuar }}</label>
-        <p :id="`${idContinuar}-recado`">{{ TEXTOS.dicaContinuar }}</p>
-      </div>
-    </div>
+      <ContinuarConectado v-model="dados.continuarConectado" />
+    </template>
 
     <RecadoErro v-if="erroGeral">{{ erroGeral }}</RecadoErro>
 
     <BotaoAcao type="submit" grande :aria-busy="enviando">
-      <template v-if="modo === 'criar'">{{ enviando ? TEXTOS.criando : TEXTOS.criar }}</template>
+      <template v-if="modo === 'criar'">{{ enviando ? TEXTOS.mandando : TEXTOS.criar }}</template>
       <template v-else>{{ enviando ? TEXTOS.entrando : TEXTOS.entrar }}</template>
     </BotaoAcao>
   </form>
@@ -165,36 +144,5 @@ async function enviar() {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.marcar {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.marcar input {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--roxo);
-}
-
-.marcar label {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.marcar p {
-  margin: 2px 0 0;
-  color: var(--texto2);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.marcar p.erro {
-  color: var(--erro);
-  font-size: 13px;
 }
 </style>

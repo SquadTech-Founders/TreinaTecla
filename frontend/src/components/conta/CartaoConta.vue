@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// O cartão no meio da tela, com título: a moldura das duas telas de "Esqueci minha senha".
+// O cartão no meio da tela, com título: a moldura de "Esqueci minha senha" e das telas que
+// abrem pelo link de um e-mail.
 defineProps<{ titulo: string }>()
 </script>
 

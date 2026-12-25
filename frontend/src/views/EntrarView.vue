@@ -1,11 +1,14 @@
 <script setup lang="ts">
-// Entrar ou criar conta (tela 02 dos mockups). À esquerda, para que serve a conta; à direita,
-// as abas com o formulário. Quem já está logado passa direto para a Jornada.
+// Entrar ou criar conta (telas 02 e 02b dos mockups). À esquerda, para que serve a conta; à
+// direita, as abas com o formulário. Quem pede para criar a conta vê o "Confere seu e-mail" no
+// lugar delas. Quem já está logado passa direto para a Jornada, inclusive quando termina a
+// conta em outra aba.
 //
 // Até a H19, a conta ainda não guarda o progresso, e a tela diz isso.
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import ConfereEmail from '@/components/conta/ConfereEmail.vue'
 import FormularioConta from '@/components/conta/FormularioConta.vue'
 import { useContaStore } from '@/stores/conta'
 
@@ -34,7 +37,9 @@ const ABAS: { modo: Modo; texto: string }[] = [
   { modo: 'criar', texto: 'Criar conta' },
 ]
 
-const modo = ref<Modo>('entrar')
+const route = useRoute()
+/** /entrar?aba=criar abre em "Criar conta": é para lá que um link vencido manda. */
+const modo = ref<Modo>(route.query.aba === 'criar' ? 'criar' : 'entrar')
 const abas = useTemplateRef<HTMLButtonElement[]>('abas')
 
 /** Setas trocam de aba, como manda o padrão de abas para quem usa o teclado. */
@@ -42,6 +47,17 @@ async function trocarComSeta() {
   modo.value = modo.value === 'entrar' ? 'criar' : 'entrar'
   await nextTick()
   abas.value?.find((aba) => aba.getAttribute('aria-selected') === 'true')?.focus()
+}
+
+/** O link para criar a conta já foi pedido. null = ainda não. */
+const espera = ref<{ email: string; minutos: number } | null>(null)
+const formulario = useTemplateRef('formulario')
+
+/** Volta para o formulário, com o e-mail que a pessoa já tinha digitado. */
+function voltar(para: Modo) {
+  espera.value = null
+  modo.value = para
+  void formulario.value?.focar(para === 'criar' ? 'email' : 'senha')
 }
 
 const conta = useContaStore()
@@ -91,35 +107,45 @@ watch(
     </section>
 
     <section class="cartao">
-      <div class="abas" role="tablist" :aria-label="TEXTOS.abas">
-        <button
-          v-for="aba in ABAS"
-          :id="`aba-${aba.modo}`"
-          :key="aba.modo"
-          ref="abas"
-          type="button"
-          role="tab"
-          :aria-selected="modo === aba.modo"
-          :tabindex="modo === aba.modo ? 0 : -1"
-          aria-controls="painel-conta"
-          @click="modo = aba.modo"
-          @keydown.left.prevent="trocarComSeta"
-          @keydown.right.prevent="trocarComSeta"
-        >
-          {{ aba.texto }}
-        </button>
+      <ConfereEmail
+        v-if="espera"
+        :email="espera.email"
+        :minutos="espera.minutos"
+        @corrigir="voltar('criar')"
+        @entrar="voltar('entrar')"
+      />
+      <!-- v-show, e não v-if: o que a pessoa digitou continua ali se ela voltar -->
+      <div v-show="!espera">
+        <div class="abas" role="tablist" :aria-label="TEXTOS.abas">
+          <button
+            v-for="aba in ABAS"
+            :id="`aba-${aba.modo}`"
+            :key="aba.modo"
+            ref="abas"
+            type="button"
+            role="tab"
+            :aria-selected="modo === aba.modo"
+            :tabindex="modo === aba.modo ? 0 : -1"
+            aria-controls="painel-conta"
+            @click="modo = aba.modo"
+            @keydown.left.prevent="trocarComSeta"
+            @keydown.right.prevent="trocarComSeta"
+          >
+            {{ aba.texto }}
+          </button>
+        </div>
+        <div id="painel-conta" role="tabpanel" :aria-labelledby="`aba-${modo}`">
+          <FormularioConta ref="formulario" :modo="modo" @pediu="espera = $event" />
+        </div>
+        <p class="sem-conta">
+          {{ TEXTOS.prefere }}
+          <RouterLink :to="{ name: 'jornada' }">{{ TEXTOS.semConta }}</RouterLink>
+        </p>
+        <p class="esqueceu">
+          {{ TEXTOS.esqueceu }}
+          <RouterLink :to="{ name: 'esqueci-senha' }">{{ TEXTOS.recuperar }}</RouterLink>
+        </p>
       </div>
-      <div id="painel-conta" role="tabpanel" :aria-labelledby="`aba-${modo}`">
-        <FormularioConta :modo="modo" />
-      </div>
-      <p class="sem-conta">
-        {{ TEXTOS.prefere }}
-        <RouterLink :to="{ name: 'jornada' }">{{ TEXTOS.semConta }}</RouterLink>
-      </p>
-      <p class="esqueceu">
-        {{ TEXTOS.esqueceu }}
-        <RouterLink :to="{ name: 'esqueci-senha' }">{{ TEXTOS.recuperar }}</RouterLink>
-      </p>
     </section>
   </div>
 </template>

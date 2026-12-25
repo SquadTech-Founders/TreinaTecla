@@ -49,11 +49,11 @@ describe('store conta', () => {
     outroDia.$dispose()
   })
 
-  it('criar a conta também já entra', async () => {
-    usarLoginDeMentira({ cadastro: () => acessoDe(ANA, 201) })
-    await store.cadastrar({ ...LOGIN, nome: 'Ana', temIdadeMinima: true })
+  it('terminar a conta pelo link do e-mail também já entra', async () => {
+    usarLoginDeMentira({ 'cadastro/concluir': () => acessoDe(ANA, 201) })
+    await store.concluirCadastro({ codigo: 'abc', nome: 'Ana', ...LOGIN })
     expect(store.usuario).toEqual(ANA)
-    expect(localStorage.getItem(CHAVE_CONTA)).not.toBeNull()
+    expect({ ...localStorage }).toEqual({ [CHAVE_CONTA]: 'sim' })
   })
 
   it('trocar a senha pelo link do e-mail também já entra', async () => {

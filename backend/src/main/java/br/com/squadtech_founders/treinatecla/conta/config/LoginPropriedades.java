@@ -17,7 +17,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param tentativasPorContaEIp   erros de senha para o mesmo e-mail, do mesmo endereço de rede
  * @param tentativasPorConta      erros de senha para o mesmo e-mail, vindos de qualquer lugar
  * @param tentativasPorIp         erros de senha do mesmo endereço de rede, em qualquer conta
- * @param cadastrosPorIp          contas criadas (ou recusadas) do mesmo endereço de rede
  */
 @ConfigurationProperties("treinatecla.login")
 public record LoginPropriedades(
@@ -29,6 +28,5 @@ public record LoginPropriedades(
 		Duration janelaDeTentativas,
 		int tentativasPorContaEIp,
 		int tentativasPorConta,
-		int tentativasPorIp,
-		int cadastrosPorIp) {
+		int tentativasPorIp) {
 }

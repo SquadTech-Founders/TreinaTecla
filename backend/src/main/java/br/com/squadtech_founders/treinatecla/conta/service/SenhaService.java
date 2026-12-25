@@ -3,13 +3,11 @@ package br.com.squadtech_founders.treinatecla.conta.service;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
+import br.com.squadtech_founders.treinatecla.compartilhado.DepoisDaResposta;
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EmailPropriedades;
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EnviadorDeEmail;
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
@@ -34,7 +32,8 @@ import br.com.squadtech_founders.treinatecla.conta.repository.UsuarioRepository;
 @Service
 public class SenhaService {
 
-	private static final Logger log = LoggerFactory.getLogger(SenhaService.class);
+	/** Vai para o log. O README ensina a procurar por ela. */
+	private static final String EMAIL_NAO_SAIU = "O e-mail da senha não saiu";
 
 	private final UsuarioRepository usuarios;
 
@@ -50,7 +49,7 @@ public class SenhaService {
 
 	private final EnviadorDeEmail enviador;
 
-	private final TaskExecutor fila;
+	private final DepoisDaResposta depois;
 
 	private final TransactionOperations transacao;
 
@@ -62,7 +61,7 @@ public class SenhaService {
 
 	public SenhaService(UsuarioRepository usuarios, PedidoDeSenhaRepository pedidos, LoginAbertoRepository logins,
 			LoginService loginService, PasswordEncoder codificador, LimiteDeTentativas limite,
-			EnviadorDeEmail enviador, TaskExecutor fila, TransactionOperations transacao,
+			EnviadorDeEmail enviador, DepoisDaResposta depois, TransactionOperations transacao,
 			SenhaPropriedades propriedades, EmailPropriedades email, Clock relogio) {
 		this.usuarios = usuarios;
 		this.pedidos = pedidos;
@@ -71,7 +70,7 @@ public class SenhaService {
 		this.codificador = codificador;
 		this.limite = limite;
 		this.enviador = enviador;
-		this.fila = fila;
+		this.depois = depois;
 		this.transacao = transacao;
 		this.propriedades = propriedades;
 		this.enderecoDoApp = email.enderecoDoApp();
@@ -80,13 +79,12 @@ public class SenhaService {
 
 	/**
 	 * Pede o link. A resposta não diz se o e-mail tem conta, nem pelo tempo que
-	 * leva: tudo o que depende disso roda depois, na fila, com a resposta já
-	 * entregue.
+	 * leva: tudo o que depende disso roda depois, com a resposta já entregue.
 	 */
 	public LinkPedidoDto pedirLink(String email, String ip) {
 		limite.contar("senha|" + email, propriedades.pedidosPorConta());
 		limite.contar("senha|" + ip, propriedades.pedidosPorIp());
-		naFila(() -> mandarLink(email));
+		depois.rodar(EMAIL_NAO_SAIU, () -> mandarLink(email));
 		return new LinkPedidoDto(propriedades.validadeDoLink().toMinutes());
 	}
 
@@ -135,7 +133,7 @@ public class SenhaService {
 			logins.encerrarTodos(usuario.getId());
 		});
 
-		naFila(() -> enviador.mandar(usuario.getEmail(),
+		depois.rodar(EMAIL_NAO_SAIU, () -> enviador.mandar(usuario.getEmail(),
 				EmailsDaConta.senhaMudou(enderecoDoApp + "/esqueci-senha")));
 		return loginService.entrarDepoisDaTroca(usuario, ip);
 	}
@@ -152,18 +150,6 @@ public class SenhaService {
 		return PedidoRecusadoException.campo("codigo",
 				"Ele dura %d minutos e funciona uma vez só. Pede outro, que chega rapidinho."
 						.formatted(propriedades.validadeDoLink().toMinutes()));
-	}
-
-	/** Roda depois da resposta. Se der errado, não há para quem responder: fica no log. */
-	private void naFila(Runnable tarefa) {
-		fila.execute(() -> {
-			try {
-				tarefa.run();
-			}
-			catch (RuntimeException erro) {
-				log.error("O e-mail da senha não saiu", erro);
-			}
-		});
 	}
 
 }

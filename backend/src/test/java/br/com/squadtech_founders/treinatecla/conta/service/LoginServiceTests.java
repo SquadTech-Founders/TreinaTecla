@@ -19,7 +19,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
 import br.com.squadtech_founders.treinatecla.conta.config.LoginPropriedades;
-import br.com.squadtech_founders.treinatecla.conta.dto.PedidoCadastroDto;
 import br.com.squadtech_founders.treinatecla.conta.dto.PedidoLoginDto;
 import br.com.squadtech_founders.treinatecla.conta.entity.Usuario;
 import br.com.squadtech_founders.treinatecla.conta.repository.LoginAbertoRepository;
@@ -32,7 +31,7 @@ import br.com.squadtech_founders.treinatecla.conta.repository.UsuarioRepository;
 class LoginServiceTests {
 
 	private static final LoginPropriedades PROPRIEDADES = new LoginPropriedades(Duration.ofMinutes(15),
-			Duration.ofDays(30), Duration.ofHours(12), Duration.ofSeconds(30), 4, Duration.ofMinutes(15), 5, 50, 50, 40);
+			Duration.ofDays(30), Duration.ofHours(12), Duration.ofSeconds(30), 4, Duration.ofMinutes(15), 5, 50, 50);
 
 	private static final Clock RELOGIO = Clock.systemUTC();
 
@@ -43,7 +42,7 @@ class LoginServiceTests {
 	private static LoginService service(UsuarioRepository usuarios, LoginAbertoRepository logins,
 			PasswordEncoder codificador) {
 		JwtEncoder tokens = pedido -> Jwt.withTokenValue("token").header("alg", "teste").subject("7").build();
-		return new LoginService(usuarios, logins, null, codificador,
+		return new LoginService(usuarios, logins, codificador,
 				new GeradorDeToken(tokens, RELOGIO, PROPRIEDADES), new LimiteDeTentativas(RELOGIO, PROPRIEDADES),
 				PROPRIEDADES, RELOGIO);
 	}
@@ -106,8 +105,6 @@ class LoginServiceTests {
 	@DisplayName("A senha nunca aparece quando um pedido é escrito num log")
 	void aSenhaNaoApareceNoLog() {
 		assertThat(new PedidoLoginDto("ana@teste.com", "segredo", true).toString()).doesNotContain("segredo");
-		assertThat(new PedidoCadastroDto("Ana", "ana@teste.com", "segredo", true, true).toString())
-				.doesNotContain("segredo");
 	}
 
 }

@@ -1,5 +1,6 @@
 package br.com.squadtech_founders.treinatecla.conta.service;
 
+import java.time.Duration;
 import java.util.List;
 
 import br.com.squadtech_founders.treinatecla.compartilhado.email.Email;
@@ -15,6 +16,24 @@ import br.com.squadtech_founders.treinatecla.compartilhado.email.ModeloDeEmail.B
 final class EmailsDaConta {
 
 	private EmailsDaConta() {
+	}
+
+	/** Para quem pediu para criar a conta: o caminho para terminar. */
+	static Email terminarConta(String link, Duration validade) {
+		return ModeloDeEmail.montar("Termina de criar sua conta no TreinaTecla",
+				List.of("Oi! Falta só um passo: escolher seu nome e sua senha."),
+				new Botao("Terminar minha conta", link),
+				List.of("O link vale por %s e funciona uma vez só.".formatted(Prazo.porExtenso(validade))),
+				"Não foi você? Ignora este e-mail: nenhuma conta foi criada.");
+	}
+
+	/** Para quem pediu para criar a conta com um e-mail que já tem uma. */
+	static Email jaTemConta(String linkParaEntrar) {
+		return ModeloDeEmail.montar("Você já tem conta no TreinaTecla",
+				List.of("Oi! Alguém tentou criar uma conta com este e-mail, mas ele já tem uma. Se foi você, é só entrar:"),
+				new Botao("Entrar", linkParaEntrar),
+				List.of("Esqueceu a senha? Na tela Entrar tem o \"Recuperar senha\"."),
+				"Não foi você? Ignora: nada mudou na sua conta.");
 	}
 
 	static Email linkDeSenha(String link, long minutos) {

@@ -16,6 +16,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import br.com.squadtech_founders.treinatecla.compartilhado.DepoisDaResposta;
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EmailPropriedades;
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EnviadorDeEmail;
 import br.com.squadtech_founders.treinatecla.conta.config.LoginPropriedades;
@@ -66,9 +67,9 @@ class SenhaServiceTests {
 
 		};
 		LimiteDeTentativas limite = new LimiteDeTentativas(relogio, new LoginPropriedades(
-				null, null, null, null, 4, Duration.ofMinutes(15), 0, 0, 0, 0));
+				null, null, null, null, 4, Duration.ofMinutes(15), 0, 0, 0));
 		return new SenhaService(usuarios, pedidos, null, null, null, limite, new EnviadorDeEmail(foraDoAr, email),
-				fila, null, new SenhaPropriedades(Duration.ofMinutes(30), 5, 30), email, relogio);
+				new DepoisDaResposta(fila), null, new SenhaPropriedades(Duration.ofMinutes(30), 5, 30), email, relogio);
 	}
 
 	@Test

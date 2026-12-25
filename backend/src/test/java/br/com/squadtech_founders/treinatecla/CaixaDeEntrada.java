@@ -45,6 +45,13 @@ public class CaixaDeEntrada extends JavaMailSenderImpl {
 		return List.copyOf(mensagens);
 	}
 
+	/** Abre a última mensagem deste endereço e tira ela da caixa. */
+	public Mensagem abrirETirar(String endereco) {
+		Mensagem ultima = de(endereco).getLast();
+		mensagens.remove(ultima);
+		return ultima;
+	}
+
 	public void esvaziar() {
 		mensagens.clear();
 	}

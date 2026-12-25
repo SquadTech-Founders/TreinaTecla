@@ -4,15 +4,19 @@ import {
   acessoDe,
   ANA,
   linkNaoVale,
+  linkPedido,
+  linkVale,
   recusa,
   semInternet,
   usarLoginDeMentira,
 } from '@/__tests__/apiDaConta'
 import {
-  cadastrar,
+  concluirCadastro,
+  conferirCadastro,
   conferirLinkDeSenha,
   entrar,
   ErroDaConta,
+  pedirCadastro,
   pedirLinkDeSenha,
   renovar,
   sair,
@@ -30,13 +34,6 @@ describe('api/conta', () => {
     const pedidos = usarLoginDeMentira({ login: () => acessoDe(ANA) })
     expect(await entrar(LOGIN)).toEqual(ANA)
     expect(pedidos).toEqual([{ endereco: 'login', corpo: LOGIN }])
-  })
-
-  it('cadastrar manda também o nome e a confirmação dos 13 anos', async () => {
-    const pedidos = usarLoginDeMentira({ cadastro: () => acessoDe(ANA, 201) })
-    const pedido = { ...LOGIN, nome: 'Ana', temIdadeMinima: true }
-    expect(await cadastrar(pedido)).toEqual(ANA)
-    expect(pedidos).toEqual([{ endereco: 'cadastro', corpo: pedido }])
   })
 
   it('erro da API vira a frase e os campos que ela mandou', async () => {
@@ -82,10 +79,40 @@ describe('api/conta', () => {
   })
 })
 
+describe('api/conta: criar conta', () => {
+  it('pedir o link manda só o e-mail e a confirmação dos 13 anos, e devolve a validade', async () => {
+    const pedidos = usarLoginDeMentira({ cadastro: () => linkPedido(1440) })
+    const pedido = { email: 'ana@teste.com', temIdadeMinima: true }
+    expect(await pedirCadastro(pedido)).toBe(1440)
+    expect(pedidos).toEqual([{ endereco: 'cadastro', corpo: pedido }])
+  })
+
+  it('o código do link vai no corpo do pedido, nunca no endereço', async () => {
+    const pedidos = usarLoginDeMentira({
+      'cadastro/conferir': linkVale,
+      'cadastro/concluir': () => acessoDe(ANA, 201),
+    })
+    const pedido = { codigo: 'abc', nome: 'Ana', senha: 'o gato comeu', continuarConectado: false }
+    expect(await conferirCadastro('abc')).toBe('ana@teste.com')
+    expect(await concluirCadastro(pedido)).toEqual(ANA)
+    expect(pedidos).toEqual([
+      { endereco: 'cadastro/conferir', corpo: { codigo: 'abc' } },
+      { endereco: 'cadastro/concluir', corpo: pedido },
+    ])
+  })
+
+  it('tentativas demais: a frase da API', async () => {
+    usarLoginDeMentira({ cadastro: () => recusa(429, 'Espera 15 minutos.') })
+    await expect(pedirCadastro({ email: 'ana@teste.com', temIdadeMinima: true })).rejects.toThrow(
+      'Espera 15 minutos.',
+    )
+  })
+})
+
 describe('api/conta: esqueci minha senha', () => {
   it('pedir o link manda o e-mail e devolve por quanto tempo ele vale', async () => {
     const pedidos = usarLoginDeMentira({
-      'senha/pedir': () => new Response('{"validadeEmMinutos": 30}', { status: 202 }),
+      'senha/pedir': () => linkPedido(30),
     })
     expect(await pedirLinkDeSenha('ana@teste.com')).toBe(30)
     expect(pedidos).toEqual([{ endereco: 'senha/pedir', corpo: { email: 'ana@teste.com' } }])
@@ -93,7 +120,7 @@ describe('api/conta: esqueci minha senha', () => {
 
   it('o código do link vai no corpo do pedido, nunca no endereço', async () => {
     const pedidos = usarLoginDeMentira({
-      'senha/conferir': () => new Response('{"email": "ana@teste.com"}'),
+      'senha/conferir': linkVale,
       'senha/trocar': () => acessoDe(ANA),
     })
     expect(await conferirLinkDeSenha('abc')).toBe('ana@teste.com')

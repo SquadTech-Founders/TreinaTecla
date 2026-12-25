@@ -27,21 +27,21 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
 | `api/` | Funções que chamam o backend: `etapas.ts` (`GET /api/etapas`), `vocabulario.ts` (`GET /api/vocabulario`) e `conta.ts` (cadastro, login e "Esqueci minha senha", em `/api/auth`) |
-| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CampoTexto` (rótulo, campo, dica e erro), `RecadoErro` (o erro que não é de um campo só), `CarimbosDias` (os dias que o módulo pede e os degraus da escada de revisões) |
+| `components/base/` | Peças genéricas reaproveitadas nas telas: `BotaoAcao`, `CaixaAviso`, `CampoTexto` e `CampoMarcar` (rótulo, campo ou caixinha, dica e erro), `RecadoErro` (o erro que não é de um campo só), `CarimbosDias` (os dias que o módulo pede e os degraus da escada de revisões) |
 | `components/layout/` | A moldura das telas: `CabecalhoApp`, `RodapeApp`, `LogoTreinaTecla`, `BotaoTema` e `MenuConta` (o círculo de quem está logado) |
 | `components/treino/` | A área de treino: `AreaTreino`, `CabecalhoTreino` e `ResumoRodada` |
 | `components/resultado/` | `ResultadoTeste` e `ResultadoRevisao` (com o `resultado.css` em comum), `TeclaPorTecla` (também no fim do treino) e `PerguntaDedo` |
 | `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
 | `components/jornada/` | `CartaoModulo`: um módulo na Jornada. `CartaoRevisao`: a escada de revisões, no topo |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho, neutro ou colorido), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
-| `components/conta/` | `FormularioConta`: entrar e criar conta. `CartaoSenha`: a moldura das duas telas de "Esqueci minha senha" |
+| `components/conta/` | `FormularioConta`: entrar e criar conta. `ConfereEmail`: o que aparece depois de pedir o link. `ContinuarConectado`: a caixinha. `CartaoConta`: a moldura das telas com um cartão só. `AvisoDoLink`: o link do e-mail não vale mais |
 | `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
 | `components/` | `AvisoApi`: o aviso de API fora do ar |
-| `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo), `useCurso` (busca os módulos e o vocabulário), `useProximoPasso` (o que vem depois de um treino ou de uma recuperação) e `useAgora` (a hora, atualizada quando a pessoa volta para a aba) |
+| `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo), `useCurso` (busca os módulos e o vocabulário), `useProximoPasso` (o que vem depois de um treino ou de uma recuperação), `useLinkDoEmail` (as telas que abrem pelo link de um e-mail) e `useAgora` (a hora, atualizada quando a pessoa volta para a aba) |
 | `views/` | Uma tela por rota. O `teste.css` é a moldura em comum do teste e da revisão |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
 | `stores/` | Estado compartilhado com Pinia: `tema.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos), `conta.ts` (quem está logado) e `progresso.ts` (o progresso do aluno, salvo neste navegador: papo reto, Módulo 0, aulas, estado do motor e o resumo de cada sessão) |
-| `formatos.ts` | Como os números aparecem na tela (precisão, travadas, PPM, tempo, dia) |
+| `formatos.ts` | Como os números aparecem na tela (precisão, travadas, PPM, tempo, prazo, dia) |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 
@@ -50,7 +50,8 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | Endereço | Tela | Cabeçalho |
 |---|---|---|
 | `/` | Página inicial | público, com "Entrar" |
-| `/entrar` | Entrar ou criar conta; quem já está logado vai para a Jornada | público |
+| `/entrar` | Entrar ou criar conta, e o "Confere seu e-mail"; com `?aba=criar`, abre em "Criar conta"; quem já está logado vai para a Jornada | público |
+| `/terminar-conta` | Escolher nome e senha. Abre pelo link do e-mail, com o código depois do `#` | público |
 | `/esqueci-senha` | Esqueci minha senha: pedir o link por e-mail | público |
 | `/nova-senha` | Criar a senha nova. Abre pelo link do e-mail, com o código depois do `#` | público |
 | `/checar-teclado` | Checagem do teclado ABNT2 (passo 1 do onboarding) | público, com "Passo 1 de 2" |
