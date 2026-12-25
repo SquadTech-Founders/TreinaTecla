@@ -78,6 +78,22 @@
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
 		</dependency>
 
+		<!-- Conta e login (H18) .............................................. -->
+		<!--
+			Spring Security com token JWT. "Resource server" é o nome que o
+			Spring dá para uma API que confere o token de cada pedido. Já traz
+			o bcrypt (senhas) e a biblioteca que assina e lê os tokens.
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- Bean Validation: @NotBlank, @Email... nos DTOs que chegam -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+
 		<!-- Testes ............................................................ -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -92,6 +108,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Liga os filtros de segurança no MockMvc (springSecurity()) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!--

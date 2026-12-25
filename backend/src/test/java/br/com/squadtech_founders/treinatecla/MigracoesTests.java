@@ -14,8 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Confere as migrações do Flyway (V1 estrutura, V2 dados iniciais e o
- * vocabulário, R__vocabulario) num MySQL 8.4 de verdade, o mesmo banco que
+ * Confere as migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas
+ * e o vocabulário, R__vocabulario) num MySQL 8.4 de verdade, o mesmo banco que
  * roda no docker-compose e no deploy.
  *
  * Critério de aceite da H02: "o banco sobe e as migrações rodam sozinhas".
@@ -35,7 +35,7 @@ class MigracoesTests {
 	private JdbcTemplate jdbc;
 
 	@Test
-	@DisplayName("O Flyway roda a V1, a V2 e depois o vocabulário (repetível) sozinho, na ordem, sem erro")
+	@DisplayName("O Flyway roda da V1 à V3 e depois o vocabulário (repetível) sozinho, na ordem, sem erro")
 	void asMigracoesRodamSozinhas() {
 		List<String> versionadas = jdbc.queryForList("""
 				SELECT version FROM flyway_schema_history
@@ -48,7 +48,7 @@ class MigracoesTests {
 				WHERE type = 'SQL' AND success AND version IS NULL
 				""", String.class);
 
-		assertThat(versionadas).containsExactly("1", "2");
+		assertThat(versionadas).containsExactly("1", "2", "3");
 		assertThat(repetiveis).containsExactly("vocabulario");
 	}
 
@@ -84,6 +84,17 @@ class MigracoesTests {
 				String.class, usuarioId);
 
 		assertThat(unidades).containsExactlyInAnyOrder("c = tecla", "ç = tecla", "lh = bigrama");
+	}
+
+	@Test
+	@DisplayName("joao@ e joão@ são contas diferentes: o e-mail é comparado letra por letra")
+	void emailComparadoLetraPorLetra() {
+		String cria = "INSERT INTO usuario (nome, email, senha_hash) VALUES ('Aluno', ?, 'hash-de-teste')";
+		jdbc.update(cria, "joao@teste.com");
+		jdbc.update(cria, "joão@teste.com");
+
+		assertThat(jdbc.queryForList("SELECT email FROM usuario WHERE email = 'joao@teste.com'", String.class))
+				.as("no collation padrão, viriam os dois").containsExactly("joao@teste.com");
 	}
 
 	@Test

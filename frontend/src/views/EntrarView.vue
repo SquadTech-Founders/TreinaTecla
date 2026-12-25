@@ -1,0 +1,266 @@
+<script setup lang="ts">
+// Entrar ou criar conta (tela 02 dos mockups). À esquerda, para que serve a conta; à direita,
+// as abas com o formulário. Quem já está logado passa direto para a Jornada.
+//
+// Até a H19, a conta ainda não guarda o progresso, e a tela diz isso.
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+
+import FormularioConta from '@/components/conta/FormularioConta.vue'
+import { useContaStore } from '@/stores/conta'
+
+type Modo = 'entrar' | 'criar'
+
+const TEXTOS = {
+  titulo: 'Conta é opcional. Mas é bem útil.',
+  explicacao:
+    'Dá pra fazer o curso inteiro sem cadastro. A conta serve pra você não perder nada se trocar de computador ou limpar o navegador.',
+  vantagens: [
+    'Só pede nome (ou apelido), e-mail e senha.',
+    'Sua senha fica embaralhada: nem a gente consegue ler.',
+    'A gente nunca guarda cada tecla que você aperta.',
+  ],
+  porEnquanto:
+    'Por enquanto, seu progresso continua só neste navegador. Levar ele pra conta é o próximo passo do TreinaTecla.',
+  abas: 'Entrar ou criar conta',
+  prefere: 'Prefere ficar assim?',
+  semConta: 'Continuar sem conta',
+}
+
+const ABAS: { modo: Modo; texto: string }[] = [
+  { modo: 'entrar', texto: 'Entrar' },
+  { modo: 'criar', texto: 'Criar conta' },
+]
+
+const modo = ref<Modo>('entrar')
+const abas = useTemplateRef<HTMLButtonElement[]>('abas')
+
+/** Setas trocam de aba, como manda o padrão de abas para quem usa o teclado. */
+async function trocarComSeta() {
+  modo.value = modo.value === 'entrar' ? 'criar' : 'entrar'
+  await nextTick()
+  abas.value?.find((aba) => aba.getAttribute('aria-selected') === 'true')?.focus()
+}
+
+const conta = useContaStore()
+const router = useRouter()
+watch(
+  () => conta.usuario,
+  (usuario) => {
+    if (usuario) void router.replace({ name: 'jornada' })
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <div class="entrar">
+    <section class="porque">
+      <h1>{{ TEXTOS.titulo }}</h1>
+      <p class="explicacao">{{ TEXTOS.explicacao }}</p>
+      <ul>
+        <li v-for="vantagem in TEXTOS.vantagens" :key="vantagem">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            aria-hidden="true"
+          >
+            <path d="M5 12l5 5 9-10" />
+          </svg>
+          {{ vantagem }}
+        </li>
+      </ul>
+      <p class="por-enquanto">
+        <!-- Computador -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="12" rx="2" />
+          <path d="M2 20h20" stroke-linecap="round" />
+        </svg>
+        {{ TEXTOS.porEnquanto }}
+      </p>
+    </section>
+
+    <section class="cartao">
+      <div class="abas" role="tablist" :aria-label="TEXTOS.abas">
+        <button
+          v-for="aba in ABAS"
+          :id="`aba-${aba.modo}`"
+          :key="aba.modo"
+          ref="abas"
+          type="button"
+          role="tab"
+          :aria-selected="modo === aba.modo"
+          :tabindex="modo === aba.modo ? 0 : -1"
+          aria-controls="painel-conta"
+          @click="modo = aba.modo"
+          @keydown.left.prevent="trocarComSeta"
+          @keydown.right.prevent="trocarComSeta"
+        >
+          {{ aba.texto }}
+        </button>
+      </div>
+      <div id="painel-conta" role="tabpanel" :aria-labelledby="`aba-${modo}`">
+        <FormularioConta :modo="modo" />
+      </div>
+      <p class="sem-conta">
+        {{ TEXTOS.prefere }}
+        <RouterLink :to="{ name: 'jornada' }">{{ TEXTOS.semConta }}</RouterLink>
+      </p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.entrar {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 48px;
+}
+
+.porque {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.15;
+}
+
+.explicacao {
+  margin: 0;
+  color: var(--texto2);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+li svg {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--sucesso);
+}
+
+.por-enquanto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--roxo-borda);
+  border-radius: var(--raio-m);
+  background: var(--roxo-fundo);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.por-enquanto svg {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  color: var(--roxo);
+}
+
+.cartao {
+  flex: 1 1 420px;
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+.abas {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 24px;
+  padding: 4px;
+  border-radius: var(--raio-m);
+  background: var(--painel2);
+}
+
+.abas button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--texto2);
+  font-family: var(--fonte-texto);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.abas button[aria-selected='true'] {
+  border-color: var(--roxo-borda);
+  background: var(--painel);
+  color: var(--roxo);
+}
+
+.sem-conta {
+  margin: 20px 0 0;
+  color: var(--texto2);
+  font-size: 14px;
+  text-align: center;
+}
+
+.sem-conta a {
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .entrar {
+    padding: 32px 20px;
+    gap: 32px;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  /* No celular o formulário vem primeiro: quem abriu esta tela quer entrar */
+  .cartao {
+    order: -1;
+    flex-basis: 100%;
+    padding: 20px;
+  }
+
+  .porque {
+    flex-basis: 100%;
+  }
+}
+</style>

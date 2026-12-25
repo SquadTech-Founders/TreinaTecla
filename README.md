@@ -21,6 +21,7 @@ de resultado).
 teste, até fechar a linha central), a **H35** (cota mínima por tecla no treino e no teste), a
 **H14** (avanço de módulo: X testes em Y dias diferentes), a **H15** (revisões espaçadas e
 manutenção) e a **H16** (recuperação depois de reprovar).
+**M3 — Contas:** em andamento, com a **H18** (cadastro e login).
 
 ---
 
@@ -35,7 +36,8 @@ TreinaTecla/
 │     ├─ curso/         O roteiro das aulas, a situação de cada módulo, os números e os textos do resultado e o filtro do vocabulário
 │     ├─ progresso/     O formato do progresso salvo no navegador: versão, conferência e conversão
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
-│     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario)
+│     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario,
+│     │                 conta.ts → /api/auth)
 │     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário)
 │     │                 e useProximoPasso.ts (o que vem depois de um treino)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
@@ -43,13 +45,16 @@ TreinaTecla/
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
-│     │                 modulo0/ (o "Testa a casa")
-│     ├─ views/         Uma tela por rota (Início, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
+│     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta)
+│     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
-│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o tema, o layout do teclado e a posição das mãos
+│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, quem está logado, o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
-│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/curso/   Módulo "curso" (catálogo de módulos e vocabulário)
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, R__vocabulario gerada)
+│  ├─ src/main/java/br/com/squadtech_founders/treinatecla/
+│  │  ├─ curso/         Módulo "curso": catálogo de módulos e vocabulário
+│  │  ├─ conta/         Módulo "conta": cadastro, login, senha e quem está conectado
+│  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço e o formato dos erros
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -65,7 +70,7 @@ quando ela termina.
 
 ### Camadas do backend
 
-O backend é dividido em módulos (`curso` hoje; `conta` e `treino` depois). Dentro
+O backend é dividido em módulos (`curso` e `conta` hoje; `treino` depois). Dentro
 de cada módulo, uma pasta por camada. O caminho de uma requisição, usando o
 `GET /api/etapas` como exemplo:
 
@@ -648,6 +653,94 @@ de onde parou (critério da H17). Quando as contas chegarem (H18 a H20), ele sob
    `http://localhost:5173` → `treinatecla.progresso`.
 5. Para começar do zero: apague essa chave ali, ou abra uma janela anônima.
 
+### Conta e login (`/entrar`)
+
+A conta é opcional: o curso inteiro funciona sem ela. Nesta versão ela ainda não guarda o progresso,
+que continua só no navegador; o envio chega na H19, e a tela diz isso.
+
+Quem está logado tem duas chaves, como num prédio:
+
+| | Token de acesso (JWT) | Código de renovação |
+|---|---|---|
+| É como | O crachá do dia | A chave de casa |
+| Vale | 15 minutos | 30 dias com **Continuar conectado**; sem marcar, até fechar o navegador (no máximo 12 horas) |
+| Onde fica | Vai no cabeçalho `Authorization` de cada pedido | Num cookie que o JavaScript não lê |
+| Para que serve | Abrir os endereços da API | Só para pegar outro token (`/api/auth/refresh`) ou sair |
+
+```
+entrar ──► confere a senha ──► token (no corpo) + código (no cookie)
+                                  │
+     15 minutos depois ──► /api/auth/refresh ──► token novo + código novo (o velho morre)
+```
+
+**O que protege a conta** (critério de segurança da DEC-205):
+
+- **Senha só como hash:** bcrypt, custo 12. Nem quem lê o banco descobre a senha.
+- **O código também:** na tabela `login_aberto` fica só o SHA-256 dele.
+- **Código velho derruba o login.** Ele troca a cada uso. Se um código já trocado reaparece, alguém
+  guardou uma cópia, e o servidor encerra aquele login. Duas abas renovando juntas têm uma folga de
+  30 segundos.
+- **Chave dos tokens sorteada quando a API sobe:** não existe segredo no repositório para vazar. A
+  API reiniciou? O navegador pega outro token com o cookie, sem ninguém perceber.
+- **Limite de tentativas:** 5 erros no mesmo e-mail e na mesma rede, e a API pede para esperar até
+  15 minutos. Há um limite mais folgado por rede e outro por e-mail.
+- **Não entrega quem tem conta:** no login, senha errada e e-mail sem conta recebem a mesma resposta,
+  no mesmo tempo. No cadastro, a frase é neutra, mas quem insistir ainda consegue deduzir: esconder
+  de vez exige confirmar por e-mail, que chega com a H33.
+- **Senha óbvia não passa:** mínimo de 8 caracteres, e nada de `Senha@123`, `flamengo10`, fileira do
+  teclado ou o próprio nome. Não exige maiúscula nem símbolo: frase é melhor.
+- **Tudo fechado, menos uma lista:** endereço novo já nasce pedindo login. O `PortasFechadasTests`
+  bate em todos sem login e reclama se algum abrir.
+- **Um aluno nunca vê os dados de outro:** o id do aluno sai sempre do token, assinado pelo servidor
+  (`AlunoLogado`), e nenhum endereço aceita receber esse id.
+
+Todos os números ficam no `application.properties` (`treinatecla.login.*`).
+
+| Arquivo | O que faz |
+|---|---|
+| `compartilhado/seguranca/SegurancaConfig.java` | Quais endereços abrem sem login |
+| `compartilhado/seguranca/AlunoLogado.java` | Quem está fazendo o pedido. É tudo o que os outros módulos sabem do login |
+| `compartilhado/erro/TratadorDeErros.java` | Todo erro no mesmo formato (Problem Details), em português |
+| `conta/service/LoginService.java` | Entrar, renovar e sair |
+| `conta/service/ContaService.java` | Criar e consultar a conta |
+| `conta/service/RegrasDaSenha.java` | Que senha serve |
+| `conta/service/LimiteDeTentativas.java` | O freio contra quem tenta adivinhar |
+| `frontend/src/stores/conta.ts` | Quem está logado neste navegador |
+| `frontend/src/components/layout/MenuConta.vue` | O círculo com a inicial: nome, e-mail, Configurações e Sair |
+
+#### Conferir à mão (critério da H18)
+
+Com o banco, o backend e o frontend de pé:
+
+1. Abra http://localhost:5173/entrar, clique em **Criar conta** e envie em branco: cada campo diz o que
+   falta. Tente a senha `flamengo10`: não passa.
+2. Preencha direito, marque os 13 anos e **Continuar conectado**, e crie. Você cai na Jornada, com o
+   círculo da sua inicial no alto.
+3. Feche o navegador inteiro e abra http://localhost:5173 de novo: continua logado.
+4. Abra uma segunda aba, clique no círculo e em **Sair**: a primeira aba sai junto.
+5. Entre de novo **sem** marcar **Continuar conectado**, feche o navegador inteiro e abra: saiu. (Se
+   o seu navegador estiver configurado para reabrir as abas da última vez, ele guarda o cookie; aí
+   quem encerra é o servidor, em 12 horas.)
+6. Erre a senha 5 vezes. Na sexta, nem a senha certa entra: a tela pede para esperar. Para não
+   esperar, reinicie o backend: a contagem fica na memória.
+7. Veja no banco que a senha não está lá:
+
+   ```sql
+   SELECT nome, email, senha_hash FROM usuario;
+   ```
+
+8. No PowerShell, veja o token abrindo a conta, e a porta fechada sem ele. Troque o e-mail e a senha
+   pelos que você criou:
+
+   ```powershell
+   $corpo = @{ email = 'voce@teste.com'; senha = 'sua senha'; continuarConectado = $false } | ConvertTo-Json
+   $acesso = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/login -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($corpo))
+   Invoke-RestMethod -Uri http://localhost:8080/api/me -Headers @{ Authorization = "Bearer $($acesso.token)" }
+
+   # Sem o token: 401
+   curl.exe -s -i http://localhost:8080/api/me
+   ```
+
 ### Vocabulário (`ferramentas/vocabulario/`)
 
 As palavras do curso são de verdade, e nenhuma pede tecla que o aluno ainda não aprendeu (RN01).
@@ -762,11 +855,12 @@ algo como:
 ```
 Migrating schema `treinatecla` to version "1 - estrutura"
 Migrating schema `treinatecla` to version "2 - dados iniciais"
+Migrating schema `treinatecla` to version "3 - contas"
 Migrating schema `treinatecla` with repeatable migration "vocabulario"
-Successfully applied 3 migrations to schema `treinatecla`, now at version v2
+Successfully applied 4 migrations to schema `treinatecla`, now at version v3
 ```
 
-O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v2") e
+O vocabulário é uma migração **repetível**: não tem número de versão (por isso continua "v3") e
 roda de novo só quando o arquivo muda. Nas próximas vezes aparece
 `Schema `treinatecla` is up to date. No migration necessary.`
 
@@ -844,6 +938,60 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 |---|---|
 | `GET /api/etapas` | Os módulos do curso, na ordem, com os parâmetros de cada um |
 | `GET /api/vocabulario` | O vocabulário validado inteiro, com a versão (H10) |
+| `POST /api/auth/cadastro` | Cria a conta e já entra: `201` com o token, e o cookie (H18) |
+| `POST /api/auth/login` | Entra: `200` com o token, e o cookie |
+| `POST /api/auth/refresh` | Outro token, usando o cookie; `401` se precisa da senha de novo |
+| `POST /api/auth/logout` | Sai deste navegador: `204` |
+| `GET /api/me` | Nome e e-mail de quem está logado. **Pede o token** |
+
+Os dois primeiros e os de `/api/auth` abrem sem login. Todo o resto responde `401` sem o token.
+
+### `/api/auth` e `GET /api/me`
+
+Criar a conta (`POST /api/auth/cadastro`). O login manda só `email`, `senha` e `continuarConectado`:
+
+```json
+{
+  "nome": "Ana",
+  "email": "ana@teste.com",
+  "senha": "o gato comeu a pipoca",
+  "temIdadeMinima": true,
+  "continuarConectado": false
+}
+```
+
+A resposta do cadastro, do login e da renovação:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "expiraEmSegundos": 900,
+  "usuario": { "nome": "Ana", "email": "ana@teste.com" }
+}
+```
+
+O código de renovação nunca aparece no JSON: ele vai no cookie `treinatecla_login`.
+
+### Erros
+
+Todo erro sai no mesmo formato, o **Problem Details** (RFC 9457). A tela mostra o `detail`. O `campos`
+só aparece quando o erro é de um campo do formulário:
+
+```json
+{
+  "title": "Pedido inválido",
+  "status": 400,
+  "detail": "Confere os campos marcados.",
+  "campos": { "senha": "Usa pelo menos 8 caracteres." }
+}
+```
+
+| Status | Quando |
+|---|---|
+| `400` | Campo errado, ou JSON quebrado |
+| `401` | Sem login, login vencido, ou e-mail e senha que não batem |
+| `409` | Não deu para criar a conta com aquele e-mail |
+| `429` | Tentativas demais. O cabeçalho `Retry-After` diz quantos segundos esperar |
 
 ### `GET /api/etapas`
 
@@ -944,7 +1092,7 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V3__descricao.sql`).
+`backend/src/main/resources/db/migration` com a próxima versão (`V4__descricao.sql`).
 A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
 quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
 importador.
@@ -968,14 +1116,16 @@ npx vitest run     # testes unitários
 npx vitest run src/motor   # só os testes do motor
 npx vitest run treino      # só os testes da área e da tela de treino
 npx vitest run progresso   # só os testes do progresso salvo
+npx vitest run conta       # só os testes da conta
 npm run build      # checagem de tipos + build de produção
 npm run lint       # Oxlint + ESLint
 
 # Backend (dentro de backend/) — precisa do Docker Desktop aberto
 .\mvnw.cmd test
 
-# Só uma classe de teste (o teste do mapper nem precisa do Docker)
+# Só uma classe de teste (estes nem precisam do Docker)
 .\mvnw.cmd test "-Dtest=EtapaMapperTests"
+.\mvnw.cmd test "-Dtest=RegrasDaSenhaTests,LimiteDeTentativasTests"
 
 # Igual ao CI: testes + o .jar
 .\mvnw.cmd verify
@@ -989,7 +1139,12 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1, V2 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç` |
+| Backend | `MigracoesTests` | V1 a V3 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: criar conta, entrar, renovar e sair; só hash no banco; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; dois cadastros e duas abas no mesmo instante; código roubado derruba o login |
+| Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido |
+| Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
+| Backend | `TratadorDeErrosTests` | Erro inesperado não vaza detalhe do servidor; sem banco |
+| Backend | `RegrasDaSenhaTests`, `LimiteDeTentativasTests`, `LoginServiceTests` | Que senha serve; a contagem das tentativas, até com mil juntas; quem não tem conta também passa pela conferência da senha; sem banco |
 | Backend | `EtapaControllerTests` | `GET /api/etapas` de ponta a ponta, contra o contrato JSON |
 | Backend | `EtapaMapperTests` | Teclas separadas uma por uma (espaço e `ç` incluídos), sem banco |
 | Backend | `VocabularioRegrasTests` | Critério da H10, sobre as ~26 mil palavras: máscara de cada uma recalculada do zero em Java, RN01 módulo por módulo (conta de bits no MySQL = conferência letra por letra), nenhuma palavra da lista de bloqueio no banco, origem registrada |
@@ -1002,6 +1157,8 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca e navegador sem `localStorage` |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
+| Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador |
+| Conta | `MenuConta.spec.ts`, `CampoTexto.spec.ts` | O círculo no lugar do "Entrar", o menu com o teclado e com o mouse, sair sem internet; rótulo, dica e erro ligados ao campo |
 | Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
 | Curso | `RevisaoView.spec.ts`, `revisao.spec.ts` (`curso/`) | A revisão vencida no topo da Jornada (critério da H15); passar, não passar, treinar e recuperar o degrau; com ajuda vira prática; a manutenção; feita ou apagada em outra aba |
@@ -1137,12 +1294,15 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V3__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V4__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |
 | `port is already allocated` ou `ports are not available` no `docker compose up` | Outro programa (ou o próprio Windows) está usando a porta 3307. Feche o programa, ou troque a porta no `docker-compose.yml` **e** no `application.properties`. |
 | Comentários do Java com acento ou cedilha quebrados no IntelliJ (`Ã§` no lugar de `ç`) | O IntelliJ está lendo os arquivos como `windows-1252`, mas eles são UTF-8. Ajuste o **File Encodings** (veja [Pelo IntelliJ](#pelo-intellij)). Se algum arquivo continuar quebrado, clique na codificação no canto de baixo, à direita, escolha `UTF-8` e depois **Reload**. Nunca clique em **Convert**: ele grava o arquivo com os caracteres estragados. Depois, rode `git status`: se aparecer algum `.java` alterado sem você ter mexido, desfaça com `git restore <arquivo>`. |
+| Entrei na conta, mas ao recarregar a página ela saiu | O cookie do login só viaja em HTTPS ou no `localhost`. Abriu o app pelo IP da rede (`http://192.168...`)? O navegador não guarda o cookie. Use http://localhost:5173, no Chrome, no Edge ou no Firefox. |
+| "Muitas tentativas seguidas" ao entrar | Foram 5 erros em 15 minutos. Espere, ou, no desenvolvimento, reinicie o backend: a contagem fica na memória. |
+| Esqueci a senha da conta de teste | O "Esqueci minha senha" chega na H33. Até lá, apague a conta no banco (`DELETE FROM usuario WHERE email = '...';`) e crie de novo. |
 | O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com a conta (H19), ele vai para o servidor. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |

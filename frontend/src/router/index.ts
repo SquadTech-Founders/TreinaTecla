@@ -34,6 +34,7 @@ declare module 'vue-router' {
 const JornadaView = () => import('@/views/JornadaView.vue')
 const ChecarTecladoView = () => import('@/views/ChecarTecladoView.vue')
 const PapoRetoView = () => import('@/views/PapoRetoView.vue')
+const EntrarView = () => import('@/views/EntrarView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
 const Modulo0View = () => import('@/views/Modulo0View.vue')
 const AulaView = () => import('@/views/AulaView.vue')
@@ -55,7 +56,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/entrar',
     name: 'entrar',
-    component: EmConstrucaoView,
+    component: EntrarView,
     meta: { titulo: 'Entrar', area: 'publica' },
   },
   {
