@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { montarNaRota } from '@/__tests__/montar'
-import { salvarProgresso } from '@/__tests__/progresso'
+import { salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import { diaDoAluno } from '@/motor'
+import { CTX } from '@/motor/__tests__/dados'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import CabecalhoApp from '../CabecalhoApp.vue'
 
@@ -33,6 +35,18 @@ describe('CabecalhoApp', () => {
     expect(wrapper.get('.link-logo .assinatura').text()).toBe('SquadTech Founders')
     expect(wrapper.find('.squadtech').exists()).toBe(false)
     expect(wrapper.find('img').exists()).toBe(false)
+  })
+
+  it('o selo do embalo (H36) só aparece nas telas do app, e só quando há embalo', async () => {
+    const zerado = await montarNaRota(CabecalhoApp, '/jornada')
+    expect(zerado.wrapper.find('.embalo').exists()).toBe(false)
+
+    const sessao = { ...TESTE_REPROVADO, dia: diaDoAluno(CTX), duracaoMs: 300_000 }
+    salvarProgresso({ sessoes: [sessao] })
+    const jornada = await montarNaRota(CabecalhoApp, '/jornada')
+    expect(jornada.wrapper.get('.embalo').text()).toBe('Embalo: 1 dia')
+    const inicio = await montarNaRota(CabecalhoApp, '/')
+    expect(inicio.wrapper.find('.embalo').exists()).toBe(false)
   })
 
   it('na página inicial: sem menu e com o "Entrar"', async () => {

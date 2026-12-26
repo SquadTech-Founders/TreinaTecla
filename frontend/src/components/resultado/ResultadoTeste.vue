@@ -8,6 +8,8 @@ import { computed, onMounted, useTemplateRef } from 'vue'
 import type { Etapa } from '@/api/etapas'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CarimbosDias from '@/components/base/CarimbosDias.vue'
+import ChuvaDeConfete from '@/components/base/ChuvaDeConfete.vue'
+import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import { carimbosDosDias, POR_QUE_OUTRO_DIA, proximoDia } from '@/curso/dias'
 import { nomeSemDetalhe } from '@/curso/modulos'
 import { textoDoMotivo } from '@/curso/motivos'
@@ -184,13 +186,7 @@ onMounted(() => cabeca.value?.focus())
     aria-labelledby="titulo-resultado"
   >
     <div class="topo">
-      <div v-if="fechouTudo" class="confete" aria-hidden="true">
-        <i
-          v-for="n in 24"
-          :key="n"
-          :style="{ left: `${4 * n}%`, animationDelay: `${((n * 7) % 12) * 0.12}s` }"
-        ></i>
-      </div>
+      <ChuvaDeConfete v-if="fechouTudo" />
       <span class="icone" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
           <template v-if="fim === 'quase'">
@@ -278,6 +274,8 @@ onMounted(() => cabeca.value?.focus())
       <PerguntaDedo v-if="fim !== 'outra-aba'" v-model="dedo" class="painel" />
     </div>
 
+    <FestaDaMeta />
+
     <div v-if="fim !== 'quase'" class="passo">
       <div>
         <h3>{{ TEXTOS.proximoPasso }}</h3>
@@ -341,41 +339,5 @@ onMounted(() => cabeca.value?.focus())
 
 .festa .icone {
   background: var(--roxo);
-}
-
-.confete {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.confete i {
-  position: absolute;
-  top: -14px;
-  width: 8px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--roxo);
-  animation: cair 2.4s ease-in both;
-}
-
-.confete i:nth-child(3n) {
-  background: var(--sucesso);
-}
-
-.confete i:nth-child(3n + 1) {
-  background: var(--aviso);
-}
-
-@keyframes cair {
-  to {
-    transform: translateY(320px) rotate(540deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .confete {
-    display: none;
-  }
 }
 </style>

@@ -3,6 +3,7 @@
 import type { Aleatorio, ContextoMotor, Dia } from './tipos'
 
 const MS_POR_HORA = 3_600_000
+const MS_POR_DIA = 24 * MS_POR_HORA
 
 /** Soma uma lista de números, na ordem (a ordem importa no último dígito do ponto flutuante). */
 export function soma(valores: readonly number[]): number {
@@ -52,7 +53,7 @@ export function embaralhar<T>(lista: T[], rng: Aleatorio): T[] {
  * Dia do aluno (RN16): a data no fuso do navegador, menos HORA_VIRADA_DIA horas.
  * Treino à 1h da manhã conta para o dia anterior, porque o que consolida é o sono.
  */
-export function diaDoAluno(ctx: ContextoMotor, data: Date = new Date()): Dia {
+export function diaDoAluno(ctx: Pick<ContextoMotor, 'config'>, data: Date = new Date()): Dia {
   const d = new Date(data.getTime() - ctx.config.HORA_VIRADA_DIA * MS_POR_HORA)
   const mes = String(d.getMonth() + 1).padStart(2, '0')
   const dia = String(d.getDate()).padStart(2, '0')
@@ -64,6 +65,11 @@ export function somarDias(dia: Dia, n: number): Dia {
   const d = new Date(`${dia}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
+}
+
+/** Quantos dias vão de um até o outro: de 24/12 a 26/12, 2. */
+export function diasEntre(de: Dia, ate: Dia): number {
+  return Math.round((Date.parse(ate) - Date.parse(de)) / MS_POR_DIA)
 }
 
 /** A letra sem o acento: 'ã' → 'a'. O 'ç' continua 'ç': ele é outra tecla, não um c com acento. */

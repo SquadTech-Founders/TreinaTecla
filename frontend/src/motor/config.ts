@@ -138,6 +138,14 @@ export const CONFIG_PADRAO = {
   /** Tecla que chegou na meta subindo pelo menos isso na sessão ganha destaque (0,03 = 3 pontos). */
   GANHO_DESTAQUE: 0.03,
 
+  // --- Meta mínima diária (H36, DEC-033) ------------------------------------
+  /** Quantos minutos por dia, no mínimo, para quem ainda não domina nenhuma tecla. */
+  META_BASE_MIN: 5,
+  /** A cada tantas teclas dominadas (estáveis ou consolidadas), a meta cresce 1 minuto. */
+  META_TECLAS_POR_MINUTO: 4,
+  /** A meta para de crescer aqui. Treinar mais que ela pode sempre. */
+  META_MAXIMA_MIN: 20,
+
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
   HORA_VIRADA_DIA: 4,

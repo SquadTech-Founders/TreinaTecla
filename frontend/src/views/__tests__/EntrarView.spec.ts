@@ -291,6 +291,11 @@ describe('EntrarView: o que a tela promete', () => {
     expect(wrapper.text()).not.toContain('Achamos')
   })
 
+  it('a prática da aula (H36) não é treino: não entra nessa conta', async () => {
+    salvarProgresso({ sessoes: [{ ...TESTE_REPROVADO, tipo: 'aula' }] })
+    expect((await montar()).wrapper.text()).not.toContain('Achamos')
+  })
+
   it('tem treino sem conta neste navegador: conta o que vai acontecer com ele', async () => {
     const frase = async () => (await montar()).wrapper.find('.treinos-aqui').text()
     salvarProgresso({ sessoes: [TESTE_REPROVADO] })

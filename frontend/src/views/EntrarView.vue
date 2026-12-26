@@ -9,6 +9,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ConfereEmail from '@/components/conta/ConfereEmail.vue'
 import FormularioConta from '@/components/conta/FormularioConta.vue'
 import { formatarTreinos } from '@/formatos'
+import { ehTreino } from '@/progresso/formato'
 import { useContaStore } from '@/stores/conta'
 import { useProgressoStore } from '@/stores/progresso'
 
@@ -61,7 +62,9 @@ function voltar(para: Modo) {
 
 /** Os treinos feitos sem conta neste navegador. Depois de entrar, a Jornada pergunta de quem são. */
 const progresso = useProgressoStore()
-const treinosAqui = computed(() => (progresso.dono === null ? progresso.sessoes.length : 0))
+const treinosAqui = computed(() =>
+  progresso.dono === null ? progresso.sessoes.filter(ehTreino).length : 0,
+)
 
 const conta = useContaStore()
 const router = useRouter()

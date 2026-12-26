@@ -168,12 +168,12 @@ public class ProgressoRepository {
 		String lista = json.writeValueAsString(sessoes);
 		banco.sql("""
 				INSERT INTO sessao (usuario_id, codigo, etapa_id, tipo, nivel_ajuda, usou_ajuda, iniciada_em, dia_local,
-				  caracteres, acertos, erros, ppm, precisao, taxa_hesitacao, duracao_ms, qualificou, tecla_fraca,
-				  dedo_certo)
+				  caracteres, acertos, erros, ppm, precisao, taxa_hesitacao, duracao_ms, meta_min, qualificou,
+				  tecla_fraca, dedo_certo)
 				SELECT :aluno, nova.codigo, nova.etapa_id, nova.tipo, nova.nivel_ajuda, nova.usou_ajuda,
 				  CAST(TRIM(TRAILING 'Z' FROM nova.iniciada_em) AS DATETIME(3)), nova.dia,
 				  nova.caracteres, nova.acertos, nova.erros, nova.ppm, nova.precisao, nova.taxa_hesitacao,
-				  nova.duracao_ms, nova.qualificou, nova.tecla_fraca, nova.dedo_certo
+				  nova.duracao_ms, nova.meta_min, nova.qualificou, nova.tecla_fraca, nova.dedo_certo
 				FROM JSON_TABLE(:sessoes, '$[*]' COLUMNS (
 				  codigo         CHAR(36)          PATH '$.codigo',
 				  etapa_id       VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.etapaId',
@@ -189,6 +189,7 @@ public class ProgressoRepository {
 				  precisao       DECIMAL(5,4)      PATH '$.precisao',
 				  taxa_hesitacao DECIMAL(5,4)      PATH '$.taxaHesitacao',
 				  duracao_ms     INT UNSIGNED      PATH '$.duracaoMs',
+				  meta_min       TINYINT UNSIGNED  PATH '$.metaMin',
 				  qualificou     BOOLEAN           PATH '$.qualificou',
 				  tecla_fraca    BOOLEAN           PATH '$.teclaFraca',
 				  dedo_certo     VARCHAR(20)       PATH '$.dedoCerto'
@@ -318,7 +319,7 @@ public class ProgressoRepository {
 	public List<SessaoDto> buscarSessoes(long alunoId) {
 		return banco.sql("""
 				SELECT codigo, tipo, etapa_id, iniciada_em, dia_local, nivel_ajuda, usou_ajuda, caracteres, acertos,
-				  erros, ppm, precisao, taxa_hesitacao, duracao_ms, qualificou, tecla_fraca, dedo_certo
+				  erros, ppm, precisao, taxa_hesitacao, duracao_ms, meta_min, qualificou, tecla_fraca, dedo_certo
 				FROM sessao
 				WHERE usuario_id = :aluno
 				ORDER BY iniciada_em, id
@@ -339,6 +340,7 @@ public class ProgressoRepository {
 						linha.getDouble("precisao"),
 						linha.getDouble("taxa_hesitacao"),
 						linha.getLong("duracao_ms"),
+						linha.getObject("meta_min", Integer.class),
 						linha.getBoolean("qualificou"),
 						linha.getBoolean("tecla_fraca"),
 						linha.getString("dedo_certo"),

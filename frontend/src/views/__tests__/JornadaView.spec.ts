@@ -89,6 +89,14 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     expect(acoes(1)[0]).toEqual(['Começar o treino', '/treino', true])
   })
 
+  it('só fez a aula, e a prática dela ficou guardada: o treino ainda vai começar', async () => {
+    const { acoes } = await montarJornada({
+      aulas: AULA_FEITA,
+      sessoes: [{ ...TESTE_REPROVADO, tipo: 'aula' }],
+    })
+    expect(acoes(1)[0]).toEqual(['Começar o treino', '/treino', true])
+  })
+
   it('aula pela metade: "Continuar a aula"', async () => {
     const { acoes } = await montarJornada({
       comeco: COMECO,
@@ -376,6 +384,20 @@ describe('JornadaView: com conta (H19)', () => {
     // Até responder, nada disputa com a pergunta, nem a faixa diz que tá tudo guardado
     expect(wrapper.findAll('.primario').map((b) => b.text())).toEqual(['Levar pra minha conta'])
     expect(wrapper.find('.faixa').exists()).toBe(false)
+  })
+
+  it('a prática da aula (H36) não entra na conta dos treinos dessa pergunta', async () => {
+    const aula = { ...treino('2026-12-25'), tipo: 'aula' as const }
+    salvarProgresso({ ...SEM_CONTA, sessoes: [...SEM_CONTA.sessoes, aula] })
+    const { cartao } = await entrarNaJornada()
+    expect(cartao().text()).toContain('2 treinos, o último em 24/12')
+  })
+
+  it('só aula: a pergunta fala de aulas', async () => {
+    const aula = { ...treino('2026-12-25'), tipo: 'aula' as const }
+    salvarProgresso({ aulas: AULA_FEITA, sessoes: [aula] })
+    const { cartao } = await entrarNaJornada()
+    expect(cartao().get('h2').text()).toBe('Essas aulas são suas?')
   })
 
   it('"Levar pra minha conta": o curso continua de onde parou, e sobe', async () => {

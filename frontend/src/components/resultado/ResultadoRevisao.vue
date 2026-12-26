@@ -7,6 +7,7 @@ import { computed, onMounted, useTemplateRef } from 'vue'
 import type { Etapa } from '@/api/etapas'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CarimbosDias from '@/components/base/CarimbosDias.vue'
+import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import { textoDoMotivo } from '@/curso/motivos'
 import { fraseDoQuePassou, numerosDaRevisao } from '@/curso/numeros'
 import { tituloDaRecuperacao } from '@/curso/recuperacao'
@@ -196,6 +197,8 @@ onMounted(() => cabeca.value?.focus())
         </div>
       </div>
     </div>
+
+    <FestaDaMeta />
 
     <div v-if="fim !== 'quase'" class="passo">
       <div>

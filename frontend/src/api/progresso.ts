@@ -27,7 +27,7 @@ export interface UnidadeDaApi extends MetricaUnidade {
 /** O resumo de uma sessão. Igual ao SessaoDto do backend. */
 export interface SessaoDaApi {
   codigo: string
-  tipo: 'treino' | 'teste' | 'revisao' | 'recuperacao' | 'foco'
+  tipo: 'treino' | 'teste' | 'revisao' | 'recuperacao' | 'foco' | 'aula'
   etapaId: string | null
   iniciadaEm: string
   dia: Dia
@@ -40,6 +40,7 @@ export interface SessaoDaApi {
   precisao: number
   taxaHesitacao: number
   duracaoMs: number
+  metaMin: number | null
   qualificou: boolean
   teclaFraca: boolean
   dedoCerto: 'sim' | 'as-vezes' | 'nao-reparei' | null

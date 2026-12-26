@@ -80,6 +80,7 @@ export const TESTE_REPROVADO: SessaoSalva = {
   precisao: 0.9211,
   taxaHesitacao: 0.05,
   duracaoMs: 160_000,
+  metaMin: 5,
   qualificou: false,
   teclaFraca: false,
   dedoCerto: null,

@@ -8,7 +8,7 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import { cursoConcluido, indiceDaVez, nomeSemDetalhe } from '@/curso/modulos'
 import { formatarDia, formatarTreinos } from '@/formatos'
 import type { ContextoMotor } from '@/motor'
-import type { ProgressoSalvo } from '@/progresso/formato'
+import { ehTreino, type ProgressoSalvo } from '@/progresso/formato'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{ ctx: ContextoMotor; semConta: ProgressoSalvo }>()
@@ -29,18 +29,20 @@ const TEXTOS = {
   naoSaoMinhas: 'Não são minhas',
 }
 
-const temTreino = computed(() => props.semConta.sessoes.length > 0)
+const treinos = computed(() => props.semConta.sessoes.filter(ehTreino))
+const temTreino = computed(() => treinos.value.length > 0)
 
 const oQue = computed(() => {
-  const { aluno, sessoes } = props.semConta
-  const ultima = sessoes[sessoes.length - 1]
+  const { aluno } = props.semConta
+  const quantos = treinos.value.length
+  const ultima = treinos.value[quantos - 1]
   if (!ultima) return TEXTOS.soAulas
   const { etapas } = props.ctx
   const modulo = cursoConcluido(etapas, aluno)
     ? TEXTOS.curso
     : nomeSemDetalhe(etapas[indiceDaVez(etapas, aluno)]!)
-  const quando = sessoes.length === 1 ? 'feito em' : 'o último em'
-  return `${modulo}, ${formatarTreinos(sessoes.length)}, ${quando} ${formatarDia(ultima.dia)}.`
+  const quando = quantos === 1 ? 'feito em' : 'o último em'
+  return `${modulo}, ${formatarTreinos(quantos)}, ${quando} ${formatarDia(ultima.dia)}.`
 })
 
 const progresso = useProgressoStore()

@@ -6,6 +6,7 @@
 // - telas do app (meta.area = 'app'): logo com "SquadTech Founders" bem pequeno
 //   embaixo do nome (DEC-081), menu principal no topo (DEC-030) e o atalho
 //   para Configurações e perfil.
+// Também nas telas do app, o selo do embalo (H36). No zero ele não aparece: não há o que mostrar.
 // Quem está logado vê o círculo com a inicial dele (MenuConta), em qualquer tela, no lugar
 // do "Entrar" e do atalho.
 // No onboarding (checagem do teclado e papo reto), mostra também "Passo 1 de 2".
@@ -14,6 +15,8 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import logoSquadTech from '@/assets/squadtech.png'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import { useEmbalo } from '@/composables/useEmbalo'
+import { formatarDias } from '@/formatos'
 import { useContaStore } from '@/stores/conta'
 import { useProgressoStore } from '@/stores/progresso'
 import BotaoTema from './BotaoTema.vue'
@@ -34,6 +37,7 @@ const route = useRoute()
 const telaDoApp = computed(() => route.meta.area === 'app')
 
 const conta = useContaStore()
+const embalo = useEmbalo()
 
 /** O passo da rota, só enquanto o onboarding não terminou: refazer a checagem não é passo. */
 const progresso = useProgressoStore()
@@ -72,6 +76,7 @@ const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo
     </nav>
 
     <div class="acoes">
+      <span v-if="telaDoApp && embalo > 0" class="embalo">Embalo: {{ formatarDias(embalo) }}</span>
       <BotaoTema />
       <MenuConta v-if="conta.usuario" :usuario="conta.usuario" />
       <!-- Enquanto confere quem está logado, nada: senão o "Entrar" piscaria antes do círculo -->
@@ -196,6 +201,16 @@ const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.embalo {
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .perfil {

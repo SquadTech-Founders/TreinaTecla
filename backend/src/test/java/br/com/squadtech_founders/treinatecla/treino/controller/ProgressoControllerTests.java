@@ -97,7 +97,7 @@ class ProgressoControllerTests {
 	private static SessaoDto semTeclas(SessaoDto s) {
 		return new SessaoDto(s.codigo(), s.tipo(), s.etapaId(), s.iniciadaEm(), s.dia(), s.nivelAjuda(), s.usouAjuda(),
 				s.caracteres(), s.acertos(), s.erros(), s.ppm(), s.precisao(), s.taxaHesitacao(), s.duracaoMs(),
-				s.qualificou(), s.teclaFraca(), s.dedoCerto(), List.of());
+				s.metaMin(), s.qualificou(), s.teclaFraca(), s.dedoCerto(), List.of());
 	}
 
 	private int quantos(String tabela) {
@@ -180,11 +180,11 @@ class ProgressoControllerTests {
 							"11111111-1111-4111-8111-111111111111 | treino | asdf | 2026-12-22 21:00:00.123 | 2026-12-22 | 2 | 0",
 							"22222222-2222-4222-8222-222222222222 | teste | asdf | 2026-12-23 04:30:00.000 | 2026-12-22 | 3 | 0");
 			assertThat(linhas(
-					"caracteres, acertos, erros, ppm, precisao, taxa_hesitacao, duracao_ms, qualificou, tecla_fraca, dedo_certo",
+					"caracteres, acertos, erros, ppm, precisao, taxa_hesitacao, duracao_ms, meta_min, qualificou, tecla_fraca, dedo_certo",
 					"sessao ORDER BY iniciada_em"))
 					.containsExactly(
-							"140 | 131 | 9 | 10.4 | 0.9357 | 0.0610 | 161500 | 0 | 1 | -",
-							"152 | 150 | 2 | 11.2 | 0.9868 | 0.0500 | 160000 | 1 | 0 | as-vezes");
+							"140 | 131 | 9 | 10.4 | 0.9357 | 0.0610 | 161500 | 5 | 0 | 1 | -",
+							"152 | 150 | 2 | 11.2 | 0.9868 | 0.0500 | 160000 | 5 | 1 | 0 | as-vezes");
 			assertThat(linhas("unidade, tentativas, erros, tempo_medio_ms", "metrica_sessao_unidade ORDER BY tentativas"))
 					.containsExactly("ç | 2 | 2 | -", "as | 7 | 0 | 390.0", "f | 12 | 1 | 412.4");
 		}
@@ -263,6 +263,20 @@ class ProgressoControllerTests {
 
 			assertThat(linhas("codigo, tipo", "sessao")).containsExactly(codigo + " | foco");
 			assertThat(busca(ana).sessoes()).extracting(SessaoDto::tipo).containsExactly("foco");
+		}
+
+		@Test
+		@DisplayName("A prática da aula (H36) sobe e volta com o tipo dela e com a meta do dia, e a sessão antiga vem sem meta")
+		void aPraticaDaAulaVoltaComAMeta() {
+			UUID aula = UUID.randomUUID();
+			UUID antiga = UUID.randomUUID();
+			manda(ana, pedido("", "", String.join(",",
+					sessao(antiga, "asdf", 10, null).replace("2026-12-23T12:00", "2026-12-21T12:00"),
+					sessao(aula, "asdf", 12, null).replace("\"teste\"", "\"aula\"")
+							.replace("\"duracaoMs\": 90000", "\"duracaoMs\": 90000, \"metaMin\": 6"))));
+
+			assertThat(linhas("tipo, meta_min", "sessao ORDER BY iniciada_em")).containsExactly("teste | -", "aula | 6");
+			assertThat(busca(ana).sessoes()).extracting(SessaoDto::metaMin).containsExactly(null, 6);
 		}
 
 		@Test
@@ -563,6 +577,7 @@ class ProgressoControllerTests {
 					contrato.replace("0.9868", "98.68"),
 					contrato.replace("22222222-2222-4222-8222-222222222222", "não é um código"),
 					contrato.replace("\"tipo\": \"teste\"", "\"tipo\": \"prova\""),
+					contrato.replace("\"metaMin\": 5", "\"metaMin\": 0"),
 					contrato.replace("\"tentativas\": 120", "\"tentativas\": -1"),
 					contrato.replace("\"sessoes\"", "\"sessao\""),
 					contrato.replace("\"recomecos\": 0,", ""),

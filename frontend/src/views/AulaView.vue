@@ -4,7 +4,7 @@
 //
 // O endereço pode pedir um módulo já dominado (?modulo=1), para rever a aula dele (H12b).
 //
-// Sem nota: nada dela entra nas médias nem no histórico.
+// Sem nota: nada dela entra nas médias. O tempo digitando conta para a meta do dia (DEC-302).
 // O que fica salvo é até onde a pessoa foi: quem sai no meio volta na parte em que parou.
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,6 +14,7 @@ import PassosDoModulo from '@/components/aula/PassosDoModulo.vue'
 import TeclaNova from '@/components/aula/TeclaNova.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
+import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
@@ -170,7 +171,11 @@ function fecharParte() {
   )
 }
 
-async function terminouPratica() {
+async function terminouPratica(eventos: readonly Evento[]) {
+  progresso.salvarPraticaDaAula(ctx.value, eventos, {
+    etapaId: etapa.value!.id,
+    nivelAjuda: ajuda.value,
+  })
   fecharParte()
   terminou.value = true
   await nextTick()
@@ -307,6 +312,7 @@ const pratica = computed(() => {
           {{ ultima ? TEXTOS.fimTitulo : `${pratica.titulo}: feito!` }}
         </h2>
         <p v-if="ultima">{{ TEXTOS.fim }}</p>
+        <FestaDaMeta />
         <div class="botoes">
           <BotaoAcao v-if="ultima" :to="{ name: 'treino', query: route.query }">{{
             TEXTOS.treino

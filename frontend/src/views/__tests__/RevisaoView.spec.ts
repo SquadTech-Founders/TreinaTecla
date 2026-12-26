@@ -63,7 +63,7 @@ describe('Jornada: revisão vencida no topo (critério da H15)', () => {
   it('no dia, é a primeira coisa da Jornada, com o único botão roxo', async () => {
     salvarProgresso(comRevisao({ nivel: 2, proxima: HOJE, falhas: 0 }))
     const { wrapper } = await abrir(JornadaView, '/jornada')
-    expect(wrapper.get('.jornada > .titulo + *').classes()).toContain('revisao')
+    expect(wrapper.get('.jornada > .titulo + .colunas > .antes > *').classes()).toContain('revisao')
     expect(wrapper.get('.revisao h2').text()).toBe('Hora de revisar a linha central')
     expect(carimbos(wrapper).slice(0, 4)).toEqual([
       '1 dia: feito',
@@ -286,6 +286,7 @@ describe('RevisaoView', () => {
       precisao: 1,
       taxaHesitacao: 0,
       duracaoMs: 90_000,
+      metaMin: 5,
       qualificou: false,
       teclaFraca: false,
       dedoCerto: null,

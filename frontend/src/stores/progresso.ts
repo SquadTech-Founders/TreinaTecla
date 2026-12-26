@@ -29,8 +29,10 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import {
+  analisarSessao,
   diaDoAluno,
   fecharSeCompletou,
+  metaDoDia,
   registrarRevisao,
   registrarSessao,
   teclasParaRecuperar,
@@ -50,6 +52,7 @@ import {
   CHAVE_PROGRESSO,
   CHAVES_ANTIGAS,
   deChavesAntigas,
+  ehTreino,
   lerProgresso,
   progressoVazio,
   resumirSessao,
@@ -86,6 +89,11 @@ export interface OpcoesSalvarSessao {
   usouAjuda?: boolean
   /** O módulo da sessão (índice no catálogo). Padrão: o atual do aluno. */
   indice?: number
+}
+
+/** Mexe no tempo do dia, mas não é passo de caminho nenhum. */
+function ehExtra({ tipo }: SessaoSalva): boolean {
+  return tipo === 'foco' || tipo === 'aula'
 }
 
 export const useProgressoStore = defineStore('progresso', () => {
@@ -395,7 +403,8 @@ export const useProgressoStore = defineStore('progresso', () => {
 
   /** Quantos treinos a conta ainda não tem. */
   const treinosEsperando = computed(
-    () => sessoes.value.filter((sessao) => sessao.mudanca > enviadas.value).length,
+    () =>
+      sessoes.value.filter((sessao) => ehTreino(sessao) && sessao.mudanca > enviadas.value).length,
   )
 
   function montarEnvio() {
@@ -431,14 +440,14 @@ export const useProgressoStore = defineStore('progresso', () => {
   function receber(ctx: ContextoMotor, deQuem: number, conta: ProgressoSalvo): number | null {
     sincronizar()
     if (dono.value !== deQuem) return null
-    const antes = sessoes.value.length
+    const antes = sessoes.value.filter(ehTreino).length
     const recomecouLa = ehDeOutroRecomeco(comoSalvar(), conta)
     const junto = receberDaConta(comoSalvar(), conta)
     usar(junto)
     aluno.value = fecharSeCompletou(ctx, junto.aluno, diaDoAluno(ctx, new Date()))
     if (aluno.value !== junto.aluno) mudancas.value++
     gravar()
-    return recomecouLa ? 0 : sessoes.value.length - antes
+    return recomecouLa ? 0 : sessoes.value.filter(ehTreino).length - antes
   }
 
   /**
@@ -487,6 +496,36 @@ export const useProgressoStore = defineStore('progresso', () => {
   }
 
   /**
+   * Guarda o tempo de uma prática da aula, que conta para a meta do dia (DEC-302). Só isso: ela não
+   * passa pelo motor, então não mexe nas médias, e o tecla por tecla dela não é guardado.
+   */
+  function salvarPraticaDaAula(
+    ctx: ContextoMotor,
+    eventos: readonly Evento[],
+    { etapaId, nivelAjuda }: { etapaId: string; nivelAjuda: NivelAjuda },
+  ) {
+    mudar(() => {
+      const fim = new Date()
+      const dia = diaDoAluno(ctx, fim)
+      const { metaMin } = metaDoDia(ctx, aluno.value, sessoes.value, dia)
+      sessoes.value = [
+        ...sessoes.value,
+        resumirSessao(
+          {
+            ...analisarSessao(ctx, eventos),
+            porUnidade: {},
+            paraRecuperar: [],
+            tipo: 'aula',
+            etapaId,
+            qualificou: false,
+          },
+          { fim, dia, metaMin, nivelAjuda, usouAjuda: false, mudanca: mudancas.value },
+        ),
+      ]
+    })
+  }
+
+  /**
    * Registra uma sessão terminada no motor (por cima do progresso mais novo, que pode ter
    * vindo de outra aba), guarda o resumo dela e grava. Devolve o resultado da sessão.
    *
@@ -503,6 +542,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     const tipo = pedido === 'teste' && !mudouDeModulo ? 'teste' : 'treino'
     const fim = new Date()
     const dia = diaDoAluno(ctx, fim)
+    const { metaMin } = metaDoDia(ctx, aluno.value, sessoes.value, dia) // antes de as médias mudarem
     const registro = registrarSessao(ctx, aluno.value, eventos, dia, {
       tipo,
       usouAjuda,
@@ -514,7 +554,7 @@ export const useProgressoStore = defineStore('progresso', () => {
       ...sessoes.value,
       resumirSessao(
         { ...registro.resultado, tipo: pedido === 'teste' ? tipo : pedido },
-        { fim, dia, nivelAjuda, usouAjuda, mudanca: mudancas.value },
+        { fim, dia, metaMin, nivelAjuda, usouAjuda, mudanca: mudancas.value },
       ),
     ]
     gravar()
@@ -534,6 +574,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     if (!aluno.value.etapas[ctx.etapas[indice]?.id ?? '']?.revisao) return null
     const fim = new Date()
     const dia = diaDoAluno(ctx, fim)
+    const { metaMin } = metaDoDia(ctx, aluno.value, sessoes.value, dia)
     const { estado, resultado } = registrarRevisao(ctx, aluno.value, indice, eventos, dia, {
       usouAjuda,
     })
@@ -546,6 +587,7 @@ export const useProgressoStore = defineStore('progresso', () => {
         {
           fim,
           dia,
+          metaMin,
           nivelAjuda: ctx.config.AJUDA_NA_REVISAO,
           usouAjuda,
           mudanca: mudancas.value,
@@ -593,11 +635,12 @@ export const useProgressoStore = defineStore('progresso', () => {
    * O caminho nunca fica maior do que a tela do resultado prometeu: só há recuperação se já havia
    * tecla fraca no fim do teste. E a rodada que resolve todas libera o teste de vez.
    *
-   * O treino de uma tecla só, do mapa de calor, é um extra: não conta como passo (DEC-294).
+   * O treino de uma tecla só, do mapa de calor, é um extra: não conta como passo (DEC-294). A prática
+   * da aula também não: quem reprovou pode rever a aula, mas ela não é treino.
    */
   function caminhoDeVolta(ctx: ContextoMotor, indice: number): PassoDeVolta[] {
     const doModulo = sessoes.value.filter(
-      (s) => s.etapaId === ctx.etapas[indice]?.id && s.tipo !== 'foco',
+      (s) => s.etapaId === ctx.etapas[indice]?.id && !ehExtra(s),
     )
     const teste = doModulo.map((s) => s.tipo).lastIndexOf('teste')
     const desdeOTeste = doModulo.slice(teste)
@@ -614,13 +657,11 @@ export const useProgressoStore = defineStore('progresso', () => {
 
   /**
    * A última revisão do módulo não passou, e ainda não teve treino nem recuperação depois dela:
-   * primeiro treina, depois tenta de novo. O treino de uma tecla só também não conta aqui.
+   * primeiro treina, depois tenta de novo. Os extras também não contam aqui.
    */
   function precisaTreinarParaRevisar(etapaId: string): boolean {
     if (!aluno.value.etapas[etapaId]?.revisao?.falhas) return false
-    const contam = sessoes.value.filter(
-      (s) => s.etapaId === etapaId && !s.usouAjuda && s.tipo !== 'foco',
-    )
+    const contam = sessoes.value.filter((s) => s.etapaId === etapaId && !s.usouAjuda && !ehExtra(s))
     return contam[contam.length - 1]?.tipo === 'revisao'
   }
 
@@ -650,6 +691,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     marcarPapoReto,
     concluirModulo0,
     salvarParteDaAula,
+    salvarPraticaDaAula,
     salvarSessao,
     salvarRevisao,
     responderDedo,
