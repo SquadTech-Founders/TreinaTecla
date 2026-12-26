@@ -3,12 +3,13 @@
 // progresso/formato.ts.
 //
 // Com conta, continua sendo daqui que o app lê: o treino nunca espera a rede. A stores/envio.ts
-// manda para a conta o que mudou (H19).
+// manda para a conta o que mudou (H19) e traz o que foi feito em outro computador (H20).
 //
 // - Uma gaveta por dono: quem está sem conta tem a dele, e cada conta tem a dela. Entrar troca de
 //   gaveta, e sair volta para a de quem está sem conta. Assim os treinos de duas pessoas no
-//   mesmo computador nunca se misturam. Login que venceu sozinho não troca nada: a pessoa
-//   continua treinando de onde parou, e o que fizer sobe quando ela entrar de novo.
+//   mesmo computador nunca se misturam. Quem sai com tudo guardado na conta não deixa cópia aqui.
+//   Login que venceu sozinho não troca nada: a pessoa continua treinando de onde parou, e o que
+//   fizer sobe quando ela entrar de novo.
 // - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula, sessão e a
 //   resposta de "usou o dedo certo?".
 //   Nunca por tecla: a rodada só entra quando termina.
@@ -57,7 +58,7 @@ import {
   type RespostaDedo,
   type SessaoSalva,
 } from '@/progresso/formato'
-import { juntarProgressos } from '@/progresso/juntar'
+import { juntarProgressos, receberDaConta } from '@/progresso/juntar'
 
 /** De qual conta é a gaveta aberta neste navegador. Sem a chave: a de quem está sem conta. */
 export const CHAVE_DONO = 'treinatecla.progresso-dono'
@@ -249,10 +250,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     }
   }
 
-  /**
-   * Entrou numa conta (o id dela) ou saiu (null): troca de gaveta. Quem saiu encontra tudo de
-   * volta quando entrar de novo neste navegador.
-   */
+  /** Entrou numa conta (o id dela) ou voltou a ficar sem conta (null): troca de gaveta. */
   function trocarDono(novo: number | null) {
     if (situacao.value === 'versao-nova') return
     dono.value = novo
@@ -272,6 +270,32 @@ export const useProgressoStore = defineStore('progresso', () => {
     }
   }
 
+  /**
+   * Clicou em Sair. Se a conta já tem tudo, a cópia deste navegador é apagada: o computador pode
+   * ser da escola, e ao entrar de novo tudo volta da conta. Se ainda falta mandar alguma coisa, a
+   * cópia fica, porque é a única.
+   */
+  function sairDaConta() {
+    sincronizar() // outra aba pode ter terminado um treino agora
+    const chave = chaveDaGaveta(dono.value)
+    const podeApagar = dono.value !== null && !faltaEnviar.value && situacao.value !== 'versao-nova'
+    const naoSaoMeus = recusou.value
+    trocarDono(null)
+    if (!podeApagar) return
+    naMemoria.delete(chave)
+    // O "não são meus" não está na conta. Sem ele, a pergunta voltaria a cada entrada
+    if (naoSaoMeus > 0) gravarGaveta(chave, { ...progressoVazio(), recusou: naoSaoMeus })
+    else apagarGaveta(chave)
+  }
+
+  function apagarGaveta(chave: string) {
+    try {
+      localStorage.removeItem(chave)
+    } catch {
+      // O navegador bloqueou o localStorage: também não havia nada gravado
+    }
+  }
+
   // -------------------------------------------------------------------------
   // O que foi feito sem conta neste navegador, para levar para a conta
   // -------------------------------------------------------------------------
@@ -285,11 +309,12 @@ export const useProgressoStore = defineStore('progresso', () => {
     const leitura = lerGaveta(CHAVE_PROGRESSO)
     if (leitura.tipo !== 'ok') return
     const { progresso } = leitura
-    const fezAlgo =
-      progresso.sessoes.length > 0 ||
-      progresso.comeco.modulo0Concluido ||
-      Object.keys(progresso.aulas).length > 0
-    if (fezAlgo && progresso.mudancas !== recusou.value) paraLevar.value = progresso
+    if (fezAlgo(progresso) && progresso.mudancas !== recusou.value) paraLevar.value = progresso
+  }
+
+  /** Ter lido o papo reto não conta: não é progresso no curso. */
+  function fezAlgo({ sessoes, comeco, aulas }: ProgressoSalvo): boolean {
+    return sessoes.length > 0 || comeco.modulo0Concluido || Object.keys(aulas).length > 0
   }
 
   /** "São meus": junta com o que a conta já tem, e a gaveta de quem está sem conta fica vazia. */
@@ -321,8 +346,12 @@ export const useProgressoStore = defineStore('progresso', () => {
   }
 
   // -------------------------------------------------------------------------
-  // O que falta mandar para a conta (quem manda é a stores/envio.ts)
+  // O que falta mandar para a conta, e o que chega dela (quem conversa com a API é a
+  // stores/envio.ts)
   // -------------------------------------------------------------------------
+
+  /** Nada feito neste navegador: num computador novo, espera o que vem da conta. */
+  const vazio = computed(() => !fezAlgo(comoSalvar()))
 
   const faltaEnviar = computed(() => mudancas.value > enviadas.value)
 
@@ -350,6 +379,25 @@ export const useProgressoStore = defineStore('progresso', () => {
     )
     gravar()
     return true
+  }
+
+  /**
+   * Junta o que a conta tem com o que está aqui, e devolve quantos treinos chegaram. null = não
+   * juntou, porque a gaveta trocou enquanto o pedido viajava.
+   *
+   * Um teste feito em cada computador, os dois sem internet, pode completar o módulo só agora. Aí
+   * ele fecha aqui, e isso sobe para a conta.
+   */
+  function receber(ctx: ContextoMotor, deQuem: number, conta: ProgressoSalvo): number | null {
+    sincronizar()
+    if (dono.value !== deQuem) return null
+    const antes = sessoes.value.length
+    const junto = receberDaConta(comoSalvar(), conta)
+    usar(junto)
+    aluno.value = fecharSeCompletou(ctx, junto.aluno, diaDoAluno(ctx, new Date()))
+    if (aluno.value !== junto.aluno) mudancas.value++
+    gravar()
+    return sessoes.value.length - antes
   }
 
   /**
@@ -540,13 +588,16 @@ export const useProgressoStore = defineStore('progresso', () => {
     situacao,
     recomecou,
     trocarDono,
+    sairDaConta,
     paraLevar,
     levarParaConta,
     recusarSemConta,
+    vazio,
     faltaEnviar,
     treinosEsperando,
     montarEnvio,
     marcarEnviado,
+    receber,
     marcarPapoReto,
     concluirModulo0,
     salvarParteDaAula,

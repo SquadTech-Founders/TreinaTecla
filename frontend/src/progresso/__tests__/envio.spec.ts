@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { progressoCom, TESTE_REPROVADO } from '@/__tests__/progresso'
-import type { ProgressoParaEnviar } from '@/api/progresso'
+import type { ProgressoDaApi } from '@/api/progresso'
 import { novoCodigo, type SessaoSalva } from '../formato'
 import { proximoEnvio, SESSOES_POR_ENVIO } from '../envio'
 
@@ -12,7 +12,7 @@ import { proximoEnvio, SESSOES_POR_ENVIO } from '../envio'
  * O pedido inteiro. É o MESMO arquivo que o backend grava no banco nos testes dele
  * (ProgressoControllerTests): se um lado mudar o formato, o outro fica sabendo na hora.
  */
-const CONTRATO: ProgressoParaEnviar = JSON.parse(
+const CONTRATO: ProgressoDaApi = JSON.parse(
   readFileSync(
     join(import.meta.dirname, '../../../../backend/src/test/resources/contratos/progresso.json'),
     'utf-8',

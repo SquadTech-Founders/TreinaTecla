@@ -22,8 +22,9 @@ teste, até fechar a linha central), a **H35** (cota mínima por tecla no treino
 **H14** (avanço de módulo: X testes em Y dias diferentes), a **H15** (revisões espaçadas e
 manutenção) e a **H16** (recuperação depois de reprovar).
 **M3 — Contas:** em andamento, com a **H18** (cadastro e login), a **H33** ("Esqueci minha senha", com
-link por e-mail), a **H33b** (a conta só nasce depois de confirmar o e-mail) e a **H19** (o progresso
-sobe para a conta, inclusive o que foi feito antes dela).
+link por e-mail), a **H33b** (a conta só nasce depois de confirmar o e-mail), a **H19** (o progresso
+sobe para a conta, inclusive o que foi feito antes dela) e a **H20** (o mesmo progresso em outro
+computador).
 
 ---
 
@@ -36,21 +37,21 @@ TreinaTecla/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
 │     ├─ curso/         O roteiro das aulas, a situação de cada módulo, os números e os textos do resultado e o filtro do vocabulário
-│     ├─ progresso/     O formato do progresso salvo no navegador, juntar dois progressos e montar o que vai para a conta
+│     ├─ progresso/     O formato do progresso salvo no navegador, juntar dois progressos, o que vai para a conta e o que chega dela
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
 │     ├─ api/           Funções que chamam a API (etapas.ts → GET /api/etapas, vocabulario.ts → GET /api/vocabulario,
-│     │                 conta.ts → /api/auth, progresso.ts → POST /api/progresso)
+│     │                 conta.ts → /api/auth, progresso.ts → /api/progresso)
 │     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário),
 │     │                 useProximoPasso.ts (o que vem depois de um treino) e useLinkDoEmail.ts (as telas que abrem por link)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
 │     │                 treino/ (área de treino, cabeçalho e resumo da rodada),
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
-│     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo, onde o progresso está),
+│     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo, onde o progresso está, a espera da conta),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
-│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o envio dele para a conta, quem está logado, o tema, o layout do teclado e a posição das mãos
+│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o que vai para a conta e o que chega dela, quem está logado, o tema, o layout do teclado e a posição das mãos
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/
 │  │  ├─ curso/         Módulo "curso": catálogo de módulos e vocabulário
@@ -602,8 +603,9 @@ Bora começar → checagem do teclado (passo 1) → Papo reto (passo 2) → Mód
 ### Progresso salvo no navegador (modo convidado)
 
 Sem conta, o progresso fica no `localStorage` deste navegador: fechar e abrir de novo continua
-de onde parou (critério da H17). Com conta, continua sendo daqui que o app lê, e o que muda
-[sobe para a conta](#progresso-guardado-na-conta-post-apiprogresso) (H19).
+de onde parou (critério da H17). Com conta, continua sendo daqui que o app lê: o que muda
+[sobe para a conta](#progresso-guardado-na-conta-post-apiprogresso) (H19), e o que foi feito em outro
+computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso) (H20).
 
 - **Uma gaveta por dono:** quem está sem conta usa a chave `treinatecla.progresso`, e cada conta tem a
   dela (`treinatecla.progresso.conta-7`). A chave `treinatecla.progresso-dono` diz qual está aberta.
@@ -671,7 +673,7 @@ de onde parou (critério da H17). Com conta, continua sendo daqui que o app lê,
 ### Progresso guardado na conta (`POST /api/progresso`)
 
 Quem está logado tem cada treino guardado na conta (H19). O app não espera o servidor para nada: grava no
-navegador, segue, e o envio corre por fora. Baixar esse progresso em outro computador é a H20.
+navegador, segue, e o envio corre por fora.
 
 ```
 terminou a sessão ──► grava no navegador ──► a tela segue
@@ -699,9 +701,10 @@ terminou a sessão ──► grava no navegador ──► a tela segue
   "Esses treinos são seus?". O app pergunta, em vez de levar sozinho, por causa do computador da escola ou
   da família: os treinos podem ser de outra pessoa. "Não são meus" só volta a perguntar se alguém treinar
   sem conta de novo.
-- **Sair** guarda a gaveta da conta e mostra a de quem está sem conta. Quem usar o computador depois não
-  vê o progresso nem mistura com ele. **Login que venceu** não troca nada: a pessoa continua treinando de
-  onde parou, e tudo sobe quando ela entrar de novo.
+- **Sair** manda o que falta, apaga a gaveta da conta deste navegador e mostra a de quem está sem conta
+  (H20). Quem usar o computador depois não vê o progresso, nem no `F12`, nem mistura com ele. Se algum
+  treino não conseguiu subir, a gaveta fica: ela é a única cópia, e sobe quando a pessoa entrar de novo.
+  **Login que venceu** não troca nada: a pessoa continua treinando de onde parou.
 - **Nunca na conta errada:** o progresso só vai com o token da conta dona dele. Se outra pessoa entrou em
   outra aba, o envio para.
 - **Sessão impossível fica de fora,** e o resto entra: acima de 250 PPM
@@ -718,9 +721,9 @@ transforma ela em tabela: são 6 comandos, e não milhares.
 | `treino/controller/ProgressoController.java` | O endereço. De quem é o progresso, só o token diz |
 | `treino/service/ProgressoService.java` | Tudo ou nada, um pedido do aluno por vez, e a sessão impossível de fora |
 | `treino/repository/ProgressoRepository.java` | O SQL que junta |
-| `frontend/src/progresso/juntar.ts` | A mesma regra, para levar o que foi feito sem conta |
+| `frontend/src/progresso/juntar.ts` | A mesma regra, para levar o que foi feito sem conta e para receber o que a conta tem |
 | `frontend/src/progresso/envio.ts` | O que falta mandar, no formato da API, em lotes de 50 sessões |
-| `frontend/src/stores/envio.ts` | Quando mandar, e quando tentar de novo |
+| `frontend/src/stores/envio.ts` | Quando mandar, quando buscar e quando tentar de novo |
 | `frontend/src/components/jornada/CartaoLevar.vue` | "Esses treinos são seus?" |
 | `frontend/src/components/jornada/FaixaProgresso.vue` | Onde o progresso está: só aqui, na conta, esperando a internet ou o login |
 
@@ -747,6 +750,64 @@ Com o banco, o Mailpit, o backend e o frontend de pé:
    faixa diz que 1 treino espera. Suba o backend: em até 5 minutos, ou ao recarregar, ele sobe sozinho.
 6. **Sair.** Pelo círculo no alto, clique em **Sair** e abra a Jornada: está zerada. Entre de novo: volta de
    onde parou.
+
+### O mesmo progresso em outro computador (`GET /api/progresso`)
+
+Entrou na conta em qualquer computador, continua de onde parou (H20):
+
+```
+entrou, abriu o app ou voltou para a janela
+        │
+        ├──► manda o que falta ──► POST /api/progresso
+        │
+        └──► busca ──► GET /api/progresso ──► junta com o que está aqui ──► a tela se atualiza
+```
+
+- **Primeiro manda, depois busca.** Se a busca der problema, o treino já está guardado.
+- **Junta, e não troca.** O que chega passa pela mesma regra do envio (`juntar.ts`): treinou nos dois
+  computadores, os treinos somam, e nada anda para trás. No empate, vale o da conta, e é isso que deixa os dois
+  iguais.
+- **Fecha o módulo, se for o caso.** Um teste aprovado em cada computador, os dois sem internet, pode
+  completar o módulo só na hora de juntar.
+- **Computador novo espera.** Sem nada para mostrar, a Jornada diz "Buscando seu progresso na conta..." e só
+  depois abre os módulos. Assim, quem está no Módulo 4 não vê o 1 e acha que perdeu tudo. Se o servidor não
+  responder, dá para tentar de novo ou treinar assim mesmo: o que a conta tem entra quando chegar.
+- **Computador já usado não espera:** abre na hora com o que tem, e a busca corre por fora. A faixa da Jornada
+  conta quantos treinos chegaram ("Chegaram 3 treinos da sua conta."), uma vez só.
+- **Voltar para a janela também busca,** no máximo a cada 30 segundos (`INTERVALO_BUSCA_MS`). É o que atualiza o
+  computador de casa que ficou aberto enquanto a pessoa treinava no trabalho.
+- **Vem tudo, sempre.** Medido com um ano de treino (3.650 sessões): 189 KB na rede e uns 40 ms no servidor.
+  Mandar só a diferença seria mais código para um problema que ainda não existe.
+- **O que não vem:** o tema, o layout do teclado e a posição das mãos, que são de cada computador. Por isso a
+  checagem do teclado aparece de novo no computador novo.
+- **Conferido antes de usar:** o que chega passa pela mesma conferência do que está salvo no navegador. Se não
+  fizer sentido (app aberto há dias, servidor já atualizado), o progresso que está aqui não é tocado.
+
+| Arquivo | O que faz |
+|---|---|
+| `treino/service/ProgressoService.java` | `buscar`: as consultas veem o banco no mesmo instante |
+| `frontend/src/progresso/chegada.ts` | O que veio da API, no formato do navegador |
+| `frontend/src/progresso/juntar.ts` | `receberDaConta`: junta sem marcar nada para mandar de volta |
+| `frontend/src/stores/envio.ts` | Quando buscar, e quem está esperando |
+| `frontend/src/components/jornada/EsperaDaConta.vue` | "Buscando seu progresso na conta..." e o aviso de quando não dá |
+
+#### Conferir à mão (critério da H20)
+
+Dois navegadores fazem o papel de dois computadores: o Chrome normal ("casa") e uma **janela anônima**, ou o
+Edge ("trabalho").
+
+1. **Casa:** entre na sua conta e faça duas rodadas de treino. A faixa diz "Tudo guardado na sua conta."
+2. **Trabalho:** abra http://localhost:5173/entrar e entre na mesma conta. A Jornada abre no mesmo módulo, com
+   as mesmas precisões em "Teclas do módulo", e a faixa diz quantos treinos chegaram.
+3. **Trabalho:** clique em **Continuar treino**. O navegador é novo, então primeiro vem a checagem do teclado.
+   Faça uma rodada inteira.
+4. **Casa:** clique na janela que ficou aberta na Jornada. Em menos de um segundo, a faixa vira "Chegou 1 treino
+   da sua conta."
+5. **Trabalho:** clique em **Sair**. No `F12` → **Application** → **Local Storage**, não sobrou nenhuma chave
+   `treinatecla.progresso.conta-...`.
+6. **Sem servidor.** Pare o backend (`Ctrl + C`), abra outra janela anônima e tente entrar: a tela diz que não
+   deu para falar com o servidor. Para ver a espera da Jornada: com o backend de pé, no `F12` → **Network**, troque
+   "No throttling" por **3G**, e entre.
 
 ### Conta e login (`/entrar`)
 
@@ -1168,6 +1229,7 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 | `POST /api/auth/senha/trocar` | Troca a senha e entra: a mesma resposta do login |
 | `GET /api/me` | Número, nome e e-mail de quem está logado. **Pede o token** |
 | `POST /api/progresso` | Junta o progresso com o que a conta já tem: `204` (H19). **Pede o token** |
+| `GET /api/progresso` | Tudo o que a conta tem, no mesmo formato: `200` (H20). **Pede o token** |
 
 Os dois primeiros e os de `/api/auth` abrem sem login. Todo o resto responde `401` sem o token.
 
@@ -1204,10 +1266,10 @@ O código de renovação nunca aparece no JSON: ele vai no cookie `treinatecla_l
 Os três de `/api/auth/senha` recebem, nesta ordem: `{"email": "..."}`, `{"codigo": "..."}` e
 `{"codigo": "...", "senha": "..."}`. O `codigo` é o que vem no link, depois de `#codigo=`.
 
-### `POST /api/progresso`
+### `/api/progresso`
 
-Quatro partes, sempre: o começo, os módulos e as teclas vão inteiros, e as sessões, só as que a conta ainda
-não tem (até 100 por pedido). Um exemplo completo está em `backend/src/test/resources/contratos/progresso.json`:
+O mesmo formato na ida (`POST`) e na volta (`GET`), com quatro partes, sempre. Na ida, o começo, os módulos e as
+teclas vão inteiros, e as sessões, só as que a conta ainda não tem (até 100 por pedido). Um exemplo completo está em `backend/src/test/resources/contratos/progresso.json`:
 um teste do frontend confere que o navegador monta exatamente esse JSON, e um do backend, que ele entra no banco
 coluna por coluna.
 
@@ -1219,6 +1281,10 @@ coluna por coluna.
   "sessoes": [{ "codigo": "11111111-1111-4111-8111-111111111111", "tipo": "treino", "...": "..." }]
 }
 ```
+
+Na volta, vêm todas as sessões, da mais antiga para a mais nova, com o `porUnidade` (o tecla por tecla de cada uma)
+sempre vazio: o navegador não usa. Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
+dominar) e os testes aprovados (saem das sessões).
 
 ### Erros
 
@@ -1363,7 +1429,7 @@ npx vitest run     # testes unitários
 npx vitest run src/motor   # só os testes do motor
 npx vitest run treino      # só os testes da área e da tela de treino
 npx vitest run progresso   # só os testes do progresso salvo e do que vai para a conta
-npx vitest run envio       # só os testes do envio para a conta
+npx vitest run envio       # só os testes da conversa com a conta (mandar e buscar)
 npx vitest run conta       # só os testes da conta
 npx vitest run Senha       # só os testes das telas de "Esqueci minha senha"
 npx vitest run Entrar Terminar   # só os testes das telas de entrar e criar conta
@@ -1393,7 +1459,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
 | Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos |
-| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto |
+| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
@@ -1429,15 +1495,15 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |
-| Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas; o caminho de volta pro teste (H16); uma gaveta por conta, levar e recusar o que foi feito sem conta (H19) |
-| Progresso | `envio.spec.ts` (store), `progresso.spec.ts` (`api/`) | Critério da H19 no navegador: terminou, subiu; sem internet, espera e tenta cada vez com mais calma; a resposta que se perde não duplica; token e login vencidos; nunca na conta de outra pessoa |
-| Progresso | `juntar.spec.ts`, `envio.spec.ts` (`progresso/`) | Juntar dois progressos sem nada andar para trás, em qualquer ordem e mesmo repetindo; o pedido igual ao contrato do backend, em lotes |
+| Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas; o caminho de volta pro teste (H16); uma gaveta por conta, levar e recusar o que foi feito sem conta (H19); sair sem deixar cópia, receber o que a conta tem (H20) |
+| Progresso | `envio.spec.ts` (store), `progresso.spec.ts` (`api/`) | Critério da H19 no navegador: terminou, subiu; sem internet, espera e tenta cada vez com mais calma; a resposta que se perde não duplica; token e login vencidos; nunca na conta de outra pessoa. E o da H20: dois computadores na mesma conta, indo e voltando, com e sem internet, em 10 sorteios, terminam iguais; quando busca e quando espera |
+| Progresso | `juntar.spec.ts`, `envio.spec.ts`, `chegada.spec.ts` (`progresso/`) | Juntar dois progressos sem nada andar para trás, em qualquer ordem e mesmo repetindo; o pedido igual ao contrato do backend, em lotes; o caminho de volta, do contrato para o navegador |
 | Progresso | `formato.spec.ts` (`progresso/`) | Versão do formato; conferência campo por campo, aceitando tudo o que a simulação inteira produz; sessão estranha fica de fora; resumo com os campos da tabela `sessao` |
 | Teclado | `ChecarTecladoView.spec.ts` | Ç confirma, `;` avisa e deixa seguir, outra tecla, foco, para onde vai depois (papo reto no começo; a tela pedida ao refazer) |
 | Módulo 0 | `Modulo0View.spec.ts` | As três partes: F e J, a casa de cada dedo e o teste; só conclui depois do teste; checklist da postura nas três (critério da H11) |
 | Módulo 0 | `TesteDaCasa.spec.ts`, `modulo0.spec.ts` | Tecla acesa e dedo, certo e errado pela posição, Tab e Shift de fora, nada sem foco; nenhuma tecla duas vezes seguidas |
 | Onboarding | `PapoRetoView.spec.ts`, `CabecalhoApp.spec.ts` | Textos do mockup, para onde "Entendi" leva, "Passo 1 de 2" só no onboarding, o que fica salvo |
-| Onboarding | `InicioView.spec.ts`, `JornadaView.spec.ts` | "Bora começar" leva para o passo que falta; o Módulo 0 na Jornada, feito ou não; a faixa do progresso, os avisos e a pergunta "Esses treinos são seus?" |
+| Onboarding | `InicioView.spec.ts`, `JornadaView.spec.ts` | "Bora começar" leva para o passo que falta; o Módulo 0 na Jornada, feito ou não; a faixa do progresso, os avisos, a pergunta "Esses treinos são seus?" e a espera do computador novo (critério da H20) |
 | Teclado | `SemTecladoView.spec.ts`, `fisico.spec.ts` | Aviso no celular, tecla de verdade libera, teclado da tela não, copiar o link |
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
 | Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |
@@ -1455,7 +1521,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 Os testes do motor leem o catálogo de módulos de
 `backend/src/test/resources/contratos/etapas.json`, o mesmo contrato que o backend
-confere no `GET /api/etapas`. O `progresso.json`, na mesma pasta, faz o mesmo papel no `POST /api/progresso`.
+confere no `GET /api/etapas`. O `progresso.json`, na mesma pasta, faz o mesmo papel no `/api/progresso`, na ida e na volta.
 
 Os testes do backend **não usam o banco do docker-compose**. Cada execução
 sobe um MySQL 8.4 descartável com o **Testcontainers**, roda as migrações nele,
@@ -1565,9 +1631,9 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Esqueci a senha da conta de teste | Use o **Recuperar senha** da tela Entrar. O e-mail cai no Mailpit (http://localhost:8025), até de um endereço inventado. |
 | Pedi o link para criar a conta e o e-mail não chegou | No desenvolvimento, ele nunca chega no seu e-mail de verdade: veja no Mailpit, http://localhost:8025. Não está lá? O Mailpit está desligado: o log do backend mostra `O e-mail do cadastro não saiu`. Rode `docker compose up -d --wait` na raiz e clique em **Mandar de novo**. |
 | Pedi o link da senha e o e-mail não chegou | No desenvolvimento, ele nunca chega no seu e-mail de verdade: veja no Mailpit, http://localhost:8025. Não está lá? Ou aquele e-mail não tem conta (a tela não conta isso, de propósito), ou o Mailpit está desligado: o log do backend mostra `O e-mail da senha não saiu`. Rode `docker compose up -d --wait` na raiz e peça de novo. |
-| O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com conta, ele também está guardado no servidor, mas só volta para a tela em outro navegador com a H20. |
-| Saí da conta e o progresso sumiu | É assim mesmo: ele fica guardado para quando você entrar de novo, e quem usar o computador depois começa do zero. |
-| Treinei muito rápido (ou segurando a tecla) e a sessão não apareceu no banco | Acima de 250 PPM, o servidor deixa a sessão de fora: o log do backend mostra `sessões impossíveis ficaram de fora`. Ela continua no navegador. |
+| O progresso sumiu (o treino voltou para "Rodada 1" e a ajuda completa) | Sem conta, ele mora só neste navegador. Limpar os dados do site, usar janela anônima ou abrir em outro navegador começa do zero. Com conta, é só entrar: ele volta. |
+| Saí da conta e o progresso sumiu | É assim mesmo: ele está na sua conta e volta quando você entrar de novo. Quem usar o computador depois começa do zero. |
+| Treinei muito rápido (ou segurando a tecla) e a sessão não apareceu no banco | Acima de 250 PPM, o servidor deixa a sessão de fora: o log do backend mostra `sessões impossíveis ficaram de fora`. Ela continua neste navegador até você sair da conta, mas não aparece em outro. |
 | O aviso "Opa, cadê o teclado?" aparece no computador | O navegador acha que o aparelho é um tablet (notebook com tela de toque, ou o modo celular do `F12` ligado). Aperte qualquer tecla para seguir. |
 | A checagem do teclado diz que não é ABNT2, mas o meu teclado tem Ç | O Windows está com outro layout ligado. Aperte `Windows + Espaço` até aparecer **Português (Brasil ABNT2)** e aperte a tecla de novo. |
 | Migração falhou no meio e a API não sobe mais | O MySQL não desfaz `CREATE TABLE` que já rodou. No desenvolvimento: corrija o SQL, rode `docker compose down -v` e suba tudo de novo. |

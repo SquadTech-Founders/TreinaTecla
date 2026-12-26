@@ -1,4 +1,5 @@
-// Junta dois progressos num só (H19): o que o aluno fez sem conta e o que já estava na conta dele.
+// Junta dois progressos num só: o que o aluno fez sem conta com o que já estava na conta dele
+// (H19), e o que a conta tem com o que está neste navegador (H20).
 //
 // A regra é "junta, e nada anda para trás" (DEC-266), a MESMA do servidor (ProgressoRepository.java):
 // mudou aqui, muda lá.
@@ -8,27 +9,24 @@
 //   teclas           vale a foto de quem treinou mais
 //   sessões          todas, cada uma uma vez só (pelo código)
 //
-// Função pura: recebe os dois e devolve um novo.
+// Funções puras: recebem os dois e devolvem um novo.
 import type { Dia, EstadoAluno, MetricaUnidade, RegistroEtapa, Revisao } from '@/motor'
 import type { AulaSalva, ProgressoSalvo, SessaoSalva } from './formato'
 
 /**
+ * Leva para a conta o que foi feito sem ela.
  * @param conta o que continua: as contas do envio são as dele
  * @param chega o que vai entrar. As sessões dele ainda não foram para esta conta
  */
 export function juntarProgressos(conta: ProgressoSalvo, chega: ProgressoSalvo): ProgressoSalvo {
-  const jaTem = new Set(conta.sessoes.map((sessao) => sessao.codigo))
-  const novas = chega.sessoes
-    .filter((sessao) => !jaTem.has(sessao.codigo))
-    .map((sessao, i) => ({ ...sessao, mudanca: conta.mudancas + 1 + i }))
+  const novas = sessoesNovas(conta, chega).map((sessao, i) => ({
+    ...sessao,
+    mudanca: conta.mudancas + 1 + i,
+  }))
   return {
     versao: conta.versao,
-    comeco: {
-      papoRetoVisto: conta.comeco.papoRetoVisto || chega.comeco.papoRetoVisto,
-      modulo0Concluido: conta.comeco.modulo0Concluido || chega.comeco.modulo0Concluido,
-    },
-    aulas: juntarChaves(conta.aulas, chega.aulas, juntarAula),
-    aluno: juntarAluno(conta.aluno, chega.aluno, novas),
+    ...juntarComecoEAulas(conta, chega),
+    aluno: juntarAluno(conta.aluno, chega.aluno, testesAprovados(conta, novas)),
     sessoes: [...conta.sessoes, ...novas].sort(porInicio),
     mudancas: conta.mudancas + novas.length + 1,
     enviadas: conta.enviadas,
@@ -36,8 +34,55 @@ export function juntarProgressos(conta: ProgressoSalvo, chega: ProgressoSalvo): 
   }
 }
 
+/**
+ * Traz para este navegador o que a conta tem. No empate, vale a da conta: assim dois computadores
+ * que buscam terminam iguais.
+ *
+ * Nada do que chega precisa ser mandado de volta. A chegada entra na conta das mudanças como a
+ * primeira de todas, já enviada, e cada uma das outras anda uma casa: o que faltava mandar
+ * continua faltando.
+ * @param aqui o progresso deste navegador
+ * @param conta o que veio da API (chegada.ts)
+ */
+export function receberDaConta(aqui: ProgressoSalvo, conta: ProgressoSalvo): ProgressoSalvo {
+  const enviadas = aqui.enviadas + 1
+  const novas = sessoesNovas(aqui, conta).map((sessao) => ({ ...sessao, mudanca: enviadas }))
+  const respostas = new Map(conta.sessoes.map((sessao) => [sessao.codigo, sessao.dedoCerto]))
+  const daqui = aqui.sessoes.map((sessao) => ({
+    ...sessao,
+    mudanca: sessao.mudanca + 1,
+    // Respondeu "usou o dedo certo?" em outro computador, depois de a sessão já estar aqui
+    dedoCerto: sessao.dedoCerto ?? respostas.get(sessao.codigo) ?? null,
+  }))
+  return {
+    versao: aqui.versao,
+    ...juntarComecoEAulas(conta, aqui),
+    aluno: juntarAluno(conta.aluno, aqui.aluno, testesAprovados(aqui, novas)),
+    sessoes: [...daqui, ...novas].sort(porInicio),
+    mudancas: aqui.mudancas + 1,
+    enviadas,
+    recusou: aqui.recusou,
+  }
+}
+
+/** As sessões do segundo que o primeiro ainda não tem. */
+function sessoesNovas(tem: ProgressoSalvo, chega: ProgressoSalvo): SessaoSalva[] {
+  const codigos = new Set(tem.sessoes.map((sessao) => sessao.codigo))
+  return chega.sessoes.filter((sessao) => !codigos.has(sessao.codigo))
+}
+
 function porInicio(a: SessaoSalva, b: SessaoSalva): number {
   return Date.parse(a.iniciadaEm) - Date.parse(b.iniciadaEm)
+}
+
+function juntarComecoEAulas(a: ProgressoSalvo, b: ProgressoSalvo) {
+  return {
+    comeco: {
+      papoRetoVisto: a.comeco.papoRetoVisto || b.comeco.papoRetoVisto,
+      modulo0Concluido: a.comeco.modulo0Concluido || b.comeco.modulo0Concluido,
+    },
+    aulas: juntarChaves(a.aulas, b.aulas, juntarAula),
+  }
 }
 
 /** As chaves dos dois. A que existe nos dois passa pela regra. */
@@ -61,32 +106,48 @@ function juntarAula(a: AulaSalva, b: AulaSalva): AulaSalva {
   }
 }
 
+/** Um dia por teste aprovado neste módulo. */
+export function diasAprovados(
+  sessoes: readonly Pick<SessaoSalva, 'tipo' | 'qualificou' | 'etapaId' | 'dia'>[],
+  etapaId: string,
+): Dia[] {
+  return sessoes
+    .filter((s) => s.tipo === 'teste' && s.qualificou && s.etapaId === etapaId)
+    .map((s) => s.dia)
+}
+
+/**
+ * Os testes aprovados de cada módulo: os que já estavam mais os das sessões que entraram agora.
+ * Somar os dois lados inteiros dobraria os repetidos.
+ */
+function testesAprovados(tem: ProgressoSalvo, novas: readonly SessaoSalva[]) {
+  return (etapaId: string): Dia[] => {
+    const antes = tem.aluno.etapas[etapaId]?.sessoesQualificadas ?? []
+    return [...antes, ...diasAprovados(novas, etapaId)].sort()
+  }
+}
+
+/** No empate, vale o da conta. */
 function juntarAluno(
   conta: EstadoAluno,
-  chega: EstadoAluno,
-  novas: readonly SessaoSalva[],
+  outro: EstadoAluno,
+  aprovados: (etapaId: string) => Dia[],
 ): EstadoAluno {
   const etapas: Record<string, RegistroEtapa> = {}
-  for (const id of new Set([...Object.keys(conta.etapas), ...Object.keys(chega.etapas)])) {
+  for (const id of new Set([...Object.keys(conta.etapas), ...Object.keys(outro.etapas)])) {
     const a = conta.etapas[id]
-    const b = chega.etapas[id]
+    const b = outro.etapas[id]
     const dominadaEm = primeiroDia(a?.dominadaEm, b?.dominadaEm)
     etapas[id] = {
       status: dominadaEm ? 'dominada' : 'em_treino',
-      // Só os testes das sessões que entraram agora: contar os dois lados dobraria os repetidos
-      sessoesQualificadas: [
-        ...(a?.sessoesQualificadas ?? []),
-        ...novas
-          .filter((s) => s.tipo === 'teste' && s.qualificou && s.etapaId === id)
-          .map((s) => s.dia),
-      ].sort(),
+      sessoesQualificadas: aprovados(id),
       dominadaEm,
       revisao: revisaoMaisNova(a?.revisao ?? null, b?.revisao ?? null),
     }
   }
   return {
-    etapaAtual: Math.max(conta.etapaAtual, chega.etapaAtual),
-    unidades: juntarChaves(conta.unidades, chega.unidades, juntarUnidade),
+    etapaAtual: Math.max(conta.etapaAtual, outro.etapaAtual),
+    unidades: juntarChaves(conta.unidades, outro.unidades, juntarUnidade),
     etapas,
   }
 }

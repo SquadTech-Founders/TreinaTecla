@@ -282,15 +282,17 @@ describe('EntrarView: confere seu e-mail', () => {
 })
 
 describe('EntrarView: o que a tela promete', () => {
-  it('até a H20, avisa que o progresso ainda não aparece em outro computador', async () => {
+  it('dá para continuar em outro computador, e não promete nada sobre treinos que não existem', async () => {
     const { wrapper } = await montar()
-    expect(wrapper.findAll('.por-enquanto')).toHaveLength(1)
-    expect(wrapper.get('.por-enquanto').text()).toContain('ainda não aparece em outro computador')
+    expect(wrapper.get('.porque li').text()).toBe(
+      'Começa num computador e continua em outro, de onde parou.',
+    )
+    expect(wrapper.text()).not.toContain('Por enquanto')
     expect(wrapper.text()).not.toContain('Achamos')
   })
 
   it('tem treino sem conta neste navegador: conta o que vai acontecer com ele', async () => {
-    const frase = async () => (await montar()).wrapper.findAll('.por-enquanto')[1]?.text()
+    const frase = async () => (await montar()).wrapper.find('.treinos-aqui').text()
     salvarProgresso({ sessoes: [TESTE_REPROVADO] })
     expect(await frase()).toBe(
       'Achamos 1 treino neste navegador. Depois de entrar, você diz se é seu, e ele vai pra sua conta.',

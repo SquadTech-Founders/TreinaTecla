@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { enviarProgresso, TokenVencido, type ProgressoParaEnviar } from '../progresso'
+import { buscarProgresso, enviarProgresso, TokenVencido, type ProgressoDaApi } from '../progresso'
 
-const CORPO: ProgressoParaEnviar = {
+const CORPO: ProgressoDaApi = {
   comeco: { papoRetoVisto: true, modulo0Concluido: false },
   modulos: [],
   unidades: [],
   sessoes: [],
 }
 
-function apiQueResponde(status: number) {
-  const mandar = vi.fn<typeof fetch>(async () => new Response(null, { status }))
+function apiQueResponde(status: number, corpo: string | null = null) {
+  const mandar = vi.fn<typeof fetch>(async () => new Response(corpo, { status }))
   vi.stubGlobal('fetch', mandar)
   return mandar
 }
@@ -29,12 +29,23 @@ describe('api/progresso', () => {
     })
   })
 
-  it('401 é o token que venceu; o resto é erro comum', async () => {
+  it('busca tudo o que a conta tem, também com o token no cabeçalho', async () => {
+    const buscar = apiQueResponde(200, JSON.stringify(CORPO))
+    expect(await buscarProgresso('meu-token')).toEqual(CORPO)
+    expect(buscar).toHaveBeenCalledExactlyOnceWith('/api/progresso', {
+      headers: { Authorization: 'Bearer meu-token' },
+    })
+  })
+
+  it.each([
+    ['POST', (token: string) => enviarProgresso(token, CORPO)],
+    ['GET', buscarProgresso],
+  ])('%s: 401 é o token que venceu; o resto é erro comum', async (metodo, pedir) => {
     apiQueResponde(401)
-    await expect(enviarProgresso('velho', CORPO)).rejects.toBeInstanceOf(TokenVencido)
+    await expect(pedir('velho')).rejects.toBeInstanceOf(TokenVencido)
     apiQueResponde(500)
-    const erro = await enviarProgresso('bom', CORPO).catch((motivo: unknown) => motivo)
-    expect(erro).toBeInstanceOf(Error)
+    const erro = await pedir('bom').catch((motivo: unknown) => motivo)
     expect(erro).not.toBeInstanceOf(TokenVencido)
+    expect(erro).toEqual(new Error(`${metodo} /api/progresso respondeu 500`))
   })
 })

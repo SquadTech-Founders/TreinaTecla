@@ -1,6 +1,7 @@
 package br.com.squadtech_founders.treinatecla.treino.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +25,15 @@ public class ProgressoController {
 	public ProgressoController(ProgressoService progressoService, AlunoLogado alunoLogado) {
 		this.progressoService = progressoService;
 		this.alunoLogado = alunoLogado;
+	}
+
+	/**
+	 * GET /api/progresso → 200: tudo o que a conta tem. É com ele que outro computador
+	 * continua de onde o aluno parou.
+	 */
+	@GetMapping
+	public ProgressoDto buscar() {
+		return progressoService.buscar(alunoLogado.id());
 	}
 
 	/**

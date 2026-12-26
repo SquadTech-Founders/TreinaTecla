@@ -7,7 +7,7 @@ import {
   salvarProgresso,
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
-import { criarEstado } from '@/motor'
+import { criarEstado, type EstadoAluno } from '@/motor'
 import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import {
   chaveDaGaveta,
@@ -17,6 +17,7 @@ import {
   novoCodigo,
   progressoVazio,
   VERSAO_PROGRESSO,
+  type ProgressoSalvo,
   type SessaoSalva,
 } from '@/progresso/formato'
 import { CHAVE_DONO, useProgressoStore } from '../progresso'
@@ -798,5 +799,162 @@ describe('store do progresso: o que falta mandar para a conta', () => {
     treinar(progresso)
     expect(progresso.marcarEnviado(ANA, 1)).toBe(false)
     expect(progresso.treinosEsperando).toBe(1)
+  })
+})
+
+describe('store do progresso: sair da conta (H20)', () => {
+  const ANA = 7
+  const gaveta = () => localStorage.getItem(chaveDaGaveta(ANA))
+
+  /** A Ana logada, com um treino, e a conta já com tudo (ou não). */
+  function anaTreinou({ guardou }: { guardou: boolean }) {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(progresso)
+    if (guardou) progresso.marcarEnviado(ANA, 1)
+    return progresso
+  }
+
+  it('tudo guardado na conta: não sobra cópia neste navegador', () => {
+    const progresso = anaTreinou({ guardou: true })
+    progresso.sairDaConta()
+    expect(progresso.dono).toBeNull()
+    expect(progresso.sessoes).toHaveLength(0)
+    expect({ ...localStorage }).toEqual({})
+  })
+
+  it('falta mandar alguma coisa: a cópia é a única, e fica', () => {
+    const progresso = anaTreinou({ guardou: false })
+    progresso.sairDaConta()
+    expect(progresso.sessoes).toHaveLength(0)
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(1)
+  })
+
+  it('outra aba terminou um treino que ainda não subiu: a cópia também fica', () => {
+    const progresso = anaTreinou({ guardou: true })
+    treinar(useProgressoStore(createPinia())) // a outra aba; o navegador ainda não avisou esta
+    progresso.sairDaConta()
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(2)
+  })
+
+  it('o progresso de quem está sem conta não é tocado', () => {
+    treinar()
+    const progresso = anaTreinou({ guardou: true })
+    progresso.sairDaConta()
+    expect(progresso.sessoes).toHaveLength(1)
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+  })
+
+  it('o "não são meus" fica, sem nada do progresso: a pergunta não volta a cada entrada', () => {
+    treinar()
+    const progresso = anaTreinou({ guardou: true })
+    progresso.recusarSemConta()
+    progresso.sairDaConta()
+    expect(progressoSalvo(ANA)).toEqual({ ...progressoVazio(), recusou: 1 })
+
+    progresso.trocarDono(ANA)
+    expect(progresso.vazio).toBe(true)
+    expect(progresso.paraLevar).toBeNull()
+  })
+
+  it('sem conta, nunca apaga nada', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], mudancas: 1, enviadas: 1 })
+    useProgressoStore().sairDaConta()
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+  })
+
+  it('gravado por uma versão mais nova do app, em outra aba: não apaga o que não sabe ler', () => {
+    const progresso = anaTreinou({ guardou: true })
+    const novo = JSON.stringify({ versao: VERSAO_PROGRESSO + 1 })
+    localStorage.setItem(chaveDaGaveta(ANA), novo)
+    progresso.sairDaConta()
+    expect(gaveta()).toBe(novo)
+  })
+
+  it('navegador sem espaço: o que a conta já tem sai da memória também', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    bloquear('setItem')
+    treinar(progresso)
+    progresso.marcarEnviado(ANA, 1)
+    progresso.sairDaConta()
+    progresso.trocarDono(ANA)
+    expect(progresso.sessoes).toHaveLength(0)
+    expect(gaveta()).toBeNull()
+  })
+
+  it('navegador que não deixa nem apagar: sai do mesmo jeito', () => {
+    const progresso = anaTreinou({ guardou: true })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('localStorage bloqueado', 'SecurityError')
+    })
+    progresso.sairDaConta()
+    expect(progresso.dono).toBeNull()
+    expect(progresso.sessoes).toHaveLength(0)
+  })
+})
+
+describe('store do progresso: receber o que a conta tem (H20)', () => {
+  const ANA = 7
+  const daConta = (sessoes: SessaoSalva[], aluno = criarEstado()): ProgressoSalvo => ({
+    ...progressoVazio(),
+    mudancas: 1,
+    enviadas: 1,
+    sessoes,
+    aluno,
+  })
+
+  it('junta, grava e diz quantos treinos chegaram', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.vazio).toBe(true)
+    expect(progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO], estadoTreinado(2)))).toBe(1)
+    expect(progresso.vazio).toBe(false)
+    expect(progresso.aluno.etapaAtual).toBe(2)
+    expect(progresso.faltaEnviar).toBe(false)
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(1)
+    expect(progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO]))).toBe(0) // já tinha
+  })
+
+  it('a gaveta trocou enquanto o pedido viajava: não junta', () => {
+    const progresso = useProgressoStore()
+    expect(progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO]))).toBeNull()
+    progresso.trocarDono(8)
+    expect(progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO]))).toBeNull()
+    expect(progresso.sessoes).toHaveLength(0)
+  })
+
+  it('entra por cima do que a outra aba acabou de gravar', () => {
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    treinar(useProgressoStore(createPinia()))
+    progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO]))
+    expect(progressoSalvo(ANA)?.sessoes).toHaveLength(2)
+    expect(progresso.treinosEsperando).toBe(1)
+  })
+
+  it('o teste que chegou completa o módulo: ele fecha aqui, e a conta precisa saber', () => {
+    const aprovado = { ...TESTE_REPROVADO, qualificou: true }
+    const comUm: EstadoAluno = {
+      ...estadoTreinado(0),
+      etapas: {
+        asdf: {
+          status: 'em_treino',
+          sessoesQualificadas: ['2026-12-22'],
+          dominadaEm: null,
+          revisao: null,
+        },
+      },
+    }
+    salvarProgresso({ sessoes: [aprovado], aluno: comUm, mudancas: 1, enviadas: 1 }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    progresso.receber(CTX, ANA, daConta([{ ...aprovado, codigo: novoCodigo() }], comUm))
+    expect(progresso.aluno.etapaAtual).toBe(1)
+    expect(progresso.faltaEnviar).toBe(true)
+    expect(progresso.montarEnvio()?.corpo).toMatchObject({
+      modulos: [{ etapaId: 'asdf', dominadaEm: progresso.aluno.etapas.asdf?.dominadaEm }, {}],
+      sessoes: [],
+    })
   })
 })

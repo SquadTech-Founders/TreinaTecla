@@ -1,0 +1,73 @@
+// Ajudante dos testes: a conta no servidor, de mentira. Junta o que chega com a mesma regra do
+// backend (ProgressoRepository.java), arredonda como as colunas do banco e devolve tudo no GET.
+// Com ela, um teste faz o papel de dois computadores na mesma conta.
+import type { ModuloDoAluno, ProgressoDaApi, SessaoDaApi, UnidadeDaApi } from '@/api/progresso'
+
+export class ContaDeMentira {
+  /** Código da sessão → quantas vezes ela chegou. */
+  readonly vezes = new Map<string, number>()
+  private comeco = { papoRetoVisto: false, modulo0Concluido: false }
+  private readonly modulos = new Map<string, ModuloDoAluno>()
+  private readonly unidades = new Map<string, UnidadeDaApi>()
+  private readonly sessoes = new Map<string, SessaoDaApi>()
+
+  /** O POST /api/progresso. */
+  juntar(chega: ProgressoDaApi) {
+    this.comeco = {
+      papoRetoVisto: this.comeco.papoRetoVisto || chega.comeco.papoRetoVisto,
+      modulo0Concluido: this.comeco.modulo0Concluido || chega.comeco.modulo0Concluido,
+    }
+    for (const novo of chega.modulos) {
+      const tem = this.modulos.get(novo.etapaId)
+      this.modulos.set(novo.etapaId, tem ? juntarModulo(tem, novo) : novo)
+    }
+    for (const crua of chega.unidades) {
+      const nova = {
+        ...crua,
+        precisao: Number(crua.precisao.toFixed(5)),
+        tempoMs: crua.tempoMs === null ? null : Number(crua.tempoMs.toFixed(1)),
+      }
+      const tem = this.unidades.get(nova.unidade)
+      const vale = tem && tem.tentativas >= nova.tentativas ? tem : nova
+      const consolidadaEm = menor(tem?.consolidadaEm, nova.consolidadaEm)
+      this.unidades.set(nova.unidade, { ...vale, consolidadaEm })
+    }
+    for (const nova of chega.sessoes) {
+      const tem = this.sessoes.get(nova.codigo) ?? nova
+      this.sessoes.set(nova.codigo, { ...tem, dedoCerto: nova.dedoCerto ?? tem.dedoCerto })
+      this.vezes.set(nova.codigo, (this.vezes.get(nova.codigo) ?? 0) + 1)
+    }
+  }
+
+  /** O GET /api/progresso. */
+  tudo(): ProgressoDaApi {
+    return {
+      comeco: this.comeco,
+      modulos: [...this.modulos.values()],
+      unidades: [...this.unidades.values()],
+      sessoes: [...this.sessoes.values()]
+        .map((sessao) => ({ ...sessao, porUnidade: [] }))
+        .sort((a, b) => Date.parse(a.iniciadaEm) - Date.parse(b.iniciadaEm)),
+    }
+  }
+}
+
+function juntarModulo(tem: ModuloDoAluno, novo: ModuloDoAluno): ModuloDoAluno {
+  const maisNova =
+    !tem.revisao ||
+    (novo.revisao &&
+      (novo.revisao.proxima > tem.revisao.proxima ||
+        (novo.revisao.proxima === tem.revisao.proxima && novo.revisao.falhas > tem.revisao.falhas)))
+  return {
+    etapaId: tem.etapaId,
+    aulaPartes: Math.max(tem.aulaPartes, novo.aulaPartes),
+    aulaConcluida: tem.aulaConcluida || novo.aulaConcluida,
+    dominadaEm: menor(tem.dominadaEm, novo.dominadaEm),
+    revisao: maisNova ? novo.revisao : tem.revisao,
+  }
+}
+
+function menor(a: string | null | undefined, b: string | null): string | null {
+  if (a && b) return a < b ? a : b
+  return a ?? b
+}

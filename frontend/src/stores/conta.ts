@@ -5,8 +5,8 @@
 // pedido à toa toda vez que abre o app, uma marca no localStorage lembra que alguém entrou
 // aqui. A marca não é segredo e não abre nada: é só um "vale a pena perguntar".
 //
-// Quem entra passa a usar a gaveta de progresso da conta dele, e quem sai volta para a de quem
-// está sem conta (stores/progresso.ts).
+// Quem entra passa a usar a gaveta de progresso da conta dele. Quem sai volta para a de quem está
+// sem conta e, se a conta já tem tudo, não deixa cópia neste navegador (stores/progresso.ts).
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref } from 'vue'
 
@@ -144,7 +144,7 @@ export const useContaStore = defineStore('conta', () => {
     await api.sair()
     semLogin()
     marcar(false)
-    progresso.trocarDono(null)
+    progresso.sairDaConta()
   }
 
   // Entrou ou saiu em outra aba: esta acompanha. A gaveta quem troca é a stores/progresso.ts

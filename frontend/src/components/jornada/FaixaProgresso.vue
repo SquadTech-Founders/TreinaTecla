@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // A faixa discreta da Jornada que diz onde o progresso está guardado: só neste navegador, ou
-// também na conta (H19). Problema de gravar no navegador é outro aviso, a caixa amarela da
+// também na conta (H19). Quando chegam treinos feitos em outro computador, conta quantos foram, uma
+// vez só: quem sai da Jornada e volta lê a frase de sempre (H20). Problema de gravar no navegador é outro aviso, a caixa amarela da
 // JornadaView.
-import { computed } from 'vue'
+import { computed, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { formatarTreinos } from '@/formatos'
@@ -13,6 +14,7 @@ const TEXTOS = {
   semConta: 'Sem conta: seu progresso fica salvo só neste navegador.',
   criar: 'Cria uma conta',
   praNaoPerder: 'pra não perder.',
+  buscando: 'Buscando seu progresso na conta...',
   emDia: 'Tudo guardado na sua conta.',
   enviando: 'Guardando na sua conta...',
   semServidor: 'Sem falar com o servidor agora. Pode treinar:',
@@ -22,6 +24,13 @@ const TEXTOS = {
 
 const envio = useEnvioStore()
 const progresso = useProgressoStore()
+
+const emDia = computed(() => {
+  const quantos = envio.chegaram
+  if (quantos === 0) return TEXTOS.emDia
+  return `${quantos === 1 ? 'Chegou' : 'Chegaram'} ${formatarTreinos(quantos)} da sua conta.`
+})
+onUnmounted(envio.viuOsQueChegaram)
 
 const esperam = computed(() => {
   const quantos = progresso.treinosEsperando
@@ -39,6 +48,7 @@ const praGuardar = computed(() => {
 const NUVEM = 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z'
 const ICONES = {
   'sem-conta': ['M5 5h14v10H5z', 'M3 19h18'],
+  buscando: [NUVEM, 'M12 11v5M10 14.3l2 2 2-2'],
   'em-dia': [NUVEM, 'M9.5 13.5l2 2 3.5-4'],
   enviando: [NUVEM, 'M12 16v-5M10 12.7l2-2 2 2'],
   'sem-servidor': [NUVEM, 'M4 4l16 16'],
@@ -65,7 +75,8 @@ const ICONES = {
       <RouterLink :to="{ name: 'entrar', query: { aba: 'criar' } }">{{ TEXTOS.criar }}</RouterLink>
       {{ TEXTOS.praNaoPerder }}
     </span>
-    <span v-else-if="envio.situacao === 'em-dia'">{{ TEXTOS.emDia }}</span>
+    <span v-else-if="envio.situacao === 'buscando'">{{ TEXTOS.buscando }}</span>
+    <span v-else-if="envio.situacao === 'em-dia'">{{ emDia }}</span>
     <span v-else-if="envio.situacao === 'enviando'">{{ TEXTOS.enviando }}</span>
     <span v-else-if="envio.situacao === 'sem-servidor'">
       {{ TEXTOS.semServidor }} {{ esperam }}

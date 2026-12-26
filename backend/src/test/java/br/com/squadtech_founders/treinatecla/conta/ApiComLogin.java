@@ -163,6 +163,11 @@ public final class ApiComLogin {
 				.contentType(MediaType.APPLICATION_JSON).content(json).exchange();
 	}
 
+	/** GET /api/progresso com este token. */
+	public MvcTestResult buscarProgresso(String token) {
+		return mvc.get().uri("/api/progresso").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
+	}
+
 	/** O cookie do login que veio na resposta, ou null se não veio nenhum. */
 	public static Cookie cookieDe(MvcTestResult resposta) {
 		return resposta.getResponse().getCookie(COOKIE);
