@@ -25,9 +25,13 @@ export function progressoCom(mudancas: Mudancas = {}): ProgressoSalvo {
   }
 }
 
-/** Grava na gaveta de quem está sem conta ou, com o id, na de uma conta. */
+/**
+ * Grava na gaveta de quem está sem conta ou, com o id, na de uma conta. A de uma conta já conversou
+ * com ela, e ninguém apagou nada.
+ */
 export function salvarProgresso(mudancas: Mudancas = {}, dono: number | null = null) {
-  localStorage.setItem(chaveDaGaveta(dono), JSON.stringify(progressoCom(mudancas)))
+  const progresso = progressoCom({ recomecos: dono === null ? null : 0, ...mudancas })
+  localStorage.setItem(chaveDaGaveta(dono), JSON.stringify(progresso))
 }
 
 /** O progresso que está salvo agora, já conferido. null = nada salvo (ou ilegível). */

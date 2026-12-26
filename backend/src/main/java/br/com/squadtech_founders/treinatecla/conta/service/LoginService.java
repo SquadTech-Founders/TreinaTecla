@@ -116,13 +116,13 @@ public class LoginService {
 	}
 
 	/**
-	 * Acabou de criar a senha nova pelo link do e-mail: entra direto. Também esquece
+	 * Acabou de trocar a senha: entra direto. Também esquece
 	 * os erros de antes, porque quem esqueceu a senha costuma ter errado várias
 	 * vezes, e ficaria travado no próximo login.
 	 */
-	public LoginFeito entrarDepoisDaTroca(Usuario usuario, String ip) {
+	public LoginFeito entrarDepoisDaTroca(Usuario usuario, String ip, boolean continuarConectado) {
 		limite.zerar(chaveContaEIp(usuario.getEmail(), ip));
-		return abrir(usuario, false);
+		return abrir(usuario, continuarConectado);
 	}
 
 	private static String chaveContaEIp(String email, String ip) {
@@ -163,6 +163,12 @@ public class LoginService {
 		log.warn("Código de renovação repetido: login {} encerrado", login.getId());
 		logins.delete(login);
 		return Optional.empty();
+	}
+
+	/** Quem entrou neste navegador marcou "Continuar conectado"? */
+	public boolean continuaConectado(String codigo) {
+		return logins.findByCodigoHash(CodigoSecreto.hashDe(codigo)).map(LoginAberto::isContinuarConectado)
+				.orElse(false);
 	}
 
 	/** Encerra o login deste navegador. Os outros computadores continuam conectados. */

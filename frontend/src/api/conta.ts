@@ -1,9 +1,12 @@
-// Criar conta, login e "Esqueci minha senha", no backend (/api/auth/...).
+// Criar conta, login, "Esqueci minha senha" (/api/auth/...) e o que quem está logado muda na própria
+// conta: o nome e a senha.
 //
 // Quem mantém a pessoa logada é um cookie que o JavaScript não consegue ler: o navegador
 // guarda e manda sozinho. A API também devolve um token de acesso, que vale 15 minutos e
 // acompanha os pedidos que precisam de login (api/progresso.ts). Ele fica só na memória da
 // store (stores/conta.ts), nunca no localStorage.
+
+import { TokenVencido } from './progresso'
 
 /** A conta. Igual ao UsuarioDto do backend. */
 export interface Usuario {
@@ -51,10 +54,16 @@ export interface PedidoNovaSenha {
   senha: string
 }
 
-/** Um campo do formulário. O código do link não aparece na tela, mas pode ser o que está errado. */
-export type CampoDaConta = keyof PedidoCadastro | keyof PedidoContaNova
+/** O que a tela Configurações manda. Igual ao PedidoMudarSenhaDto do backend. */
+export interface PedidoMudarSenha {
+  senhaAtual: string
+  senha: string
+}
 
-const SEM_RESPOSTA = 'Não deu pra falar com o servidor. Confere a internet e tenta de novo.'
+/** Um campo do formulário. O código do link não aparece na tela, mas pode ser o que está errado. */
+export type CampoDaConta = keyof PedidoCadastro | keyof PedidoContaNova | keyof PedidoMudarSenha
+
+export const SEM_RESPOSTA = 'Não deu pra falar com o servidor. Confere a internet e tenta de novo.'
 
 /** A API disse não, ou nem respondeu. A mensagem já vem pronta para a tela. */
 export class ErroDaConta extends Error {
@@ -74,16 +83,28 @@ interface CorpoDeErro {
   campos?: Partial<Record<CampoDaConta, string>>
 }
 
-async function postar(endereco: string, corpo?: unknown): Promise<Response> {
+async function mandar(
+  method: 'POST' | 'PATCH',
+  endereco: string,
+  corpo?: unknown,
+  token?: string,
+): Promise<Response> {
   try {
     return await fetch(endereco, {
-      method: 'POST',
-      headers: corpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+      method,
+      headers: {
+        ...(corpo !== undefined && { 'Content-Type': 'application/json' }),
+        ...(token !== undefined && { Authorization: `Bearer ${token}` }),
+      },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     })
   } catch {
     throw new ErroDaConta(SEM_RESPOSTA)
   }
+}
+
+function postar(endereco: string, corpo?: unknown): Promise<Response> {
+  return mandar('POST', endereco, corpo)
 }
 
 /** Lê o erro que a API mandou. Sem corpo (ex.: backend desligado), usa a frase geral. */
@@ -157,4 +178,19 @@ export function conferirLinkDeSenha(codigo: string): Promise<string> {
 /** Troca a senha e já entra. Os outros computadores saem da conta. */
 export async function trocarSenha(pedido: PedidoNovaSenha): Promise<Acesso> {
   return acessoDa(await postar('/api/auth/senha/trocar', pedido))
+}
+
+/** Muda como o app chama quem está logado. Devolve a conta já com o nome novo. */
+export async function mudarNome(token: string, nome: string): Promise<Usuario> {
+  const resposta = await mandar('PATCH', '/api/me', { nome }, token)
+  if (resposta.status === 401) throw new TokenVencido()
+  if (!resposta.ok) throw await erroDa(resposta)
+  return (await resposta.json()) as Usuario
+}
+
+/** Muda a senha de quem está logado. Os outros computadores saem, e este recebe um token novo. */
+export async function mudarSenha(token: string, pedido: PedidoMudarSenha): Promise<Acesso> {
+  const resposta = await mandar('POST', '/api/auth/senha/mudar', pedido, token)
+  if (resposta.status === 401) throw new TokenVencido()
+  return acessoDa(resposta)
 }

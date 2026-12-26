@@ -18,7 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Junta o progresso que chegou com o que a conta já tem (os métodos "juntar") e lê
- * ele de volta para outro computador (os "buscar").
+ * ele de volta para outro computador (os "buscar"). O apagarTudo é o único que joga
+ * fora.
  *
  * Aqui o SQL é escrito à mão, em vez de usar entidades do JPA como nos outros
  * módulos, por dois motivos:
@@ -223,12 +224,37 @@ public class ProgressoRepository {
 				.update();
 	}
 
+	/**
+	 * As sessões levam junto o tecla por tecla delas (ON DELETE CASCADE). A linha do
+	 * começo do curso não é apagada: ela volta ao zero e soma mais um recomeço.
+	 */
+	public void apagarTudo(long alunoId) {
+		for (String tabela : List.of("sessao", "estado_unidade", "progresso_etapa")) {
+			banco.sql("DELETE FROM " + tabela + " WHERE usuario_id = :aluno").param("aluno", alunoId).update();
+		}
+		banco.sql("""
+				INSERT INTO comeco_curso (usuario_id, recomecos) VALUES (:aluno, 1)
+				ON DUPLICATE KEY UPDATE papo_reto_visto = FALSE, modulo0_concluido = FALSE, recomecos = recomecos + 1
+				""")
+				.param("aluno", alunoId)
+				.update();
+	}
+
 	public boolean contaExiste(long alunoId) {
 		return banco.sql("SELECT id FROM usuario WHERE id = :aluno")
 				.param("aluno", alunoId)
 				.query(Long.class)
 				.optional()
 				.isPresent();
+	}
+
+	/** Quantas vezes a pessoa já apagou o progresso. Sem linha na tabela: nunca. */
+	public int buscarRecomecos(long alunoId) {
+		return banco.sql("SELECT recomecos FROM comeco_curso WHERE usuario_id = :aluno")
+				.param("aluno", alunoId)
+				.query(Integer.class)
+				.optional()
+				.orElse(0);
 	}
 
 	/** Quem criou a conta e ainda não fez nada não tem linha na tabela. */

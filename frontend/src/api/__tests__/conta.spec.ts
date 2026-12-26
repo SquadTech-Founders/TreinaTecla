@@ -16,12 +16,15 @@ import {
   conferirLinkDeSenha,
   entrar,
   ErroDaConta,
+  mudarNome,
+  mudarSenha,
   pedirCadastro,
   pedirLinkDeSenha,
   renovar,
   sair,
   trocarSenha,
 } from '../conta'
+import { TokenVencido } from '../progresso'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -144,5 +147,43 @@ describe('api/conta: esqueci minha senha', () => {
   it('sem internet: a mensagem de sempre', async () => {
     usarLoginDeMentira({ 'senha/pedir': semInternet })
     await expect(pedirLinkDeSenha('ana@teste.com')).rejects.toThrow('Não deu pra falar com')
+  })
+})
+
+describe('api/conta: o que quem está logado muda (H34)', () => {
+  const SENHAS = { senhaAtual: 'o gato comeu', senha: 'a gata bebeu' }
+  const cabecalhos = () => vi.mocked(fetch).mock.calls[0]![1]!.headers
+
+  it('o nome vai com o token no cabeçalho, e volta a conta com o nome novo', async () => {
+    const anaClara = { ...ANA, nome: 'Ana Clara' }
+    const pedidos = usarLoginDeMentira({ '/api/me': () => new Response(JSON.stringify(anaClara)) })
+    expect(await mudarNome('meu-token', 'Ana Clara')).toEqual(anaClara)
+    expect(pedidos).toEqual([{ endereco: '/api/me', corpo: { nome: 'Ana Clara' } }])
+    expect(vi.mocked(fetch).mock.calls[0]![1]!.method).toBe('PATCH')
+    expect(cabecalhos()).toMatchObject({ Authorization: 'Bearer meu-token' })
+  })
+
+  it('a senha vai com a atual e o token, e volta um acesso novo', async () => {
+    const pedidos = usarLoginDeMentira({ 'senha/mudar': () => acessoDe(ANA) })
+    expect(await mudarSenha('meu-token', SENHAS)).toEqual(ACESSO)
+    expect(pedidos).toEqual([{ endereco: 'senha/mudar', corpo: SENHAS }])
+    expect(cabecalhos()).toMatchObject({ Authorization: 'Bearer meu-token' })
+  })
+
+  it('recusa da API vem no campo, e 401 é o token que venceu', async () => {
+    const recado = { senhaAtual: 'Essa não é a sua senha atual.' }
+    usarLoginDeMentira({
+      'senha/mudar': () => recusa(400, 'Confere os campos marcados.', recado),
+      '/api/me': () => recusa(400, 'Confere os campos marcados.', { nome: 'Usa até 60 letras.' }),
+    })
+    await expect(mudarSenha('t', SENHAS)).rejects.toMatchObject({ campos: recado })
+    await expect(mudarNome('t', 'x')).rejects.toMatchObject({
+      campos: { nome: 'Usa até 60 letras.' },
+    })
+
+    const semLogin = () => new Response(null, { status: 401 })
+    usarLoginDeMentira({ 'senha/mudar': semLogin, '/api/me': semLogin })
+    await expect(mudarSenha('t', SENHAS)).rejects.toBeInstanceOf(TokenVencido)
+    await expect(mudarNome('t', 'x')).rejects.toBeInstanceOf(TokenVencido)
   })
 })

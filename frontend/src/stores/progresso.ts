@@ -19,6 +19,8 @@
 //   aba, e a Jornada avisa (situacao 'bloqueado').
 // - Progresso gravado por uma versão mais nova do app: esta aba não grava por cima
 //   (situacao 'versao-nova'), e a Jornada pede para recarregar a página.
+// - Apagar o progresso (H34) é a única coisa que anda para trás. Na conta, quem apaga é a API, e a
+//   stores/envio.ts avisa aqui com o número novo.
 // - Progresso estragado: vai para uma cópia (CHAVE_COPIA) e o aluno recomeça do zero.
 //
 // Tema, layout do teclado e posição das mãos têm as stores deles: são do computador, não
@@ -58,7 +60,7 @@ import {
   type RespostaDedo,
   type SessaoSalva,
 } from '@/progresso/formato'
-import { juntarProgressos, receberDaConta } from '@/progresso/juntar'
+import { ehDeOutroRecomeco, juntarProgressos, receberDaConta } from '@/progresso/juntar'
 
 /** De qual conta é a gaveta aberta neste navegador. Sem a chave: a de quem está sem conta. */
 export const CHAVE_DONO = 'treinatecla.progresso-dono'
@@ -93,6 +95,7 @@ export const useProgressoStore = defineStore('progresso', () => {
   const mudancas = ref(0)
   const enviadas = ref(0)
   const recusou = ref(0)
+  const recomecos = ref<number | null>(null)
   /** O id da conta de quem é este progresso. null = de quem está sem conta. */
   const dono = ref<number | null>(null)
   const situacao = ref<SituacaoProgresso>('ok')
@@ -108,6 +111,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     mudancas.value = progresso.mudancas
     enviadas.value = progresso.enviadas
     recusou.value = progresso.recusou
+    recomecos.value = progresso.recomecos
   }
 
   function comoSalvar(): ProgressoSalvo {
@@ -120,6 +124,7 @@ export const useProgressoStore = defineStore('progresso', () => {
       mudancas: mudancas.value,
       enviadas: enviadas.value,
       recusou: recusou.value,
+      recomecos: recomecos.value,
     }
   }
 
@@ -296,6 +301,36 @@ export const useProgressoStore = defineStore('progresso', () => {
     }
   }
 
+  /**
+   * Apaga tudo o que foi feito, e o aluno começa do zero. Com conta, a API já apagou lá.
+   *
+   * As contas do envio continuam de onde estavam: um pedido que ainda está no caminho não pode ser
+   * confundido com o que vier depois.
+   * @param deQuem de quem era o progresso quando a pessoa pediu
+   * @param numero o recomeço em que a conta está agora. null = sem conta
+   * @returns false = não apagou: outra pessoa entrou no meio, ou o app precisa ser recarregado
+   */
+  function recomecar(deQuem: number | null, numero: number | null): boolean {
+    sincronizar()
+    if (dono.value !== deQuem || situacao.value === 'versao-nova') return false
+    const feitas = mudancas.value + 1
+    // Antes de gravar: com o navegador sem espaço, a gravação falha, e o antigo não pode ficar lá
+    apagarGaveta(chaveDaGaveta(deQuem))
+    apagarGaveta(CHAVE_COPIA)
+    usar({
+      ...progressoVazio(),
+      mudancas: feitas,
+      enviadas: deQuem === null ? 0 : feitas,
+      recusou: recusou.value,
+      recomecos: numero,
+    })
+    recomecou.value = false
+    palavrasDoTreino.clear()
+    gravar()
+    olharSemConta()
+    return true
+  }
+
   // -------------------------------------------------------------------------
   // O que foi feito sem conta neste navegador, para levar para a conta
   // -------------------------------------------------------------------------
@@ -387,17 +422,20 @@ export const useProgressoStore = defineStore('progresso', () => {
    *
    * Um teste feito em cada computador, os dois sem internet, pode completar o módulo só agora. Aí
    * ele fecha aqui, e isso sobe para a conta.
+   *
+   * Se a conta recomeçou em outro computador, o que está aqui sai, e nenhum treino "chegou".
    */
   function receber(ctx: ContextoMotor, deQuem: number, conta: ProgressoSalvo): number | null {
     sincronizar()
     if (dono.value !== deQuem) return null
     const antes = sessoes.value.length
+    const recomecouLa = ehDeOutroRecomeco(comoSalvar(), conta)
     const junto = receberDaConta(comoSalvar(), conta)
     usar(junto)
     aluno.value = fecharSeCompletou(ctx, junto.aluno, diaDoAluno(ctx, new Date()))
     if (aluno.value !== junto.aluno) mudancas.value++
     gravar()
-    return sessoes.value.length - antes
+    return recomecouLa ? 0 : sessoes.value.length - antes
   }
 
   /**
@@ -586,7 +624,9 @@ export const useProgressoStore = defineStore('progresso', () => {
     dono,
     mudancas,
     situacao,
+    recomecos,
     recomecou,
+    recomecar,
     trocarDono,
     sairDaConta,
     paraLevar,

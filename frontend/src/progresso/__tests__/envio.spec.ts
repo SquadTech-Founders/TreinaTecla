@@ -26,9 +26,17 @@ const sessao = (mudanca: number): SessaoSalva => ({
 })
 
 describe('proximoEnvio', () => {
+  it('ainda não sabe em qual recomeço a conta está: não manda nada, precisa buscar primeiro', () => {
+    const progresso = progressoCom({ sessoes: [sessao(1)] })
+    expect(progresso.recomecos).toBeNull()
+    expect(proximoEnvio(progresso)).toBeNull()
+    expect(proximoEnvio({ ...progresso, recomecos: 2 })?.corpo.recomecos).toBe(2)
+  })
+
   it('monta exatamente o pedido do contrato com o backend', () => {
     const [treino, teste] = CONTRATO.sessoes
     const progresso = progressoCom({
+      recomecos: 0,
       comeco: { papoRetoVisto: true, modulo0Concluido: true },
       aulas: {
         asdf: { partesFeitas: 9, concluida: true },
@@ -81,18 +89,18 @@ describe('proximoEnvio', () => {
   })
 
   it('a conta já tem tudo: nada para mandar', () => {
-    expect(proximoEnvio(progressoCom({ mudancas: 0 }))).toBeNull()
-    expect(proximoEnvio(progressoCom({ mudancas: 4, enviadas: 4 }))).toBeNull()
+    expect(proximoEnvio(progressoCom({ recomecos: 0, mudancas: 0 }))).toBeNull()
+    expect(proximoEnvio(progressoCom({ recomecos: 0, mudancas: 4, enviadas: 4 }))).toBeNull()
   })
 
   it('manda só as sessões que faltam. A foto vai inteira, mesmo sem sessão nova', () => {
     const velha = sessao(1)
     const nova = sessao(3)
     const base = { sessoes: [velha, nova], comeco: { papoRetoVisto: true } }
-    const envio = proximoEnvio(progressoCom({ ...base, mudancas: 3, enviadas: 2 }))
+    const envio = proximoEnvio(progressoCom({ recomecos: 0, ...base, mudancas: 3, enviadas: 2 }))
     expect(envio?.corpo.sessoes.map((s) => s.codigo)).toEqual([nova.codigo])
 
-    const soAFoto = proximoEnvio(progressoCom({ ...base, mudancas: 4, enviadas: 3 }))
+    const soAFoto = proximoEnvio(progressoCom({ recomecos: 0, ...base, mudancas: 4, enviadas: 3 }))
     expect(soAFoto).toMatchObject({
       corpo: { comeco: { papoRetoVisto: true }, sessoes: [] },
       ate: 4,
@@ -102,7 +110,7 @@ describe('proximoEnvio', () => {
   it('muitas sessões vão em lotes, e cada lote anota até onde foi', () => {
     // A ordem da lista é a de quando foram feitas; a do envio, a de quando mudaram
     const sessoes = Array.from({ length: 120 }, (_, i) => sessao(120 - i))
-    let progresso = progressoCom({ sessoes, mudancas: 121 })
+    let progresso = progressoCom({ recomecos: 0, sessoes, mudancas: 121 })
     const tamanhos: number[] = []
     const mandadas = new Set<string>()
     for (let envio = proximoEnvio(progresso); envio; envio = proximoEnvio(progresso)) {

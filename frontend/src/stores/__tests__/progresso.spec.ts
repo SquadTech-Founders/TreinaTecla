@@ -733,6 +733,7 @@ describe('store do progresso: o que falta mandar para a conta', () => {
   const ANA = 7
 
   it('cada mudança conta, e o envio leva até a última', () => {
+    salvarProgresso({ mudancas: 0 }, ANA) // já conversou com a conta
     const progresso = useProgressoStore()
     progresso.trocarDono(ANA)
     expect(progresso.montarEnvio()).toBeNull()
@@ -757,6 +758,7 @@ describe('store do progresso: o que falta mandar para a conta', () => {
   })
 
   it('terminou outra sessão enquanto o pedido viajava: ela continua faltando', () => {
+    salvarProgresso({ mudancas: 0 }, ANA)
     const progresso = useProgressoStore()
     progresso.trocarDono(ANA)
     treinar(progresso)
@@ -898,6 +900,7 @@ describe('store do progresso: receber o que a conta tem (H20)', () => {
   const ANA = 7
   const daConta = (sessoes: SessaoSalva[], aluno = criarEstado()): ProgressoSalvo => ({
     ...progressoVazio(),
+    recomecos: 0,
     mudancas: 1,
     enviadas: 1,
     sessoes,
@@ -956,5 +959,81 @@ describe('store do progresso: receber o que a conta tem (H20)', () => {
       modulos: [{ etapaId: 'asdf', dominadaEm: progresso.aluno.etapas.asdf?.dominadaEm }, {}],
       sessoes: [],
     })
+  })
+})
+
+describe('store do progresso: apagar e começar do zero (H34)', () => {
+  const ANA = 7
+
+  it('sem conta: some da tela e do navegador, e a cópia estragada de antes também', () => {
+    localStorage.setItem(CHAVE_COPIA, 'o que não deu para ler')
+    salvarProgresso({
+      comeco: { papoRetoVisto: true, modulo0Concluido: true },
+      sessoes: [TESTE_REPROVADO],
+      aluno: estadoTreinado(2),
+    })
+    const progresso = useProgressoStore()
+    progresso.lembrarPalavras('asdf', ['asa'])
+    expect(progresso.recomecar(null, null)).toBe(true)
+    expect(progresso.vazio).toBe(true)
+    expect(progresso.papoRetoVisto).toBe(false)
+    expect(progresso.palavrasDoUltimoTreino('asdf')).toEqual([])
+    expect(localStorage.getItem(CHAVE_COPIA)).toBeNull()
+    const { mudancas, ...salvo } = progressoSalvo()!
+    expect({ ...salvo, mudancas: 0 }).toEqual(progressoVazio())
+    // A conta de quem disse "não são meus" compara este número: ele não pode se repetir
+    expect(mudancas).toBeGreaterThan(2)
+  })
+
+  it('com conta: nada fica para mandar, e o progresso feito sem conta não é tocado', () => {
+    salvarProgresso({ sessoes: [REPROVADO_COM_FRACA], mudancas: 9 })
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], recusou: 9 }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.recomecar(ANA, 3)).toBe(true)
+    expect(progresso.vazio).toBe(true)
+    expect(progresso.recomecos).toBe(3)
+    expect(progresso.faltaEnviar).toBe(false)
+    expect(progresso.paraLevar).toBeNull() // "não são meus" continua valendo
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+  })
+
+  it('tinha recomeçado por causa de um progresso estragado: o aviso some junto', () => {
+    localStorage.setItem(CHAVE_PROGRESSO, 'estragado')
+    const progresso = useProgressoStore()
+    expect(progresso.recomecou).toBe(true)
+    progresso.recomecar(null, null)
+    expect(progresso.recomecou).toBe(false)
+  })
+
+  it('a outra aba recomeça junto', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    setActivePinia(createPinia())
+    useProgressoStore().recomecar(null, null)
+    avisarOutraAba()
+    expect(progresso.vazio).toBe(true)
+  })
+
+  it('outra pessoa entrou no meio, ou o app tá desatualizado: não apaga nada', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] }, ANA)
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    expect(progresso.recomecar(8, 1)).toBe(false)
+    expect(progresso.sessoes).toHaveLength(1)
+
+    const nova = JSON.stringify({ versao: VERSAO_PROGRESSO + 1 })
+    localStorage.setItem(chaveDaGaveta(ANA), nova)
+    expect(progresso.recomecar(ANA, 1)).toBe(false)
+    expect(localStorage.getItem(chaveDaGaveta(ANA))).toBe(nova)
+  })
+
+  it('navegador sem espaço para gravar: o antigo sai do mesmo jeito', () => {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const progresso = useProgressoStore()
+    bloquear('setItem')
+    expect(progresso.recomecar(null, null)).toBe(true)
+    expect(progresso.vazio).toBe(true)
+    expect(localStorage.getItem(CHAVE_PROGRESSO)).toBeNull()
   })
 })

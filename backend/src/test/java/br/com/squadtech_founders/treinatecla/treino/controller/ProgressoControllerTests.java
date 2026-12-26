@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Critério de aceite da H19: mandar a mesma sessão de novo não duplica, e o
  * progresso do convidado entra na conta. E o da H20: outro computador recebe o
- * mesmo progresso. De ponta a ponta, no MySQL 8.4 do Testcontainers.
+ * mesmo progresso. E o da H34: quem apaga começa do zero, e nada volta. De ponta a ponta, no MySQL 8.4 do Testcontainers.
  *
  * O contratos/progresso.json é o pedido que o navegador monta de verdade: um teste
  * do frontend confere que ele manda exatamente esse arquivo, e outro, que ele
@@ -116,7 +116,7 @@ class ProgressoControllerTests {
 	/** Um pedido só com estes módulos, estas unidades e estas sessões. */
 	private static String pedido(String modulos, String unidades, String sessoes) {
 		return """
-				{"comeco": {"papoRetoVisto": false, "modulo0Concluido": false},
+				{"recomecos": 0, "comeco": {"papoRetoVisto": false, "modulo0Concluido": false},
 				 "modulos": [%s], "unidades": [%s], "sessoes": [%s]}
 				""".formatted(modulos, unidades, sessoes);
 	}
@@ -294,7 +294,7 @@ class ProgressoControllerTests {
 		@DisplayName("Conta nova, sem nada feito: tudo vazio, e não um erro")
 		void contaNovaVemVazia() {
 			assertThat(busca(ana)).isEqualTo(
-					new ProgressoDto(new ComecoDto(false, false), List.of(), List.of(), List.of()));
+					new ProgressoDto(0, new ComecoDto(false, false), List.of(), List.of(), List.of()));
 		}
 
 		@Test
@@ -416,6 +416,98 @@ class ProgressoControllerTests {
 	}
 
 	@Nested
+	@DisplayName("Critério da H34: apagar o progresso")
+	class Apagar {
+
+		private static final List<String> TABELAS = List.of("progresso_etapa", "estado_unidade", "sessao",
+				"metrica_sessao_unidade");
+
+		private void apaga(String token, int numeroNovo) {
+			assertThat(api.apagarProgresso(token)).hasStatusOk();
+			assertThat(busca(token)).as("como uma conta nova, só que com outro número").isEqualTo(
+					new ProgressoDto(numeroNovo, new ComecoDto(false, false), List.of(), List.of(), List.of()));
+		}
+
+		@Test
+		@DisplayName("Apaga tudo o que é do curso, e a conta continua")
+		void apagaTudo() {
+			manda(ana, contrato);
+
+			assertThat(corpoDe(api.apagarProgresso(ana))).contains("\"recomecos\":1");
+
+			for (String tabela : TABELAS) {
+				assertThat(quantos(tabela)).as(tabela).isZero();
+			}
+			assertThat(quantos("usuario")).isEqualTo(1);
+			assertThat(busca(ana).recomecos()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("O computador que ainda tinha a cópia antiga não devolve nada")
+		void aCopiaAntigaNaoVolta() {
+			manda(ana, contrato);
+			apaga(ana, 1);
+
+			assertThat(api.mandarProgresso(ana, contrato)).hasStatus(HttpStatus.CONFLICT);
+			for (String tabela : TABELAS) {
+				assertThat(quantos(tabela)).as(tabela).isZero();
+			}
+
+			manda(ana, contrato.replace("\"recomecos\": 0", "\"recomecos\": 1"));
+			assertThat(busca(ana).sessoes()).as("quem já sabe do recomeço guarda normal").hasSize(2);
+			apaga(ana, 2);
+		}
+
+		@Test
+		@DisplayName("Apagar sem nunca ter treinado também vale: o outro computador pode ter treinos esperando")
+		void apagarSemNada() {
+			apaga(ana, 1);
+			assertThat(api.mandarProgresso(ana, contrato)).hasStatus(HttpStatus.CONFLICT);
+		}
+
+		@Test
+		@DisplayName("A Ana apaga o dela, e o da Bia fica")
+		void soODela() {
+			String bia = contaNova("bia");
+			manda(ana, contrato);
+			manda(bia, contrato);
+
+			apaga(ana, 1);
+
+			assertThat(busca(bia).recomecos()).isZero();
+			assertThat(busca(bia).sessoes()).hasSize(2);
+			assertThat(quantos("metrica_sessao_unidade")).isEqualTo(3);
+		}
+
+		@Test
+		@DisplayName("Apagou no instante em que chegavam treinos: nenhum treino de antes sobrevive")
+		void apagarComTreinoChegando() throws Exception {
+			try (ExecutorService outroComputador = Executors.newSingleThreadExecutor()) {
+				CountDownLatch jaChegouAlgum = new CountDownLatch(1);
+				// Manda um treino atrás do outro, até a API dizer que o progresso foi apagado
+				Future<Boolean> avisado = outroComputador.submit(() -> {
+					for (int n = 1; n <= 2000; n++) {
+						var resposta = api.mandarProgresso(ana,
+								pedido("", unidade("f", n, "0.9", null), sessao(UUID.randomUUID(), "asdf", 11, null)));
+						jaChegouAlgum.countDown();
+						if (corpoDe(resposta).contains("apagado em outro computador")) {
+							return true;
+						}
+					}
+					return false;
+				});
+				jaChegouAlgum.await();
+				assertThat(api.apagarProgresso(ana)).hasStatusOk();
+				assertThat(avisado.get()).isTrue();
+			}
+			for (String tabela : TABELAS) {
+				assertThat(quantos(tabela)).as(tabela).isZero();
+			}
+		}
+
+	}
+
+	@Nested
 	@DisplayName("O que não entra")
 	class NaoEntra {
 
@@ -463,6 +555,8 @@ class ProgressoControllerTests {
 					contrato.replace("\"tipo\": \"teste\"", "\"tipo\": \"prova\""),
 					contrato.replace("\"tentativas\": 120", "\"tentativas\": -1"),
 					contrato.replace("\"sessoes\"", "\"sessao\""),
+					contrato.replace("\"recomecos\": 0,", ""),
+					contrato.replace("\"recomecos\": 0", "\"recomecos\": -1"),
 					"{}")) {
 				assertThat(api.mandarProgresso(ana, estragado)).hasStatus(HttpStatus.BAD_REQUEST);
 			}
@@ -491,6 +585,7 @@ class ProgressoControllerTests {
 
 			assertThat(api.mandarProgresso(ana, contrato)).hasStatus(HttpStatus.UNAUTHORIZED);
 			assertThat(api.buscarProgresso(ana)).hasStatus(HttpStatus.UNAUTHORIZED);
+			assertThat(api.apagarProgresso(ana)).hasStatus(HttpStatus.UNAUTHORIZED);
 			for (String tabela : List.of("comeco_curso", "progresso_etapa", "estado_unidade", "sessao",
 					"metrica_sessao_unidade")) {
 				assertThat(quantos(tabela)).as(tabela).isZero();

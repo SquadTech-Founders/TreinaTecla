@@ -190,6 +190,13 @@ describe('juntarProgressos: junta, e nada anda para trás (DEC-266)', () => {
   })
 })
 
+describe('levar para a conta que já recomeçou (H34)', () => {
+  it('continua no recomeço da conta, e o convidado não traz o dele', () => {
+    const conta = progressoCom({ recomecos: 3 })
+    expect(juntarProgressos(conta, progressoCom({ sessoes: [as(8)] })).recomecos).toBe(3)
+  })
+})
+
 describe('receberDaConta: o que a conta tem entra neste navegador (H20)', () => {
   /** O que falta mandar: os códigos, na ordem. */
   const faltam = ({ sessoes, enviadas }: ReturnType<typeof progressoCom>) =>
@@ -296,5 +303,31 @@ describe('receberDaConta: o que a conta tem entra neste navegador (H20)', () => 
       progressoCom({ sessoes: [as(9)] }),
     )
     expect(junto.sessoes[1]?.porUnidade).toEqual({ f: [3, 1, 200] })
+  })
+
+  it('apagaram em outro computador: a cópia daqui sai, e fica o que a conta tem (H34)', () => {
+    const aqui = progressoCom({
+      comeco: { modulo0Concluido: true },
+      aulas: { asdf: { partesFeitas: 9, concluida: true } },
+      aluno: aluno({ etapaAtual: 3, unidades: { f: tecla(900) } }),
+      sessoes: [as(8), as(9)],
+      mudancas: 40,
+      enviadas: 38,
+      recusou: 4,
+      recomecos: 0,
+    })
+    const deLa = as(20, { mudanca: 1 })
+    const conta = progressoCom({ sessoes: [deLa], recomecos: 1 })
+    const junto = receberDaConta(aqui, conta)
+    expect(junto).toEqual({ ...conta, recusou: 4, mudancas: 41, enviadas: 41 })
+    expect(receberDaConta(junto, conta).sessoes).toHaveLength(1)
+  })
+
+  it('primeira conversa com a conta: junta, e passa a saber em qual recomeço ela está', () => {
+    const junto = receberDaConta(
+      progressoCom({ sessoes: [as(8)] }),
+      progressoCom({ sessoes: [as(9)], recomecos: 5 }),
+    )
+    expect(junto).toMatchObject({ recomecos: 5, sessoes: [{}, {}] })
   })
 })

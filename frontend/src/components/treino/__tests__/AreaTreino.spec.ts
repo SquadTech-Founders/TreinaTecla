@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
@@ -12,6 +12,8 @@ import {
   type NivelAjuda,
 } from '@/motor'
 import { CTX } from '@/motor/__tests__/dados'
+import { useSomStore } from '@/stores/som'
+import { useTextoStore } from '@/stores/texto'
 import AreaTreino from '../AreaTreino.vue'
 
 enableAutoUnmount(afterEach)
@@ -293,5 +295,24 @@ describe('nível 4: dica só depois de errar seguido (H12a)', () => {
 
     await digitar('a')
     expect(dica().exists()).toBe(false)
+  })
+})
+
+describe('as escolhas das Configurações (H34)', () => {
+  it('cada tecla avisa a store do som, dizendo se errou', async () => {
+    const { digitar } = montarArea()
+    const aoDigitar = vi.spyOn(useSomStore(), 'aoDigitar')
+    await digitar('afs')
+    expect(aoDigitar.mock.calls).toEqual([[false], [true], [false]])
+  })
+
+  it('o tamanho do texto muda na hora', async () => {
+    const { wrapper } = montarArea()
+    const escala = () =>
+      wrapper.get<HTMLElement>('.texto').element.style.getPropertyValue('--escala')
+    expect(escala()).toBe('1')
+    useTextoStore().escolher('maior')
+    await wrapper.vm.$nextTick()
+    expect(escala()).toBe('1.25')
   })
 })

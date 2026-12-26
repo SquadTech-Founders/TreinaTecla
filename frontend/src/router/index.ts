@@ -45,6 +45,7 @@ const TreinoView = () => import('@/views/TreinoView.vue')
 const RecuperacaoView = () => import('@/views/RecuperacaoView.vue')
 const TesteView = () => import('@/views/TesteView.vue')
 const RevisaoView = () => import('@/views/RevisaoView.vue')
+const ConfiguracoesView = () => import('@/views/ConfiguracoesView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -147,7 +148,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/configuracoes',
     name: 'configuracoes',
-    component: EmConstrucaoView,
+    component: ConfiguracoesView,
     meta: { titulo: 'Configurações', area: 'app' },
   },
 

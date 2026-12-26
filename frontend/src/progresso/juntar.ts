@@ -31,6 +31,7 @@ export function juntarProgressos(conta: ProgressoSalvo, chega: ProgressoSalvo): 
     mudancas: conta.mudancas + novas.length + 1,
     enviadas: conta.enviadas,
     recusou: 0,
+    recomecos: conta.recomecos,
   }
 }
 
@@ -41,10 +42,18 @@ export function juntarProgressos(conta: ProgressoSalvo, chega: ProgressoSalvo): 
  * Nada do que chega precisa ser mandado de volta. A chegada entra na conta das mudanças como a
  * primeira de todas, já enviada, e cada uma das outras anda uma casa: o que faltava mandar
  * continua faltando.
+ *
+ * Só não junta se a pessoa apagou o progresso em outro computador: a cópia daqui é de antes, e
+ * juntar traria tudo de volta. Aí ela sai, e fica o que a conta tem.
  * @param aqui o progresso deste navegador
  * @param conta o que veio da API (chegada.ts)
  */
 export function receberDaConta(aqui: ProgressoSalvo, conta: ProgressoSalvo): ProgressoSalvo {
+  if (ehDeOutroRecomeco(aqui, conta)) {
+    const { recusou, mudancas } = aqui
+    // As contas do envio não voltam ao zero: um pedido que ainda está no caminho usa elas
+    return { ...conta, recusou, mudancas: mudancas + 1, enviadas: mudancas + 1 }
+  }
   const enviadas = aqui.enviadas + 1
   const novas = sessoesNovas(aqui, conta).map((sessao) => ({ ...sessao, mudanca: enviadas }))
   const respostas = new Map(conta.sessoes.map((sessao) => [sessao.codigo, sessao.dedoCerto]))
@@ -62,7 +71,13 @@ export function receberDaConta(aqui: ProgressoSalvo, conta: ProgressoSalvo): Pro
     mudancas: aqui.mudancas + 1,
     enviadas,
     recusou: aqui.recusou,
+    recomecos: conta.recomecos,
   }
+}
+
+/** A cópia daqui é de antes de o progresso da conta ser apagado. */
+export function ehDeOutroRecomeco(aqui: ProgressoSalvo, conta: ProgressoSalvo): boolean {
+  return aqui.recomecos !== null && aqui.recomecos !== conta.recomecos
 }
 
 /** As sessões do segundo que o primeiro ainda não tem. */

@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { buscarProgresso, enviarProgresso, TokenVencido, type ProgressoDaApi } from '../progresso'
+import {
+  apagarProgresso,
+  buscarProgresso,
+  enviarProgresso,
+  ProgressoApagado,
+  TokenVencido,
+  type ProgressoDaApi,
+} from '../progresso'
 
 const CORPO: ProgressoDaApi = {
+  recomecos: 0,
   comeco: { papoRetoVisto: true, modulo0Concluido: false },
   modulos: [],
   unidades: [],
@@ -37,9 +45,24 @@ describe('api/progresso', () => {
     })
   })
 
+  it('apaga, e devolve o número novo da conta', async () => {
+    const apagar = apiQueResponde(200, '{"recomecos":3}')
+    expect(await apagarProgresso('meu-token')).toBe(3)
+    expect(apagar).toHaveBeenCalledExactlyOnceWith('/api/progresso', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer meu-token' },
+    })
+  })
+
+  it('409: apagaram em outro computador', async () => {
+    apiQueResponde(409)
+    await expect(enviarProgresso('bom', CORPO)).rejects.toBeInstanceOf(ProgressoApagado)
+  })
+
   it.each([
     ['POST', (token: string) => enviarProgresso(token, CORPO)],
     ['GET', buscarProgresso],
+    ['DELETE', apagarProgresso],
   ])('%s: 401 é o token que venceu; o resto é erro comum', async (metodo, pedir) => {
     apiQueResponde(401)
     await expect(pedir('velho')).rejects.toBeInstanceOf(TokenVencido)

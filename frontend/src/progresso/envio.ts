@@ -15,9 +15,12 @@ export interface Envio {
   ate: number
 }
 
-/** O próximo pedido. null = a conta já tem tudo. */
+/**
+ * O próximo pedido. null = nada para mandar agora: a conta já tem tudo, ou ainda não se sabe em
+ * qual recomeço ela está, e aí é preciso buscar primeiro.
+ */
 export function proximoEnvio(progresso: ProgressoSalvo): Envio | null {
-  if (progresso.mudancas <= progresso.enviadas) return null
+  if (progresso.mudancas <= progresso.enviadas || progresso.recomecos === null) return null
   const faltam = progresso.sessoes
     .filter((sessao) => sessao.mudanca > progresso.enviadas)
     .sort((a, b) => a.mudanca - b.mudanca)
@@ -25,6 +28,7 @@ export function proximoEnvio(progresso: ProgressoSalvo): Envio | null {
   const ultima = lote[lote.length - 1]
   return {
     corpo: {
+      recomecos: progresso.recomecos,
       comeco: progresso.comeco,
       modulos: modulosDe(progresso),
       unidades: unidadesDe(progresso),

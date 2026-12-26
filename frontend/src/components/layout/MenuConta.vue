@@ -4,14 +4,15 @@
 // servem para a pessoa ver em qual conta entrou.
 //
 // Fecha com Esc, clicando fora, saindo com o Tab ou trocando de tela.
-import { computed, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
+import { onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { ErroDaConta, type Usuario } from '@/api/conta'
+import { inicialDoNome } from '@/formatos'
 import { useContaStore } from '@/stores/conta'
 import { useEnvioStore } from '@/stores/envio'
 
-const props = defineProps<{ usuario: Usuario }>()
+defineProps<{ usuario: Usuario }>()
 
 const TEXTOS = {
   conta: 'Conta de',
@@ -19,9 +20,6 @@ const TEXTOS = {
   sair: 'Sair',
   saindo: 'Saindo...',
 }
-
-/** Os três pontos quebram o texto em letras inteiras: um emoji não vira meio emoji. */
-const inicial = computed(() => [...props.usuario.nome][0]?.toLocaleUpperCase('pt-BR'))
 
 const aberto = ref(false)
 const saindo = ref(false)
@@ -93,7 +91,7 @@ async function sair() {
       aria-controls="painel-da-conta"
       @click="alternar"
     >
-      {{ inicial }}
+      {{ inicialDoNome(usuario.nome) }}
     </button>
     <div v-if="aberto" id="painel-da-conta" class="painel">
       <div class="quem">

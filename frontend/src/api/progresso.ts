@@ -5,6 +5,9 @@
 //
 // O servidor junta o que chega com o que já tem, e nada anda para trás. Por isso dá para mandar a
 // mesma coisa duas vezes sem medo: se a internet cair no meio, é só mandar de novo.
+//
+// A saída é o DELETE: apaga tudo, e a conta ganha outro número de recomeço. Uma cópia com o número
+// antigo não entra mais (409).
 import type { Dia, MetricaUnidade, NivelAjuda, Revisao } from '@/motor'
 
 /** Até onde o aluno foi num módulo. Igual ao ModuloDoAlunoDto do backend. */
@@ -51,6 +54,8 @@ export interface SessaoDaApi {
 
 /** O corpo inteiro. Igual ao ProgressoDto do backend: é o contrato da API. */
 export interface ProgressoDaApi {
+  /** Quantas vezes o progresso da conta já foi apagado. */
+  recomecos: number
   comeco: { papoRetoVisto: boolean; modulo0Concluido: boolean }
   modulos: ModuloDoAluno[]
   unidades: UnidadeDaApi[]
@@ -62,6 +67,14 @@ export class TokenVencido extends Error {
   constructor() {
     super('O token não vale mais')
     this.name = 'TokenVencido'
+  }
+}
+
+/** A pessoa apagou o progresso em outro computador, e a cópia daqui é de antes disso. */
+export class ProgressoApagado extends Error {
+  constructor() {
+    super('O progresso foi apagado em outro computador')
+    this.name = 'ProgressoApagado'
   }
 }
 
@@ -80,9 +93,19 @@ export async function buscarProgresso(token: string): Promise<ProgressoDaApi> {
   return (await resposta.json()) as ProgressoDaApi
 }
 
+/** Apaga tudo o que a conta tem. Devolve o número novo dela (ProgressoDaApi.recomecos). */
+export async function apagarProgresso(token: string): Promise<number> {
+  const resposta = await pedir({
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return ((await resposta.json()) as { recomecos: number }).recomecos
+}
+
 async function pedir(opcoes: RequestInit): Promise<Response> {
   const resposta = await fetch('/api/progresso', opcoes)
   if (resposta.status === 401) throw new TokenVencido()
+  if (resposta.status === 409) throw new ProgressoApagado()
   if (!resposta.ok) {
     throw new Error(`${opcoes.method ?? 'GET'} /api/progresso respondeu ${resposta.status}`)
   }

@@ -8,6 +8,13 @@ import { ref } from 'vue'
 /** lado: entre o texto e o teclado · cima: por cima das teclas · baixo: embaixo do teclado */
 export type PosicaoMaos = 'lado' | 'cima' | 'baixo'
 
+/** Os nomes na tela de treino e nas Configurações. */
+export const OPCOES_MAOS: readonly { valor: PosicaoMaos; texto: string }[] = [
+  { valor: 'lado', texto: 'do lado' },
+  { valor: 'cima', texto: 'em cima' },
+  { valor: 'baixo', texto: 'embaixo' },
+]
+
 /** Chave no localStorage. */
 export const CHAVE_MAOS = 'treinatecla.maos'
 

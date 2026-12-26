@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -147,11 +148,33 @@ class ContaControllerTests {
 	}
 
 	@Test
+	@DisplayName("A Ana muda o nome dela: sem os espaços das pontas, e só o dela")
+	void mudarONome() {
+		assertThat(api.mudarNome(tokenDe(ana), "  Ana Clara ")).hasStatusOk()
+				.bodyJson().extractingPath("$.nome").isEqualTo("Ana Clara");
+
+		assertThat(jdbc.queryForList("SELECT nome FROM usuario ORDER BY nome", String.class))
+				.containsExactly("Ana Clara", "Bia");
+	}
+
+	@Test
+	@DisplayName("Nome vazio ou comprido demais: o recado vem no campo, e nada muda")
+	void nomeQueNaoServe() {
+		for (String nome : List.of("   ", "a".repeat(61))) {
+			assertThat(api.mudarNome(tokenDe(ana), nome)).hasStatus(HttpStatus.BAD_REQUEST)
+					.bodyJson().extractingPath("$.campos.nome").asString().isNotBlank();
+		}
+		assertThat(jdbc.queryForObject("SELECT nome FROM usuario WHERE email = ?", String.class, emailDaAna))
+				.isEqualTo("Ana");
+	}
+
+	@Test
 	@DisplayName("Conta que não existe mais: o token que sobrou não abre nada")
 	void contaExcluida() {
 		jdbc.update("DELETE FROM usuario WHERE email = ?", emailDaAna);
 
 		assertThat(api.eu(tokenDe(ana))).hasStatus(HttpStatus.UNAUTHORIZED);
+		assertThat(api.mudarNome(tokenDe(ana), "Outra")).hasStatus(HttpStatus.UNAUTHORIZED);
 		assertThat(api.renovar(cookieDe(ana))).hasStatus(HttpStatus.UNAUTHORIZED);
 	}
 

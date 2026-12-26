@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
 import br.com.squadtech_founders.treinatecla.treino.config.TreinoPropriedades;
 import br.com.squadtech_founders.treinatecla.treino.dto.ProgressoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.RecomecoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.SessaoDto;
 import br.com.squadtech_founders.treinatecla.treino.repository.ProgressoRepository;
 
@@ -23,6 +24,9 @@ import br.com.squadtech_founders.treinatecla.treino.repository.ProgressoReposito
  * A regra é "junta, e nada anda para trás" (DEC-266): o que chega nunca apaga o
  * que a conta já tem. Vale para o convidado que criou a conta, para o segundo
  * computador e para o pedido repetido, sem precisar saber qual dos três é.
+ *
+ * A única saída é a pessoa mandar apagar. Aí a conta muda de número (recomecos),
+ * e uma cópia com o número antigo não entra mais.
  */
 @Service
 @EnableConfigurationProperties(TreinoPropriedades.class)
@@ -42,7 +46,7 @@ public class ProgressoService {
 	/**
 	 * Tudo o que a conta tem.
 	 *
-	 * REPEATABLE_READ: são cinco consultas, e todas veem o banco no instante da
+	 * REPEATABLE_READ: são seis consultas, e todas veem o banco no instante da
 	 * primeira. Sem isso, um treino que chegasse no meio delas poderia aparecer nas
 	 * sessões e faltar nas teclas. É o padrão do MySQL, mas aqui o código depende
 	 * dele, então fica escrito.
@@ -52,8 +56,9 @@ public class ProgressoService {
 		if (!repository.contaExiste(alunoId)) {
 			throw contaExcluida();
 		}
-		return new ProgressoDto(repository.buscarComeco(alunoId), repository.buscarModulos(alunoId),
-				repository.buscarUnidades(alunoId), repository.buscarSessoes(alunoId));
+		return new ProgressoDto(repository.buscarRecomecos(alunoId), repository.buscarComeco(alunoId),
+				repository.buscarModulos(alunoId), repository.buscarUnidades(alunoId),
+				repository.buscarSessoes(alunoId));
 	}
 
 	/**
@@ -69,10 +74,28 @@ public class ProgressoService {
 		if (!repository.reservar(alunoId)) {
 			throw contaExcluida();
 		}
+		if (progresso.recomecos() != repository.buscarRecomecos(alunoId)) {
+			throw PedidoRecusadoException.com(HttpStatus.CONFLICT, "Esse progresso foi apagado em outro computador.");
+		}
 		repository.juntarComeco(alunoId, progresso.comeco());
 		repository.juntarModulos(alunoId, progresso.modulos());
 		repository.juntarUnidades(alunoId, progresso.unidades());
 		repository.juntarSessoes(alunoId, plausiveis(alunoId, progresso.sessoes()));
+	}
+
+	/**
+	 * Apaga tudo o que a pessoa fez no curso, e a conta ganha outro número.
+	 *
+	 * O reservar() faz fila com o juntar(): um treino que chega no mesmo instante ou
+	 * entra antes, e é apagado junto, ou vem depois, com o número velho, e é recusado.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public RecomecoDto apagar(long alunoId) {
+		if (!repository.reservar(alunoId)) {
+			throw contaExcluida();
+		}
+		repository.apagarTudo(alunoId);
+		return new RecomecoDto(repository.buscarRecomecos(alunoId));
 	}
 
 	/** O token ainda vale por alguns minutos depois que a conta é excluída. */

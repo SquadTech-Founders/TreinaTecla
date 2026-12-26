@@ -39,6 +39,8 @@ type Endereco =
   | 'senha/pedir'
   | 'senha/conferir'
   | 'senha/trocar'
+  | 'senha/mudar'
+  | '/api/me'
 type Resposta = () => Response | Promise<Response>
 
 /** Troca o fetch do navegador. Desfaça com vi.unstubAllGlobals(). */

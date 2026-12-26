@@ -73,6 +73,7 @@ const BASE: ProgressoSalvo = {
   mudancas: 4,
   enviadas: 1,
   recusou: 0,
+  recomecos: 2,
 }
 
 /** O texto salvo do BASE com um campo trocado (undefined = campo apagado). Ex.: 'aluno.etapaAtual'. */
@@ -98,6 +99,7 @@ describe('progressoVazio', () => {
       mudancas: 0,
       enviadas: 0,
       recusou: 0,
+      recomecos: null,
     })
   })
 })
@@ -158,6 +160,7 @@ describe('lerProgresso', () => {
       mudancas: 1,
       enviadas: 0,
       recusou: 0,
+      recomecos: null,
     }
     // A simulação passa por tudo: linha central dominada, revisões e teclas consolidadas
     expect(estado.etapaAtual).toBe(CTX.etapas.length)
@@ -193,6 +196,7 @@ describe('lerProgresso', () => {
       ],
       mudancas: expect.any(Number),
       enviadas: 0,
+      recomecos: null,
     },
   }
 
@@ -229,7 +233,7 @@ describe('lerProgresso', () => {
 
   it('versão 5 (H16): cada sessão ganha um código, e tudo ainda falta ir para a conta', () => {
     const sessoes = [sessaoDaV5, { ...sessaoDaV5, dia: '2026-12-20' }]
-    const { mudancas: _m, enviadas: _e, recusou: _r, ...semEnvio } = BASE
+    const { mudancas: _m, enviadas: _e, recusou: _r, recomecos: _n, ...semEnvio } = BASE
     const leitura = lerProgresso(JSON.stringify({ ...semEnvio, versao: 5, sessoes }))
     expect(leitura).toMatchObject({
       tipo: 'ok',
@@ -242,6 +246,17 @@ describe('lerProgresso', () => {
     expect(new Set(progresso.sessoes.map((s) => s.codigo)).size).toBe(2)
     const semLista = JSON.stringify({ ...semEnvio, versao: 5, sessoes: 'x' })
     expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it('versão 6 (H20): quem já conversou com a conta tá no recomeço zero; quem não, ainda não sabe', () => {
+    const { recomecos: _n, ...daV6 } = BASE
+    const ler = (enviadas: number) => lerProgresso(JSON.stringify({ ...daV6, versao: 6, enviadas }))
+    expect(ler(1)).toEqual({
+      tipo: 'ok',
+      convertido: true,
+      progresso: { ...BASE, recomecos: 0 },
+    })
+    expect(ler(0)).toMatchObject({ tipo: 'ok', progresso: { recomecos: null } })
   })
 
   it.each(['revisao', 'recuperacao'] as const)('lê a sessão do tipo %s', (tipo) => {
@@ -288,6 +303,8 @@ describe('lerProgresso', () => {
     ['sem a conta das mudanças', 'mudancas', undefined],
     ['mais mudanças enviadas do que feitas', 'enviadas', 5],
     ['recusou que não é número', 'recusou', 'sim'],
+    ['sem o recomeço', 'recomecos', undefined],
+    ['recomeço negativo', 'recomecos', -1],
   ])('%s: ilegível', (_nome, caminho, valor) => {
     expect(lerProgresso(estragar(caminho, valor))).toEqual({ tipo: 'ilegivel' })
   })

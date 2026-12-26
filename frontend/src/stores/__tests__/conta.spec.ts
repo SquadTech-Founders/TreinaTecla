@@ -236,3 +236,56 @@ describe('comToken', () => {
     expect(pedir).not.toHaveBeenCalled()
   })
 })
+
+describe('store conta: mudar o nome e a senha (H34)', () => {
+  const SENHAS = { senhaAtual: 'o gato comeu', senha: 'a gata bebeu' }
+  const comNome = (nome: string) => new Response(JSON.stringify({ ...ANA, nome }))
+  const tokens = () =>
+    vi.mocked(fetch).mock.calls.map(([, o]) => new Headers(o?.headers).get('Authorization'))
+
+  it('o nome novo aparece na hora', async () => {
+    usarLoginDeMentira({ login: () => acessoDe(ANA), '/api/me': () => comNome('Ana Clara') })
+    await store.entrar(LOGIN)
+    await store.mudarNome('Ana Clara')
+    expect(store.usuario).toEqual({ ...ANA, nome: 'Ana Clara' })
+  })
+
+  it('a pessoa saiu enquanto o nome mudava: ela não volta para a tela', async () => {
+    let responder: (resposta: Response) => void = () => {}
+    usarLoginDeMentira({
+      login: () => acessoDe(ANA),
+      logout: saiu,
+      '/api/me': () => new Promise((resolve) => (responder = resolve)),
+    })
+    await store.entrar(LOGIN)
+    const mudando = store.mudarNome('Ana Clara')
+    await flushPromises()
+    await store.sair()
+    responder(comNome('Ana Clara'))
+    await mudando
+    expect(store.usuario).toBeNull()
+  })
+
+  it('a senha nova derruba o token antigo: daqui em diante, vale o que veio na resposta', async () => {
+    usarLoginDeMentira({
+      login: () => acessoDe(ANA),
+      'senha/mudar': () =>
+        new Response(JSON.stringify({ token: 'token-novo', expiraEmSegundos: 900, usuario: ANA })),
+      '/api/me': () => comNome('Ana'),
+    })
+    await store.entrar(LOGIN)
+    useProgressoStore().concluirModulo0()
+    await store.mudarSenha(SENHAS)
+    expect(store.usuario).toEqual(ANA)
+    expect(useProgressoStore().modulo0Concluido).toBe(true) // o progresso fica intacto
+    await store.mudarNome('Ana')
+    expect(tokens()).toEqual([null, 'Bearer token-de-teste', 'Bearer token-novo'])
+  })
+
+  it('sem ninguém logado, não manda nada', async () => {
+    const pedidos = usarLoginDeMentira({})
+    await expect(store.mudarNome('Ana')).rejects.toBeInstanceOf(TokenVencido)
+    await expect(store.mudarSenha(SENHAS)).rejects.toBeInstanceOf(TokenVencido)
+    expect(pedidos).toEqual([])
+  })
+})

@@ -8,6 +8,7 @@
 //   aluno    o estado do motor: módulo atual, a foto de cada tecla e os testes aprovados
 //   sessoes  o resumo de cada sessão terminada, com os campos da tabela sessao
 //   mudancas, enviadas e recusou   o que falta mandar para a conta (H19, versão 6)
+//   recomecos   de qual recomeço da conta é esta cópia (H34, versão 7)
 //
 // Aqui só tem funções puras: recebem texto ou objetos e devolvem objetos novos. Quem lê
 // e grava no localStorage é a store (stores/progresso.ts).
@@ -25,6 +26,7 @@
 //   versão 5 (H16)   entraram a sessão do tipo 'recuperacao' e o teclaFraca em cada sessão
 //   versão 6 (H19)   entraram o codigo, a mudanca e o porUnidade em cada sessão, e as três contas
 //                    do envio
+//   versão 7 (H34)   entrou o recomecos
 import {
   criarEstado,
   type DadosSessao,
@@ -52,7 +54,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 6
+export const VERSAO_PROGRESSO = 7
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -146,6 +148,12 @@ export interface ProgressoSalvo {
    * perguntado de novo se aquele progresso mudar. 0 = nunca disse.
    */
   recusou: number
+  /**
+   * Quantas vezes o progresso da conta já tinha sido apagado quando esta cópia foi feita. Número
+   * diferente do da conta = a cópia é de outro recomeço, e não vale mais. null = esta gaveta ainda
+   * não conversou com a conta, ou é a de quem está sem conta.
+   */
+  recomecos: number | null
 }
 
 /** O que a leitura encontrou. */
@@ -170,6 +178,7 @@ export function progressoVazio(): ProgressoSalvo {
     mudancas: 0,
     enviadas: 0,
     recusou: 0,
+    recomecos: null,
   }
 }
 
@@ -198,7 +207,7 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao5(daVersao4(daVersao3(daVersao2(daVersao1(lido)))))
+  const dados = daVersao6(daVersao5(daVersao4(daVersao3(daVersao2(daVersao1(lido))))))
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -211,7 +220,8 @@ export function lerProgresso(texto: string | null): Leitura {
     !ehInteiro(dados.mudancas) ||
     !ehInteiro(dados.enviadas) ||
     dados.enviadas > dados.mudancas ||
-    !ehInteiro(dados.recusou)
+    !ehInteiro(dados.recusou) ||
+    !(dados.recomecos === null || ehInteiro(dados.recomecos))
   ) {
     return { tipo: 'ilegivel' }
   }
@@ -226,6 +236,7 @@ export function lerProgresso(texto: string | null): Leitura {
       mudancas: dados.mudancas,
       enviadas: dados.enviadas,
       recusou: dados.recusou,
+      recomecos: dados.recomecos,
     },
     convertido: lido.versao !== VERSAO_PROGRESSO,
   }
@@ -284,6 +295,15 @@ function daVersao5(dados: Objeto): Objeto {
   )
   // O 1 a mais é o resto: o começo, as aulas e as médias
   return { ...dados, versao: 6, sessoes, mudancas: sessoes.length + 1, enviadas: 0, recusou: 0 }
+}
+
+/**
+ * Versão 6 → 7: até aqui, ninguém podia apagar. Quem já conversou com a conta está no recomeço
+ * zero; quem não conversou ainda vai saber qual é o dela.
+ */
+function daVersao6(dados: Objeto): Objeto {
+  if (dados.versao !== 6) return dados
+  return { ...dados, versao: 7, recomecos: ehInteiro(dados.enviadas, 1) ? 0 : null }
 }
 
 /**

@@ -346,4 +346,72 @@ class SenhaControllerTests {
 
 	}
 
+	@Nested
+	@DisplayName("Mudar a senha pelas Configurações (H34)")
+	class Mudar {
+
+		private static void recusa(MvcTestResult resposta, String campo, String recado) {
+			assertThat(resposta).hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
+					.extractingPath("$.campos").isEqualTo(Map.of(campo, recado));
+		}
+
+		@Test
+		@DisplayName("A nova entra, a antiga não, os outros computadores saem, e este continua dentro")
+		void mudaEContinuaDentro() {
+			Cookie casa = cookieDe(api.cadastrar("Ana", ana));
+			MvcTestResult aqui = api.entrar(ana, SENHA);
+
+			MvcTestResult resposta = api.mudarSenha(aqui, SENHA, SENHA_NOVA);
+
+			assertThat(resposta).hasStatusOk();
+			assertThat(api.eu(tokenDe(resposta))).hasStatusOk();
+			assertThat(api.renovar(cookieDe(resposta))).hasStatusOk();
+			assertThat(api.renovar(casa)).hasStatus(HttpStatus.UNAUTHORIZED);
+			assertThat(api.renovar(cookieDe(aqui))).hasStatus(HttpStatus.UNAUTHORIZED);
+			assertThat(api.entrar(ana, SENHA_NOVA)).hasStatusOk();
+			assertThat(api.entrar(ana, SENHA)).hasStatus(HttpStatus.UNAUTHORIZED);
+			assertThat(caixa.de(ana).getLast().assunto()).isEqualTo("Sua senha do TreinaTecla mudou");
+		}
+
+		@Test
+		@DisplayName("\"Continuar conectado\" fica como a pessoa tinha escolhido ao entrar")
+		void respeitaOContinuarConectado() {
+			api.cadastrar("Ana", ana);
+
+			MvcTestResult semContinuar = api.mudarSenha(api.entrar(ana, SENHA, false), SENHA, SENHA_NOVA);
+			assertThat(cookieDe(semContinuar).getMaxAge()).as("sai ao fechar o navegador").isEqualTo(-1);
+
+			MvcTestResult comContinuar = api.mudarSenha(api.entrar(ana, SENHA_NOVA, true), SENHA_NOVA, SENHA);
+			assertThat(cookieDe(comContinuar).getMaxAge()).isPositive();
+		}
+
+		@Test
+		@DisplayName("Senha atual errada, nova igual ou óbvia: o recado vem no campo certo, e nada muda")
+		void oQueNaoServe() {
+			MvcTestResult login = api.cadastrar("Lucas Moreira", ana);
+
+			recusa(api.mudarSenha(login, "um chute qualquer", SENHA_NOVA), "senhaAtual", "Essa não é a sua senha atual.");
+			recusa(api.mudarSenha(login, "", SENHA_NOVA), "senhaAtual", "Faltou a senha atual.");
+			recusa(api.mudarSenha(login, SENHA, ""), "senha", "Faltou a senha nova.");
+			recusa(api.mudarSenha(login, SENHA, SENHA), "senha", "Essa é a mesma de agora. Escolhe outra.");
+			assertThat(api.mudarSenha(login, SENHA, "Moreira2026")).hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
+					.extractingPath("$.campos.senha").asString().isNotBlank();
+
+			assertThat(api.renovar(cookieDe(login))).as("ninguém saiu").hasStatusOk();
+			assertThat(api.entrar(ana, SENHA)).hasStatusOk();
+			assertThat(caixa.de(ana)).as("nenhum aviso de troca").isEmpty();
+		}
+
+		@Test
+		@DisplayName("Computador que ficou aberto não vira lugar para adivinhar a senha: 5 erros e espera")
+		void limitaOsChutes() {
+			MvcTestResult login = api.cadastrar("Ana", ana);
+			for (int i = 0; i < 5; i++) {
+				assertThat(api.mudarSenha(login, "chute numero " + i, SENHA_NOVA)).hasStatus(HttpStatus.BAD_REQUEST);
+			}
+			assertThat(api.deOutraRede().mudarSenha(login, SENHA, SENHA_NOVA)).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+		}
+
+	}
+
 }

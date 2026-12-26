@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { acessoDe, ANA, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { salvarProgresso } from '@/__tests__/progresso'
 import { useContaStore } from '@/stores/conta'
 import { useProgressoStore } from '@/stores/progresso'
 import { flushPromises } from '@vue/test-utils'
@@ -113,6 +114,7 @@ describe('MenuConta', () => {
       if (pedidos.length === 1) semInternet()
       return new Response(null, { status: 204 })
     })
+    salvarProgresso({}, ANA.id) // este navegador já conversou com a conta
     useProgressoStore().concluirModulo0()
     await flushPromises()
     expect(pedidos).toEqual(['/api/progresso'])
