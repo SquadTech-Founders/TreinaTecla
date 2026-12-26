@@ -107,7 +107,8 @@ describe('MenuConta', () => {
   it('o último treino não tinha subido: antes de sair, manda de novo, sem esperar o relógio', async () => {
     const { router, circulo, sair } = await montarLogado()
     const pedidos: string[] = []
-    vi.mocked(fetch).mockImplementation(async (url) => {
+    vi.mocked(fetch).mockImplementation(async (url, opcoes) => {
+      if (!opcoes?.method) semInternet() // a busca não interessa aqui
       pedidos.push(String(url))
       if (pedidos.length === 1) semInternet()
       return new Response(null, { status: 204 })

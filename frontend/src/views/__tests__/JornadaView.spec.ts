@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { acessoDe, ANA, semInternet } from '@/__tests__/apiDaConta'
+import { ContaDeMentira } from '@/__tests__/contaDeMentira'
 import { montarNaRota } from '@/__tests__/montar'
 import {
   AULA_FEITA,
@@ -16,6 +17,7 @@ import { criarEstado, type EstadoAluno } from '@/motor'
 import { estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import { CHAVE_PROGRESSO, novoCodigo, VERSAO_PROGRESSO } from '@/progresso/formato'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
+import { useEnvioStore } from '@/stores/envio'
 import { useProgressoStore } from '@/stores/progresso'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import JornadaView from '../JornadaView.vue'
@@ -306,19 +308,25 @@ describe('JornadaView: onde o progresso mora (H17)', () => {
 })
 
 describe('JornadaView: com conta (H19)', () => {
-  type Resposta = () => Response
-  const guardou = () => new Response(null, { status: 204 })
+  type Resposta = () => Response | Promise<Response>
+  let noServidor: ContaDeMentira
+  /** O servidor responde? null = sim. Troque no meio do teste. */
+  let progressoResponde: Resposta | null
+  beforeEach(() => {
+    noServidor = new ContaDeMentira()
+    progressoResponde = null
+  })
 
   /** A Jornada de quem acabou de entrar. O progresso sem conta e o da conta já tão salvos. */
-  async function entrarNaJornada({
-    refresh = () => acessoDe(ANA),
-    progresso = guardou,
-  }: { refresh?: Resposta; progresso?: Resposta } = {}) {
+  async function entrarNaJornada({ refresh = () => acessoDe(ANA) }: { refresh?: Resposta } = {}) {
     const doCurso = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (url, opcoes) => {
       if (String(url) === '/api/auth/refresh') return refresh()
-      if (String(url) === '/api/progresso') return progresso()
-      return doCurso(url, opcoes)
+      if (String(url) !== '/api/progresso') return doCurso(url, opcoes)
+      if (progressoResponde) return progressoResponde()
+      if (!opcoes?.method) return new Response(JSON.stringify(noServidor.tudo()))
+      noServidor.juntar(JSON.parse(String(opcoes.body)))
+      return new Response(null, { status: 204 })
     })
     localStorage.setItem(CHAVE_CONTA, 'sim')
     const { wrapper } = await montarNaRota(JornadaView, '/jornada', { naPagina: true })
@@ -409,8 +417,11 @@ describe('JornadaView: com conta (H19)', () => {
       [[treino('2026-12-24')], '1 treino espera aqui e sobe sozinho.'],
       [[], 'o que você fizer fica aqui e sobe sozinho.'],
     ] as const) {
-      salvarProgresso({ sessoes: sessoes.map((s, i) => ({ ...s, mudanca: i + 1 })) }, ANA.id)
-      const { faixa } = await entrarNaJornada({ progresso: semInternet })
+      const aulas = aulasFeitasAte(1)
+      const comMudanca = sessoes.map((s, i) => ({ ...s, mudanca: i + 1 }))
+      salvarProgresso({ aulas, sessoes: comMudanca }, ANA.id)
+      progressoResponde = semInternet
+      const { faixa } = await entrarNaJornada()
       expect(faixa()).toBe(`Sem falar com o servidor agora. Pode treinar: ${frase}`)
     }
   })
@@ -432,5 +443,142 @@ describe('JornadaView: com conta (H19)', () => {
     localStorage.setItem('treinatecla.progresso-dono', String(ANA.id))
     const { faixa } = await entrarNaJornada({ refresh: () => new Response(null, { status: 401 }) })
     expect(faixa()).toContain('entra de novo pra guardar tudo na conta.')
+  })
+
+  describe('em outro computador (H20)', () => {
+    /** O que a Ana já fez em outro computador: dominou o módulo 1 e tá no 2. */
+    function treinouEmOutro(quantos = 2) {
+      const unidades = Object.entries(estadoTreinado(1).unidades)
+      noServidor.juntar({
+        comeco: { papoRetoVisto: true, modulo0Concluido: true },
+        modulos: [
+          {
+            etapaId: 'asdf',
+            aulaPartes: 9,
+            aulaConcluida: true,
+            dominadaEm: '2026-12-22',
+            revisao: null,
+          },
+          {
+            etapaId: 'jklc',
+            aulaPartes: 9,
+            aulaConcluida: true,
+            dominadaEm: null,
+            revisao: null,
+          },
+        ],
+        unidades: unidades.map(([unidade, metrica]) => ({ unidade, ...metrica })),
+        sessoes: Array.from({ length: quantos }, () => ({
+          ...treino('2026-12-24'),
+          porUnidade: [],
+        })),
+      })
+    }
+    const esperar = 'Buscando seu progresso na conta...'
+
+    it('critério da H20: abre no módulo em que parou, e a faixa conta o que chegou', async () => {
+      treinouEmOutro()
+      const { wrapper, faixa } = await entrarNaJornada()
+      expect(useProgressoStore().aluno.etapaAtual).toBe(1)
+      expect(wrapper.findAll('.modulos > .modulo')[1]!.text()).toContain('Você tá aqui')
+      expect(wrapper.get('.modulo0').text()).toContain('Concluído')
+      expect(faixa()).toBe('Chegaram 2 treinos da sua conta.')
+      expect(wrapper.get('.faixa').classes()).toContain('em-dia')
+    })
+
+    it('saiu da Jornada e voltou: a faixa volta à frase de sempre', async () => {
+      treinouEmOutro(1)
+      const { wrapper, faixa } = await entrarNaJornada()
+      expect(faixa()).toBe('Chegou 1 treino da sua conta.')
+      wrapper.unmount()
+      expect(useEnvioStore().chegaram).toBe(0)
+      expect((await entrarNaJornada()).faixa()).toBe('Tudo guardado na sua conta.')
+    })
+
+    it('enquanto não chega, não mostra o Módulo 1 a quem já passou dele', async () => {
+      treinouEmOutro()
+      let responder: (resposta: Response) => void = () => {}
+      progressoResponde = () => new Promise((resolve) => (responder = resolve))
+      const { wrapper } = await entrarNaJornada()
+      expect(wrapper.get('[role="status"]').text()).toBe(esperar)
+      expect(wrapper.find('.modulos').exists()).toBe(false)
+      expect(wrapper.find('.modulo0').exists()).toBe(false)
+      expect(wrapper.find('.faixa').exists()).toBe(false)
+
+      responder(new Response(JSON.stringify(noServidor.tudo())))
+      await flushPromises()
+      expect(wrapper.text()).not.toContain(esperar)
+      expect(wrapper.findAll('.modulos > .modulo')).toHaveLength(5)
+    })
+
+    it('tem treino sem conta neste computador: primeiro espera a conta, depois pergunta', async () => {
+      salvarProgresso(SEM_CONTA)
+      treinouEmOutro()
+      progressoResponde = () => new Promise(() => {})
+      const esperando = await entrarNaJornada()
+      expect(esperando.wrapper.text()).toContain(esperar)
+      expect(esperando.cartao().exists()).toBe(false)
+      esperando.wrapper.unmount()
+
+      progressoResponde = null
+      const { cartao, faixa, clicar } = await entrarNaJornada()
+      expect(cartao().exists()).toBe(true)
+      await clicar('Levar pra minha conta')
+      expect(useProgressoStore().sessoes).toHaveLength(4)
+      expect(faixa()).toBe('Chegaram 2 treinos da sua conta.')
+    })
+
+    it('o servidor não respondeu: explica, e tentar de novo traz tudo', async () => {
+      treinouEmOutro()
+      progressoResponde = semInternet
+      const { wrapper } = await entrarNaJornada()
+      const aviso = wrapper.get('[role="alert"]')
+      expect(aviso.text()).toContain('Ainda não deu pra buscar seu progresso')
+      expect(wrapper.find('.modulos').exists()).toBe(false)
+
+      progressoResponde = null
+      const [tentar] = aviso.findAll('button')
+      expect(tentar!.text()).toBe('Tentar de novo')
+      await tentar!.trigger('click')
+      expect(wrapper.text()).toContain(esperar)
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+      await flushPromises()
+      expect(useProgressoStore().aluno.etapaAtual).toBe(1)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    })
+
+    it('tentou, e ainda não deu: o aviso volta', async () => {
+      progressoResponde = semInternet
+      const { wrapper } = await entrarNaJornada()
+      await wrapper.get('[role="alert"] button').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[role="alert"]').text()).toContain('Ainda não deu pra buscar')
+    })
+
+    it('"Treinar assim mesmo": os módulos abrem, e a faixa diz que o servidor não respondeu', async () => {
+      progressoResponde = semInternet
+      const { wrapper, faixa } = await entrarNaJornada()
+      const treinar = wrapper.findAll('[role="alert"] button')[1]!
+      expect(treinar.text()).toBe('Treinar assim mesmo')
+      await treinar.trigger('click')
+      expect(wrapper.findAll('.modulos > .modulo')).toHaveLength(5)
+      expect(faixa()).toContain('Sem falar com o servidor agora.')
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+    })
+
+    it('a API inteira tava fora: quando ela volta, os módulos também aparecem', async () => {
+      treinouEmOutro()
+      const doCurso = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation(async (url, opcoes) =>
+        progressoResponde ? progressoResponde() : doCurso(url, opcoes),
+      )
+      progressoResponde = semInternet
+      const { wrapper } = await entrarNaJornada()
+      expect(wrapper.findAll('[role="alert"]')).toHaveLength(1) // um aviso só, e não dois
+      progressoResponde = null
+      await wrapper.get('[role="alert"] button').trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('.modulos > .modulo')).toHaveLength(5)
+    })
   })
 })

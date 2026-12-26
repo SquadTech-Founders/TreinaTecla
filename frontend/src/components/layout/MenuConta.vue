@@ -70,7 +70,7 @@ async function sair() {
   erro.value = ''
   try {
     // O último treino pode ainda não ter subido, e este computador pode ser de outra pessoa
-    await envio.enviar()
+    await envio.atualizar()
     await conta.sair()
     await router.push({ name: 'inicio' })
   } catch (motivo) {

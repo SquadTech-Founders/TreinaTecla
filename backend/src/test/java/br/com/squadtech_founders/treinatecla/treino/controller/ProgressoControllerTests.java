@@ -1,5 +1,6 @@
 package br.com.squadtech_founders.treinatecla.treino.controller;
 
+import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.corpoDe;
 import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.tokenDe;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,14 +30,20 @@ import org.springframework.web.context.WebApplicationContext;
 
 import br.com.squadtech_founders.treinatecla.TestcontainersConfiguration;
 import br.com.squadtech_founders.treinatecla.conta.ApiComLogin;
+import br.com.squadtech_founders.treinatecla.treino.dto.ComecoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.ProgressoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.SessaoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.UnidadeDto;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Critério de aceite da H19: mandar a mesma sessão de novo não duplica, e o
- * progresso do convidado entra na conta. De ponta a ponta, no MySQL 8.4 do
- * Testcontainers.
+ * progresso do convidado entra na conta. E o da H20: outro computador recebe o
+ * mesmo progresso. De ponta a ponta, no MySQL 8.4 do Testcontainers.
  *
  * O contratos/progresso.json é o pedido que o navegador monta de verdade: um teste
- * do frontend confere que ele manda exatamente esse arquivo.
+ * do frontend confere que ele manda exatamente esse arquivo, e outro, que ele
+ * entende a volta.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -46,14 +53,17 @@ class ProgressoControllerTests {
 
 	private final JdbcTemplate jdbc;
 
+	private final JsonMapper json;
+
 	private final String contrato;
 
 	private String ana;
 
-	ProgressoControllerTests(@Autowired WebApplicationContext contexto, @Autowired JdbcTemplate jdbc)
-			throws IOException {
+	ProgressoControllerTests(@Autowired WebApplicationContext contexto, @Autowired JdbcTemplate jdbc,
+			@Autowired JsonMapper json) throws IOException {
 		this.api = ApiComLogin.montar(contexto);
 		this.jdbc = jdbc;
+		this.json = json;
 		this.contrato = new ClassPathResource("contratos/progresso.json").getContentAsString(StandardCharsets.UTF_8);
 	}
 
@@ -74,6 +84,20 @@ class ProgressoControllerTests {
 
 	private void manda(String token, String json) {
 		assertThat(api.mandarProgresso(token, json)).hasStatus(HttpStatus.NO_CONTENT);
+	}
+
+	/** O que outro computador recebe, com o login desta pessoa. */
+	private ProgressoDto busca(String token) {
+		var resposta = api.buscarProgresso(token);
+		assertThat(resposta).hasStatusOk();
+		return json.readValue(corpoDe(resposta), ProgressoDto.class);
+	}
+
+	/** A mesma sessão, como ela volta: sem o tecla por tecla. */
+	private static SessaoDto semTeclas(SessaoDto s) {
+		return new SessaoDto(s.codigo(), s.tipo(), s.etapaId(), s.iniciadaEm(), s.dia(), s.nivelAjuda(), s.usouAjuda(),
+				s.caracteres(), s.acertos(), s.erros(), s.ppm(), s.precisao(), s.taxaHesitacao(), s.duracaoMs(),
+				s.qualificou(), s.teclaFraca(), s.dedoCerto(), List.of());
 	}
 
 	private int quantos(String tabela) {
@@ -208,6 +232,112 @@ class ProgressoControllerTests {
 
 			assertThat(quantos("sessao")).isEqualTo(92);
 			assertThat(quantos("metrica_sessao_unidade")).isEqualTo(93);
+		}
+
+	}
+
+	@Nested
+	@DisplayName("Critério da H20: o mesmo progresso em outro computador")
+	class OutroComputador {
+
+		@Test
+		@DisplayName("O que um computador mandou volta igual no outro, só sem o tecla por tecla das sessões")
+		void voltaIgual() {
+			manda(ana, contrato);
+
+			ProgressoDto mandado = json.readValue(contrato, ProgressoDto.class);
+			ProgressoDto recebido = busca(ana);
+
+			assertThat(recebido.comeco()).isEqualTo(mandado.comeco());
+			assertThat(recebido.modulos()).as("na ordem do curso").isEqualTo(mandado.modulos());
+			assertThat(recebido.unidades()).containsExactlyInAnyOrderElementsOf(mandado.unidades());
+			assertThat(recebido.sessoes()).isEqualTo(
+					mandado.sessoes().stream().map(ProgressoControllerTests::semTeclas).toList());
+		}
+
+		@Test
+		@DisplayName("As datas vão como texto, em UTC, em qualquer fuso do servidor")
+		void asDatasVaoComoTexto() {
+			manda(ana, contrato);
+
+			assertThat(corpoDe(api.buscarProgresso(ana)))
+					.contains("\"iniciadaEm\":\"2026-12-22T21:00:00.123Z\"")
+					.contains("\"dia\":\"2026-12-22\"")
+					.contains("\"proxima\":\"2026-12-24\"");
+		}
+
+		@Test
+		@DisplayName("Treinou em dois computadores: os dois recebem a soma, na ordem em que aconteceu")
+		void aSomaDosDois() {
+			UUID cedo = UUID.randomUUID();
+			UUID tarde = UUID.randomUUID();
+			manda(ana, pedido(modulo("asdf", 9, true, "2026-12-23", null), unidade("f", 120, "0.97", null),
+					sessao(tarde, "asdf", 11, null)));
+			// Este ficou sem internet: chegou depois, mas foi feito antes
+			manda(ana, pedido(modulo("asdf", 3, false, null, null), unidade("f", 90, "0.99", null),
+					sessao(cedo, "asdf", 10, "sim").replace("2026-12-23T12:00", "2026-12-21T12:00")));
+
+			ProgressoDto recebido = busca(ana);
+
+			assertThat(recebido.sessoes()).extracting(SessaoDto::codigo).containsExactly(cedo, tarde);
+			assertThat(recebido.modulos()).singleElement().satisfies(asdf -> {
+				assertThat(asdf.aulaPartes()).isEqualTo(9);
+				assertThat(asdf.dominadaEm()).isEqualTo("2026-12-23");
+			});
+			assertThat(recebido.unidades()).singleElement().satisfies(f -> {
+				assertThat(f.tentativas()).isEqualTo(120);
+				assertThat(f.precisao()).isEqualTo(0.97);
+			});
+		}
+
+		@Test
+		@DisplayName("Conta nova, sem nada feito: tudo vazio, e não um erro")
+		void contaNovaVemVazia() {
+			assertThat(busca(ana)).isEqualTo(
+					new ProgressoDto(new ComecoDto(false, false), List.of(), List.of(), List.of()));
+		}
+
+		@Test
+		@DisplayName("Cada um recebe só o seu")
+		void cadaUmSoOSeu() {
+			manda(ana, contrato);
+			String bia = contaNova("bia");
+			manda(bia, pedido("", unidade("j", 5, "0.8", null), ""));
+
+			ProgressoDto daBia = busca(bia);
+
+			assertThat(daBia.unidades()).singleElement().satisfies(j -> assertThat(j.unidade()).isEqualTo("j"));
+			assertThat(daBia.modulos()).isEmpty();
+			assertThat(daBia.sessoes()).isEmpty();
+			assertThat(daBia.comeco()).isEqualTo(new ComecoDto(false, false));
+		}
+
+		@Test
+		@DisplayName("Buscou no instante em que chegavam treinos: as teclas e as sessões contam a mesma história")
+		void nuncaPelaMetade() throws Exception {
+			try (ExecutorService outroComputador = Executors.newSingleThreadExecutor()) {
+				// Cada envio traz uma sessão a mais e uma tentativa a mais no F: as duas contas têm de bater
+				Future<?> envios = outroComputador.submit(() -> {
+					for (int n = 1; n <= 100; n++) {
+						manda(ana, pedido("", unidade("f", n, "0.9", null), sessao(UUID.randomUUID(), "asdf", 11, null)));
+					}
+				});
+				do {
+					ProgressoDto recebido = busca(ana);
+					long tentativas = recebido.unidades().stream().mapToLong(UnidadeDto::tentativas).sum();
+					assertThat((long) recebido.sessoes().size()).isEqualTo(tentativas);
+				}
+				while (!envios.isDone());
+				envios.get();
+			}
+			assertThat(busca(ana).sessoes()).hasSize(100);
+		}
+
+		@Test
+		@DisplayName("O navegador não guarda a resposta: no computador da escola, não sobra cópia no disco")
+		void semCache() {
+			assertThat(api.buscarProgresso(ana)).hasHeader("Cache-Control",
+					"no-cache, no-store, max-age=0, must-revalidate");
 		}
 
 	}
@@ -354,12 +484,13 @@ class ProgressoControllerTests {
 		}
 
 		@Test
-		@DisplayName("Conta excluída: o token que sobrou não grava nada, e o que ela tinha foi junto")
+		@DisplayName("Conta excluída: o token que sobrou não grava nem lê nada, e o que ela tinha foi junto")
 		void contaExcluida() {
 			manda(ana, contrato);
 			jdbc.update("DELETE FROM usuario");
 
 			assertThat(api.mandarProgresso(ana, contrato)).hasStatus(HttpStatus.UNAUTHORIZED);
+			assertThat(api.buscarProgresso(ana)).hasStatus(HttpStatus.UNAUTHORIZED);
 			for (String tabela : List.of("comeco_curso", "progresso_etapa", "estado_unidade", "sessao",
 					"metrica_sessao_unidade")) {
 				assertThat(quantos(tabela)).as(tabela).isZero();

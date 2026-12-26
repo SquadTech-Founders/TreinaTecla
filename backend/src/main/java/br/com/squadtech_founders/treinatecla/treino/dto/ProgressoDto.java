@@ -7,15 +7,20 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * O que o navegador manda para guardar na conta (POST /api/progresso).
+ * O progresso do aluno, com o mesmo formato na ida e na volta. As quatro partes
+ * vêm sempre.
  *
- * As quatro partes vêm sempre. A "foto" (começo, módulos e unidades) vem
- * inteira, e as sessões, só as que a conta ainda não tem. Um número errado do
- * tamanho certo não dá para perceber aqui: enquanto não há ranking, o servidor
- * confia no que o navegador mediu (doc 02, seção 1.2).
+ * Na ida (POST /api/progresso), a "foto" (começo, módulos e unidades) vem inteira,
+ * e as sessões, só as que a conta ainda não tem. Um número errado do tamanho certo
+ * não dá para perceber aqui: enquanto não há ranking, o servidor confia no que o
+ * navegador mediu (doc 02, seção 1.2).
  *
- * Os limites de tamanho são folga, e não regra do curso: só impedem alguém de
- * mandar uma lista sem fim. O navegador manda as sessões de 50 em 50.
+ * Na volta (GET /api/progresso), vai tudo o que a conta tem, menos o tecla por
+ * tecla de cada sessão: o porUnidade volta vazio, porque o navegador não guarda
+ * mais isso depois que a sessão chega na conta.
+ *
+ * Os limites de tamanho só valem na ida. São folga, e não regra do curso: impedem
+ * alguém de mandar uma lista sem fim. O navegador manda as sessões de 50 em 50.
  */
 public record ProgressoDto(
 		@NotNull @Valid ComecoDto comeco,

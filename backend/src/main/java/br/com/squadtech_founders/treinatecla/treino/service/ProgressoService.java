@@ -17,7 +17,8 @@ import br.com.squadtech_founders.treinatecla.treino.dto.SessaoDto;
 import br.com.squadtech_founders.treinatecla.treino.repository.ProgressoRepository;
 
 /**
- * Guarda na conta o que o aluno fez no navegador.
+ * Guarda na conta o que o aluno fez no navegador, e devolve tudo para outro
+ * computador.
  *
  * A regra é "junta, e nada anda para trás" (DEC-266): o que chega nunca apaga o
  * que a conta já tem. Vale para o convidado que criou a conta, para o segundo
@@ -39,7 +40,25 @@ public class ProgressoService {
 	}
 
 	/**
-	 * É tudo ou nada: se uma parte falhar, nenhuma fica pela metade.
+	 * Tudo o que a conta tem.
+	 *
+	 * REPEATABLE_READ: são cinco consultas, e todas veem o banco no instante da
+	 * primeira. Sem isso, um treino que chegasse no meio delas poderia aparecer nas
+	 * sessões e faltar nas teclas. É o padrão do MySQL, mas aqui o código depende
+	 * dele, então fica escrito.
+	 */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public ProgressoDto buscar(long alunoId) {
+		if (!repository.contaExiste(alunoId)) {
+			throw contaExcluida();
+		}
+		return new ProgressoDto(repository.buscarComeco(alunoId), repository.buscarModulos(alunoId),
+				repository.buscarUnidades(alunoId), repository.buscarSessoes(alunoId));
+	}
+
+	/**
+	 * Junta o que chegou com o que a conta já tem. É tudo ou nada: se uma parte
+	 * falhar, nenhuma fica pela metade.
 	 *
 	 * READ_COMMITTED: no padrão do MySQL, cada INSERT também trava os espaços vazios
 	 * da tabela, e alunos DIFERENTES mandando ao mesmo tempo travavam entre si
@@ -48,13 +67,17 @@ public class ProgressoService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void juntar(long alunoId, ProgressoDto progresso) {
 		if (!repository.reservar(alunoId)) {
-			// O token ainda vale, mas a conta já foi excluída
-			throw PedidoRecusadoException.com(HttpStatus.UNAUTHORIZED, "Entra na sua conta pra continuar.");
+			throw contaExcluida();
 		}
 		repository.juntarComeco(alunoId, progresso.comeco());
 		repository.juntarModulos(alunoId, progresso.modulos());
 		repository.juntarUnidades(alunoId, progresso.unidades());
 		repository.juntarSessoes(alunoId, plausiveis(alunoId, progresso.sessoes()));
+	}
+
+	/** O token ainda vale por alguns minutos depois que a conta é excluída. */
+	private static PedidoRecusadoException contaExcluida() {
+		return PedidoRecusadoException.com(HttpStatus.UNAUTHORIZED, "Entra na sua conta pra continuar.");
 	}
 
 	/**

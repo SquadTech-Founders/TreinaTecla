@@ -3,9 +3,6 @@
 // direita, as abas com o formulário. Quem pede para criar a conta vê o "Confere seu e-mail" no
 // lugar delas. Quem já está logado passa direto para a Jornada, inclusive quando termina a
 // conta em outra aba.
-//
-// Até a H20, a conta guarda o progresso, mas ele ainda não aparece em outro computador, e a tela
-// diz isso.
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -22,12 +19,11 @@ const TEXTOS = {
   explicacao:
     'Dá pra fazer o curso inteiro sem cadastro. A conta serve pra você não perder nada se trocar de computador ou limpar o navegador.',
   vantagens: [
+    'Começa num computador e continua em outro, de onde parou.',
     'O que você já treinou sem conta vai junto, sem refazer nada.',
     'A gente guarda só o resumo dos treinos. Nunca cada tecla que você aperta.',
     'Sua senha fica embaralhada: nem a gente consegue ler.',
   ],
-  porEnquanto:
-    'Por enquanto, a conta guarda seu progresso, mas ele ainda não aparece em outro computador. É o próximo passo do TreinaTecla.',
   abas: 'Entrar ou criar conta',
   prefere: 'Prefere ficar assim?',
   semConta: 'Continuar sem conta',
@@ -97,21 +93,7 @@ watch(
           {{ vantagem }}
         </li>
       </ul>
-      <p class="por-enquanto">
-        <!-- Computador -->
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <path d="M2 20h20" stroke-linecap="round" />
-        </svg>
-        {{ TEXTOS.porEnquanto }}
-      </p>
-      <p v-if="treinosAqui > 0" class="por-enquanto">
+      <p v-if="treinosAqui > 0" class="treinos-aqui">
         <!-- Seta descendo para a bandeja, a mesma do mockup -->
         <svg
           viewBox="0 0 24 24"
@@ -230,7 +212,7 @@ li svg {
   color: var(--sucesso);
 }
 
-.por-enquanto {
+.treinos-aqui {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -243,7 +225,7 @@ li svg {
   line-height: 1.5;
 }
 
-.por-enquanto svg {
+.treinos-aqui svg {
   flex-shrink: 0;
   width: 28px;
   height: 28px;

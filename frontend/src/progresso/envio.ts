@@ -3,19 +3,14 @@
 //
 // A foto (começo, módulos e teclas) vai sempre inteira. As sessões vão só as que a conta ainda não
 // tem, em lotes: um convidado antigo pode ter centenas.
-import type {
-  ModuloDoAluno,
-  ProgressoParaEnviar,
-  SessaoParaEnviar,
-  UnidadeParaEnviar,
-} from '@/api/progresso'
+import type { ModuloDoAluno, ProgressoDaApi, SessaoDaApi, UnidadeDaApi } from '@/api/progresso'
 import type { ProgressoSalvo, SessaoSalva } from './formato'
 
 /** Quantas sessões vão em cada pedido. A API aceita até 100. */
 export const SESSOES_POR_ENVIO = 50
 
 export interface Envio {
-  corpo: ProgressoParaEnviar
+  corpo: ProgressoDaApi
   /** Deu certo: a conta tem tudo até esta mudança (ProgressoSalvo.enviadas). */
   ate: number
 }
@@ -54,11 +49,11 @@ function modulosDe({ aulas, aluno }: ProgressoSalvo): ModuloDoAluno[] {
   })
 }
 
-function unidadesDe({ aluno }: ProgressoSalvo): UnidadeParaEnviar[] {
+function unidadesDe({ aluno }: ProgressoSalvo): UnidadeDaApi[] {
   return Object.entries(aluno.unidades).map(([unidade, metrica]) => ({ unidade, ...metrica }))
 }
 
-function sessaoParaEnviar(salva: SessaoSalva): SessaoParaEnviar {
+function sessaoParaEnviar(salva: SessaoSalva): SessaoDaApi {
   // A mudanca não vai: ela só vale neste navegador
   const { mudanca: _mudanca, porUnidade, ...sessao } = salva
   return {

@@ -1,18 +1,24 @@
 package br.com.squadtech_founders.treinatecla.treino.repository;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import br.com.squadtech_founders.treinatecla.treino.dto.ComecoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.ModuloDoAlunoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.ModuloDoAlunoDto.RevisaoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.SessaoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.UnidadeDto;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Junta o progresso que chegou com o que a conta já tem.
+ * Junta o progresso que chegou com o que a conta já tem (os métodos "juntar") e lê
+ * ele de volta para outro computador (os "buscar").
  *
  * Aqui o SQL é escrito à mão, em vez de usar entidades do JPA como nos outros
  * módulos, por dois motivos:
@@ -215,6 +221,103 @@ public class ProgressoRepository {
 				.param("aluno", alunoId)
 				.param("sessoes", lista)
 				.update();
+	}
+
+	public boolean contaExiste(long alunoId) {
+		return banco.sql("SELECT id FROM usuario WHERE id = :aluno")
+				.param("aluno", alunoId)
+				.query(Long.class)
+				.optional()
+				.isPresent();
+	}
+
+	/** Quem criou a conta e ainda não fez nada não tem linha na tabela. */
+	public ComecoDto buscarComeco(long alunoId) {
+		return banco.sql("SELECT papo_reto_visto, modulo0_concluido FROM comeco_curso WHERE usuario_id = :aluno")
+				.param("aluno", alunoId)
+				.query((linha, n) -> new ComecoDto(linha.getBoolean("papo_reto_visto"),
+						linha.getBoolean("modulo0_concluido")))
+				.optional()
+				.orElse(new ComecoDto(false, false));
+	}
+
+	/** Na ordem do curso. */
+	public List<ModuloDoAlunoDto> buscarModulos(long alunoId) {
+		return banco.sql("""
+				SELECT progresso.etapa_id, progresso.aula_partes, progresso.aula_concluida, progresso.dominada_em,
+				  progresso.revisao_nivel, progresso.revisao_falhas, progresso.proxima_revisao
+				FROM progresso_etapa AS progresso
+				JOIN etapa ON etapa.id = progresso.etapa_id
+				WHERE progresso.usuario_id = :aluno
+				ORDER BY etapa.modulo
+				""")
+				.param("aluno", alunoId)
+				.query((linha, n) -> {
+					LocalDate proxima = linha.getObject("proxima_revisao", LocalDate.class);
+					return new ModuloDoAlunoDto(
+							linha.getString("etapa_id"),
+							linha.getInt("aula_partes"),
+							linha.getBoolean("aula_concluida"),
+							linha.getObject("dominada_em", LocalDate.class),
+							proxima == null ? null
+									: new RevisaoDto(linha.getInt("revisao_nivel"), linha.getInt("revisao_falhas"), proxima));
+				})
+				.list();
+	}
+
+	public List<UnidadeDto> buscarUnidades(long alunoId) {
+		return banco.sql("""
+				SELECT unidade, tentativas, acertos, precisao_ema, tempo_ema_ms, consolidada_em
+				FROM estado_unidade
+				WHERE usuario_id = :aluno
+				""")
+				.param("aluno", alunoId)
+				.query((linha, n) -> new UnidadeDto(
+						linha.getString("unidade"),
+						linha.getLong("tentativas"),
+						linha.getLong("acertos"),
+						linha.getDouble("precisao_ema"),
+						linha.getObject("tempo_ema_ms", Double.class),
+						linha.getObject("consolidada_em", LocalDate.class)))
+				.list();
+	}
+
+	/**
+	 * Da mais antiga para a mais nova, pela hora em que foram feitas: a de um
+	 * computador que ficou sem internet chega depois, mas aconteceu antes.
+	 *
+	 * iniciada_em está em UTC. Lida como LocalDateTime, ela vem igual ao que está no
+	 * banco; como Timestamp, o driver mexeria na hora por causa do fuso do servidor.
+	 */
+	public List<SessaoDto> buscarSessoes(long alunoId) {
+		return banco.sql("""
+				SELECT codigo, tipo, etapa_id, iniciada_em, dia_local, nivel_ajuda, usou_ajuda, caracteres, acertos,
+				  erros, ppm, precisao, taxa_hesitacao, duracao_ms, qualificou, tecla_fraca, dedo_certo
+				FROM sessao
+				WHERE usuario_id = :aluno
+				ORDER BY iniciada_em, id
+				""")
+				.param("aluno", alunoId)
+				.query((linha, n) -> new SessaoDto(
+						UUID.fromString(linha.getString("codigo")),
+						linha.getString("tipo"),
+						linha.getString("etapa_id"),
+						linha.getObject("iniciada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+						linha.getObject("dia_local", LocalDate.class),
+						linha.getInt("nivel_ajuda"),
+						linha.getBoolean("usou_ajuda"),
+						linha.getInt("caracteres"),
+						linha.getInt("acertos"),
+						linha.getInt("erros"),
+						linha.getDouble("ppm"),
+						linha.getDouble("precisao"),
+						linha.getDouble("taxa_hesitacao"),
+						linha.getLong("duracao_ms"),
+						linha.getBoolean("qualificou"),
+						linha.getBoolean("tecla_fraca"),
+						linha.getString("dedo_certo"),
+						List.of()))
+				.list();
 	}
 
 }
