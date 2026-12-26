@@ -5,6 +5,7 @@
 import { computed, onMounted, useTemplateRef } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import TeclaPorTecla from '@/components/resultado/TeclaPorTecla.vue'
 import { recuperacaoDe } from '@/curso/recuperacao'
 import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
@@ -85,6 +86,7 @@ onMounted(() => titulo.value?.focus())
       :config="config"
       :onde="recuperou ? 'nesta recuperação' : 'nesta rodada'"
     />
+    <FestaDaMeta />
     <p v-if="recuperar" class="pronto">{{ TEXTOS.falta(recuperacaoDe(recuperar)) }}</p>
     <p v-else-if="teste === 'pronto'" class="pronto">{{ TEXTOS.pronto }}</p>
     <p v-else-if="teste === 'espera'" class="espera">

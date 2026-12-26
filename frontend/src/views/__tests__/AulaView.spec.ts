@@ -92,11 +92,24 @@ describe('AulaView', () => {
     expect(progressoSalvo()?.aulas).toEqual(AULA_FEITA)
   })
 
-  it('é sem nota: não entra nas médias nem no histórico', async () => {
+  it('é sem nota: não entra nas médias, e só o tempo dela é guardado, para a meta do dia', async () => {
     salvarProgresso({ aulas: { asdf: { partesFeitas: 3, concluida: false } } })
-    const { digitarTudo } = await montarAula()
+    const { wrapper, digitarTudo, texto } = await montarAula()
+    const duracaoMs = (texto().length - 1) * 300
     await digitarTudo()
-    expect(progressoSalvo()?.sessoes).toEqual([])
+    expect(progressoSalvo()?.sessoes).toEqual([
+      expect.objectContaining({
+        tipo: 'aula',
+        etapaId: 'asdf',
+        duracaoMs,
+        metaMin: 5,
+        nivelAjuda: 1,
+        qualificou: false,
+        teclaFraca: false,
+        porUnidade: {},
+      }),
+    ])
+    expect(wrapper.find('.festa').exists()).toBe(false) // ainda falta para a meta
     expect(progressoSalvo()?.aluno).toEqual(criarEstado())
   })
 

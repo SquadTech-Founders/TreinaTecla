@@ -18,18 +18,20 @@ import jakarta.validation.constraints.Size;
  * O resumo de uma sessão terminada: só os números dela, nada tecla por tecla
  * (RN20). Vira uma linha da tabela sessao.
  *
- * @param tipo       "foco" é o treino de uma tecla só, escolhida no mapa de calor
+ * @param tipo       "foco" é o treino de uma tecla só, escolhida no mapa de calor. "aula" é a
+ *                   prática de uma aula, que não tem nota
  * @param codigo     sorteado pelo navegador. A mesma sessão mandada de novo traz o mesmo
  * @param etapaId    o módulo, ou null se o curso já tinha acabado
  * @param dia        o dia do aluno (RN16), que vira às 4h: só o navegador sabe o fuso dele
  * @param duracaoMs  sem as pausas longas
+ * @param metaMin    a meta do dia dela, em minutos. null nas de antes da H36
  * @param teclaFraca sobrou alguma letra abaixo do que o teste cobra
  * @param dedoCerto  a resposta de "usou o dedo certo?", ou null se não respondeu
  * @param porUnidade como foi cada tecla e cada transição nesta sessão
  */
 public record SessaoDto(
 		@NotNull UUID codigo,
-		@NotNull @Pattern(regexp = "treino|teste|revisao|recuperacao|foco") String tipo,
+		@NotNull @Pattern(regexp = "treino|teste|revisao|recuperacao|foco|aula") String tipo,
 		@Size(max = 20) String etapaId,
 		@NotNull Instant iniciadaEm,
 		@NotNull LocalDate dia,
@@ -42,6 +44,7 @@ public record SessaoDto(
 		@DecimalMin("0") @DecimalMax("1") double precisao,
 		@DecimalMin("0") @DecimalMax("1") double taxaHesitacao,
 		@Min(0) @Max(1_000_000_000) long duracaoMs,
+		@Min(1) @Max(255) Integer metaMin,
 		boolean qualificou,
 		boolean teclaFraca,
 		@Pattern(regexp = "sim|as-vezes|nao-reparei") String dedoCerto,

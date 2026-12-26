@@ -28,6 +28,7 @@
 //                    do envio
 //   versão 7 (H34)   entrou o recomecos
 //   versão 8 (H21)   entrou a sessão do tipo 'foco'
+//   versão 9 (H36)   entraram a sessão do tipo 'aula' e o metaMin em cada sessão
 import {
   criarEstado,
   type DadosSessao,
@@ -55,7 +56,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 8
+export const VERSAO_PROGRESSO = 9
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -78,7 +79,7 @@ export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
 export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
 /** Os mesmos da tabela sessao. */
-const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao', 'foco'] as const
+const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao', 'foco', 'aula'] as const
 
 /**
  * Como foi uma tecla ou uma transição numa sessão: [tentativas, erros, tempo médio em ms]. Uma
@@ -116,6 +117,8 @@ export interface SessaoSalva {
   taxaHesitacao: number
   /** Duração ativa, em milissegundos inteiros (cada pausa conta no máximo PAUSA_MS). */
   duracaoMs: number
+  /** A meta do dia desta sessão, em minutos (motor/meta.ts). null = sessão de antes da H36. */
+  metaMin: number | null
   /** Teste aprovado ou revisão em que passou. */
   qualificou: boolean
   /**
@@ -130,6 +133,11 @@ export interface SessaoSalva {
    * de antes da versão 6, que não tinham isso.
    */
   porUnidade: Record<string, MetricaCurta> | null
+}
+
+/** A prática da aula conta tempo para a meta, mas não tem nota nem entra na conta dos treinos. */
+export function ehTreino(sessao: SessaoSalva): boolean {
+  return sessao.tipo !== 'aula'
 }
 
 export interface ProgressoSalvo {
@@ -216,6 +224,7 @@ export function lerProgresso(texto: string | null): Leitura {
     daVersao5,
     daVersao6,
     daVersao7,
+    daVersao8,
   ].reduce((anterior, converter) => converter(anterior), lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
@@ -323,6 +332,15 @@ function daVersao7(dados: Objeto): Objeto {
   return dados.versao === 7 ? { ...dados, versao: 8 } : dados
 }
 
+/** Versão 8 → 9: a meta do dia ainda não existia, então nenhuma sessão antiga tem a dela. */
+function daVersao8(dados: Objeto): Objeto {
+  if (dados.versao !== 8) return dados
+  const sessoes = Array.isArray(dados.sessoes)
+    ? dados.sessoes.map((sessao) => (ehObjeto(sessao) ? { ...sessao, metaMin: null } : sessao))
+    : dados.sessoes
+  return { ...dados, versao: 9, sessoes }
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -342,7 +360,14 @@ export function resumirSessao(
   resultado: DadosSessao &
     Pick<SessaoSalva, 'tipo' | 'etapaId' | 'qualificou'> &
     Pick<ResultadoSessao, 'paraRecuperar'>,
-  extras: { fim: Date; dia: Dia; nivelAjuda: NivelAjuda; usouAjuda: boolean; mudanca: number },
+  extras: {
+    fim: Date
+    dia: Dia
+    metaMin: number
+    nivelAjuda: NivelAjuda
+    usouAjuda: boolean
+    mudanca: number
+  },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
   return {
@@ -361,6 +386,7 @@ export function resumirSessao(
     precisao: arredondar(resultado.precisao, 4),
     taxaHesitacao: arredondar(resultado.taxaHesitacao, 4),
     duracaoMs,
+    metaMin: extras.metaMin,
     qualificou: resultado.qualificou,
     teclaFraca: resultado.paraRecuperar.length > 0,
     dedoCerto: null, // a pergunta vem depois, na tela de resultado
@@ -507,6 +533,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     ehNumero(valor.precisao, 0, 1) &&
     ehNumero(valor.taxaHesitacao, 0, 1) &&
     ehInteiro(valor.duracaoMs) &&
+    (valor.metaMin === null || ehInteiro(valor.metaMin, 1)) &&
     typeof valor.qualificou === 'boolean' &&
     typeof valor.teclaFraca === 'boolean' &&
     (valor.dedoCerto === null || RESPOSTAS_DEDO.some((resposta) => resposta === valor.dedoCerto))

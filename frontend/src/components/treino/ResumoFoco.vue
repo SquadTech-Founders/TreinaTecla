@@ -5,6 +5,7 @@ import type { RouteLocationRaw } from 'vue-router'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import SimboloEstado from '@/components/mapa/SimboloEstado.vue'
+import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import { COR_DO_ESTADO, nomeDoEstado } from '@/curso/mapa'
 import { formatarPrecisaoExata } from '@/formatos'
 import { classificarTecla, nomeTecla, type ContextoMotor, type ResultadoSessao } from '@/motor'
@@ -67,6 +68,7 @@ onMounted(() => titulo.value?.focus())
       <SimboloEstado :estado="estado" :style="{ color: COR_DO_ESTADO[estado] }" />
       <strong>{{ nomeDoEstado(estado) }}</strong>
     </p>
+    <FestaDaMeta />
     <div class="botoes">
       <BotaoAcao @click="emit('maisUma')">Mais uma do {{ nome }}</BotaoAcao>
       <BotaoAcao :to="mapa" variante="secundario">{{ TEXTOS.voltar }}</BotaoAcao>

@@ -20,6 +20,7 @@ import {
   type ContextoMotor,
   type EstadoTecla,
 } from '@/motor'
+import { ehTreino } from '@/progresso/formato'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{
@@ -83,7 +84,9 @@ const carimbos = computed(() =>
   props.etapa.diasNecessarios > 1 ? carimbosDosDias(props.ctx, avanco.value, agora.value) : null,
 )
 const aula = computed(() => progresso.aulas[props.etapa.id])
-const treinou = computed(() => progresso.sessoes.some((s) => s.etapaId === props.etapa.id))
+const treinou = computed(() =>
+  progresso.sessoes.some((s) => ehTreino(s) && s.etapaId === props.etapa.id),
+)
 
 const indice = computed(() => props.ctx.etapas.indexOf(props.etapa))
 /** Reprovou no último teste: o que falta para ele liberar. O próximo passo é o primeiro. */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import type { Etapa } from '@/api/etapas'
 import { registrarSessao, type EstadoAluno, type ResultadoSessao } from '@/motor'
 import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
@@ -9,6 +10,11 @@ import ResultadoTeste from '../ResultadoTeste.vue'
 const HOJE = '2026-12-23'
 const TEXTO = 'asdf fdsa sad fada '.repeat(9)
 const [MODULO1, MODULO2] = [CTX.etapas[0]!, CTX.etapas[1]!]
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+})
 
 /** O resultado de verdade, saído do motor, de um teste do módulo 1. */
 function testar(estado: EstadoAluno, errarNo = Infinity) {

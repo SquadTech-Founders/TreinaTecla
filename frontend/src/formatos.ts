@@ -58,6 +58,11 @@ export function formatarTreinos(quantos: number): string {
   return quantos === 1 ? '1 treino' : `${inteiro.format(quantos)} treinos`
 }
 
+/** 1 → "1 dia", 4 → "4 dias" */
+export function formatarDias(quantos: number): string {
+  return quantos === 1 ? '1 dia' : `${inteiro.format(quantos)} dias`
+}
+
 /** "ana" → "A", para o círculo do perfil. Um emoji não vira meio emoji: quebra em letras inteiras. */
 export function inicialDoNome(nome: string): string {
   return ([...nome][0] ?? '').toLocaleUpperCase('pt-BR')

@@ -492,6 +492,14 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
   })
 
+  it('rever a aula (H36) também não é passo do caminho, nem treino', () => {
+    const progresso = comSFraco([REPROVADO_COM_FRACA])
+    progresso.salvarPraticaDaAula(CTX, digitar(SEM_S), { etapaId: 'asdf', nivelAjuda: 1 })
+    expect(progresso.sessoes[1]).toMatchObject({ tipo: 'aula', teclaFraca: false })
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+    expect(progresso.treinosEsperando).toBe(1) // só o teste
+  })
+
   it('o foco também não libera a revisão que não passou', () => {
     const { aluno, aulas } = comRevisao({ nivel: 1, proxima: '2026-12-20', falhas: 1 })
     const revisao: SessaoSalva = { ...TESTE_REPROVADO, tipo: 'revisao', etapaId: 'linha_central' }
@@ -948,6 +956,9 @@ describe('store do progresso: receber o que a conta tem (H20)', () => {
     expect(progresso.faltaEnviar).toBe(false)
     expect(progressoSalvo(ANA)?.sessoes).toHaveLength(1)
     expect(progresso.receber(CTX, ANA, daConta([TESTE_REPROVADO]))).toBe(0) // já tinha
+    const aula: SessaoSalva = { ...TESTE_REPROVADO, codigo: novoCodigo(), tipo: 'aula' }
+    expect(progresso.receber(CTX, ANA, daConta([aula]))).toBe(0) // chega, mas não é treino
+    expect(progresso.sessoes).toHaveLength(2)
   })
 
   it('a gaveta trocou enquanto o pedido viajava: não junta', () => {

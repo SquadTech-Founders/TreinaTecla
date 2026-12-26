@@ -15,6 +15,7 @@
 //   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
 //   5. mapaDeCalor / nivelDeAjuda    o que mostrar na tela
+//      metaDoDia / calcularEmbalo    quanto falta hoje e há quanto tempo a pessoa vem treinando
 
 export { CONFIG_PADRAO, type ConfigMotor } from './config'
 export {
@@ -31,6 +32,14 @@ export { analisarSessao } from './analise'
 export { aplicarObservacoes } from './metricas'
 export { classificarTecla, mapaDeCalor, ritmoDaTecla, transicoesMaisLentas } from './dominio'
 export { criarEstado, teclasAte } from './estado'
+export {
+  bateuNaUltima,
+  calcularEmbalo,
+  calcularMeta,
+  metaDoDia,
+  type MetaDoDia,
+  type TempoTreinado,
+} from './meta'
 export {
   avancoDaEtapa,
   degrauDaRevisao,

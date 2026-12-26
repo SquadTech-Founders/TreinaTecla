@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Jornada (tela 06 dos mockups): onde o aluno está no curso e o próximo passo dele.
 //
-// Só mostra o que já tem dado de verdade. A meta do dia (H36) e os jogos (H23) entram aqui nas
-// histórias deles.
+// Só mostra o que já tem dado de verdade. Os jogos (H23) entram na coluna do lado, na história deles.
+//
+// Em tela larga são duas colunas: o caminho do curso e, do lado, a meta do dia e as teclas que dão
+// trabalho. Na estreita vira uma só, com a meta antes dos módulos e as teclas no fim.
 //
 // As revisões vêm antes de tudo (RN19). Elas não trancam nada: só ficam com o botão roxo.
 //
@@ -24,6 +26,7 @@ import CartaoModulo from '@/components/jornada/CartaoModulo.vue'
 import CartaoRevisao from '@/components/jornada/CartaoRevisao.vue'
 import EsperaDaConta from '@/components/jornada/EsperaDaConta.vue'
 import FaixaProgresso from '@/components/jornada/FaixaProgresso.vue'
+import CartaoMeta from '@/components/meta/CartaoMeta.vue'
 import { useAgora } from '@/composables/useAgora'
 import { useModulos } from '@/composables/useModulos'
 import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
@@ -166,127 +169,76 @@ function recarregar() {
     </div>
 
     <EsperaDaConta v-if="envio.esperandoConta" @respondeu="titulo?.focus()" />
-    <template v-else>
-      <!-- Acabou de entrar na conta, e este navegador tem treinos feitos sem conta (H19) -->
-      <CartaoLevar
-        v-if="situacao === 'pronto' && progresso.paraLevar"
-        :ctx="ctx"
-        :sem-conta="progresso.paraLevar"
-        @respondeu="titulo?.focus()"
-      />
+    <div v-else class="colunas">
+      <div class="antes">
+        <!-- Acabou de entrar na conta, e este navegador tem treinos feitos sem conta (H19) -->
+        <CartaoLevar
+          v-if="situacao === 'pronto' && progresso.paraLevar"
+          :ctx="ctx"
+          :sem-conta="progresso.paraLevar"
+          @respondeu="titulo?.focus()"
+        />
 
-      <!-- Antes do conteúdo novo: a revisão vencida vem na frente do conteúdo novo (RN19) -->
-      <CartaoRevisao v-for="item in revisoes" :key="item.etapa.id" :ctx="ctx" v-bind="item" />
+        <!-- Antes do conteúdo novo: a revisão vencida vem na frente do conteúdo novo (RN19) -->
+        <CartaoRevisao v-for="item in revisoes" :key="item.etapa.id" :ctx="ctx" v-bind="item" />
 
-      <!-- Onde o progresso mora (H17). Problema vira a caixa amarela; o normal é só a faixa -->
-      <CaixaAviso v-if="progresso.situacao === 'bloqueado'" :titulo="TEXTOS.bloqueadoTitulo">
-        <template #icone>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M5 4h11l3 3v13H5z" stroke-linejoin="round" />
-            <path d="M8 4v5h7V4M8 20v-6h8v6" stroke-linejoin="round" />
-            <path d="M3 3l18 18" stroke-linecap="round" />
-          </svg>
-        </template>
-        {{ TEXTOS.bloqueado }}
-      </CaixaAviso>
-      <CaixaAviso
-        v-else-if="progresso.situacao === 'versao-nova'"
-        :titulo="TEXTOS.versaoNovaTitulo"
-      >
-        <template #icone>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M20 12a8 8 0 1 1-2.3-5.6" stroke-linecap="round" />
-            <path d="M20 4v5h-5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </template>
-        {{ TEXTOS.versaoNova }}
-        <template #acoes>
-          <BotaoAcao @click="recarregar">{{ TEXTOS.recarregar }}</BotaoAcao>
-        </template>
-      </CaixaAviso>
-      <CaixaAviso v-else-if="progresso.recomecou" :titulo="TEXTOS.recomecouTitulo">
-        <template #icone>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M12 3l10 18H2z" stroke-linejoin="round" />
-            <path d="M12 10v5M12 18v.5" stroke-linecap="round" />
-          </svg>
-        </template>
-        {{ TEXTOS.recomecou }}
-      </CaixaAviso>
-      <!-- Com a pergunta aberta, "Tudo guardado" pareceria falar dos treinos dela -->
-      <FaixaProgresso v-else-if="!perguntando" />
-
-      <!-- Quem seguiu sem ABNT2 continua sabendo disso, e tem como refazer a checagem -->
-      <CaixaAviso v-if="teclado.layout === 'outro'" titulo="Seu teclado ainda não tá em ABNT2">
-        <template #icone>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <rect x="2" y="6" width="20" height="12" rx="2" />
-            <path d="M6 10h1M10 10h1M14 10h1M17 10h1M7 14h10" stroke-linecap="round" />
-          </svg>
-        </template>
-        {{ progresso.aluno.etapaAtual > 0 ? TEXTOS.semAbnt2 : TEXTOS.semAbnt2Antes }}
-        <template #acoes>
-          <BotaoAcao :to="{ name: 'checar-teclado' }" variante="secundario">
-            Refazer a checagem
-          </BotaoAcao>
-        </template>
-      </CaixaAviso>
-
-      <!-- Módulo 0 (tela 06 dos mockups): sem nota, então é só feito ou não feito -->
-      <section
-        class="modulo0"
-        :class="{
-          concluido: progresso.modulo0Concluido,
-          destacado: comecaPeloModulo0 && !perguntando,
-        }"
-      >
-        <span class="selo" aria-hidden="true">
-          <svg
-            v-if="progresso.modulo0Concluido"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.6"
-          >
-            <path d="M5 12l5 5 9-10" />
-          </svg>
-          <template v-else>0</template>
-        </span>
-        <div class="sobre">
-          <h2>{{ TEXTOS.modulo0 }}</h2>
-          <p>{{ progresso.modulo0Concluido ? TEXTOS.concluido : TEXTOS.comecePorAqui }}</p>
-        </div>
-        <BotaoAcao
-          :to="{ name: 'modulo-0' }"
-          :variante="comecaPeloModulo0 && !perguntando ? 'primario' : 'secundario'"
+        <!-- Onde o progresso mora (H17). Problema vira a caixa amarela; o normal é só a faixa -->
+        <CaixaAviso v-if="progresso.situacao === 'bloqueado'" :titulo="TEXTOS.bloqueadoTitulo">
+          <template #icone>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M5 4h11l3 3v13H5z" stroke-linejoin="round" />
+              <path d="M8 4v5h7V4M8 20v-6h8v6" stroke-linejoin="round" />
+              <path d="M3 3l18 18" stroke-linecap="round" />
+            </svg>
+          </template>
+          {{ TEXTOS.bloqueado }}
+        </CaixaAviso>
+        <CaixaAviso
+          v-else-if="progresso.situacao === 'versao-nova'"
+          :titulo="TEXTOS.versaoNovaTitulo"
         >
-          {{ progresso.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
-        </BotaoAcao>
-      </section>
+          <template #icone>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M20 12a8 8 0 1 1-2.3-5.6" stroke-linecap="round" />
+              <path d="M20 4v5h-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </template>
+          {{ TEXTOS.versaoNova }}
+          <template #acoes>
+            <BotaoAcao @click="recarregar">{{ TEXTOS.recarregar }}</BotaoAcao>
+          </template>
+        </CaixaAviso>
+        <CaixaAviso v-else-if="progresso.recomecou" :titulo="TEXTOS.recomecouTitulo">
+          <template #icone>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 3l10 18H2z" stroke-linejoin="round" />
+              <path d="M12 10v5M12 18v.5" stroke-linecap="round" />
+            </svg>
+          </template>
+          {{ TEXTOS.recomecou }}
+        </CaixaAviso>
+        <!-- Com a pergunta aberta, "Tudo guardado" pareceria falar dos treinos dela -->
+        <FaixaProgresso v-else-if="!perguntando" />
 
-      <p v-if="situacao === 'carregando'" class="espera" role="status">{{ TEXTOS.carregando }}</p>
-      <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
-      <template v-else>
-        <section v-if="concluiu" class="fim" aria-labelledby="titulo-fim">
-          <div>
-            <h2 id="titulo-fim">{{ TEXTOS.fimTitulo }}</h2>
-            <p>{{ TEXTOS.fim }}</p>
-          </div>
-          <BotaoAcao
-            :to="{ name: 'treino' }"
-            :variante="temRevisaoHoje ? 'secundario' : 'primario'"
-          >
-            {{ TEXTOS.continuarTreinando }}
-          </BotaoAcao>
-        </section>
-        <ol class="modulos">
-          <CartaoModulo
-            v-for="modulo in modulos"
-            :key="modulo.etapa.id"
-            :ctx="ctx"
-            v-bind="modulo"
-          />
-        </ol>
+        <!-- Quem seguiu sem ABNT2 continua sabendo disso, e tem como refazer a checagem -->
+        <CaixaAviso v-if="teclado.layout === 'outro'" titulo="Seu teclado ainda não tá em ABNT2">
+          <template #icone>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="2" y="6" width="20" height="12" rx="2" />
+              <path d="M6 10h1M10 10h1M14 10h1M17 10h1M7 14h10" stroke-linecap="round" />
+            </svg>
+          </template>
+          {{ progresso.aluno.etapaAtual > 0 ? TEXTOS.semAbnt2 : TEXTOS.semAbnt2Antes }}
+          <template #acoes>
+            <BotaoAcao :to="{ name: 'checar-teclado' }" variante="secundario">
+              Refazer a checagem
+            </BotaoAcao>
+          </template>
+        </CaixaAviso>
+      </div>
+
+      <div v-if="situacao === 'pronto'" class="lado">
+        <CartaoMeta :ctx="ctx" />
         <section v-if="dandoTrabalho.length > 0" class="trabalho" aria-labelledby="titulo-trabalho">
           <h2 id="titulo-trabalho">{{ TEXTOS.trabalho }}</h2>
           <ul>
@@ -298,14 +250,73 @@ function recarregar() {
             {{ TEXTOS.verMapa }}
           </RouterLink>
         </section>
-      </template>
-    </template>
+      </div>
+
+      <div class="curso">
+        <!-- Módulo 0 (tela 06 dos mockups): sem nota, então é só feito ou não feito -->
+        <section
+          class="modulo0"
+          :class="{
+            concluido: progresso.modulo0Concluido,
+            destacado: comecaPeloModulo0 && !perguntando,
+          }"
+        >
+          <span class="selo" aria-hidden="true">
+            <svg
+              v-if="progresso.modulo0Concluido"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+            >
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+            <template v-else>0</template>
+          </span>
+          <div class="sobre">
+            <h2>{{ TEXTOS.modulo0 }}</h2>
+            <p>{{ progresso.modulo0Concluido ? TEXTOS.concluido : TEXTOS.comecePorAqui }}</p>
+          </div>
+          <BotaoAcao
+            :to="{ name: 'modulo-0' }"
+            :variante="comecaPeloModulo0 && !perguntando ? 'primario' : 'secundario'"
+          >
+            {{ progresso.modulo0Concluido ? TEXTOS.rever : TEXTOS.fazer }}
+          </BotaoAcao>
+        </section>
+
+        <p v-if="situacao === 'carregando'" class="espera" role="status">{{ TEXTOS.carregando }}</p>
+        <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
+        <template v-else>
+          <section v-if="concluiu" class="fim" aria-labelledby="titulo-fim">
+            <div>
+              <h2 id="titulo-fim">{{ TEXTOS.fimTitulo }}</h2>
+              <p>{{ TEXTOS.fim }}</p>
+            </div>
+            <BotaoAcao
+              :to="{ name: 'treino' }"
+              :variante="temRevisaoHoje ? 'secundario' : 'primario'"
+            >
+              {{ TEXTOS.continuarTreinando }}
+            </BotaoAcao>
+          </section>
+          <ol class="modulos">
+            <CartaoModulo
+              v-for="modulo in modulos"
+              :key="modulo.etapa.id"
+              :ctx="ctx"
+              v-bind="modulo"
+            />
+          </ol>
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .jornada {
-  max-width: 760px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 32px;
   display: flex;
@@ -317,6 +328,31 @@ function recarregar() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.colunas {
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr) 320px;
+  gap: 24px;
+}
+
+.antes,
+.curso,
+.lado {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.antes,
+.curso {
+  grid-column: 1;
+}
+
+.lado {
+  grid-column: 2;
+  grid-row: 1 / 3;
 }
 
 .espera {
@@ -489,6 +525,26 @@ h1:focus {
   margin: 3px 0 0;
   color: var(--texto2);
   font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .jornada {
+    max-width: 760px;
+  }
+
+  .colunas {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* As duas caixas do lado se separam: a meta fica antes dos módulos, e as teclas vão para o fim */
+  .lado {
+    display: contents;
+  }
+
+  .trabalho {
+    order: 1;
+  }
 }
 
 @media (max-width: 640px) {

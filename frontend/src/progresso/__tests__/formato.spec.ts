@@ -33,6 +33,7 @@ function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
     precisao: 0.9667,
     taxaHesitacao: 0.05,
     duracaoMs: 180_000,
+    metaMin: 5,
     qualificou: false,
     teclaFraca: false,
     dedoCerto: null,
@@ -144,6 +145,7 @@ describe('lerProgresso', () => {
             resumirSessao(registro.resultado, {
               fim: new Date(`${registro.dia}T20:00:00Z`),
               dia: registro.dia,
+              metaMin: 5,
               nivelAjuda: registro.nivelAjuda as NivelAjuda,
               usouAjuda: registro.nivelAjuda <= 2,
               mudanca: 1,
@@ -178,8 +180,10 @@ describe('lerProgresso', () => {
     },
   )
 
-  /** A sessão como era antes da H19, sem o que o envio para a conta precisa. */
-  const { codigo: _codigo, mudanca: _mudanca, porUnidade: _porUnidade, ...sessaoDaV5 } = sessao()
+  /** A sessão como era antes da H36, sem a meta do dia. */
+  const { metaMin: _meta, ...sessaoDaV8 } = sessao()
+  /** Antes da H19, sem o que o envio para a conta precisa. */
+  const { codigo: _codigo, mudanca: _mudanca, porUnidade: _porUnidade, ...sessaoDaV5 } = sessaoDaV8
   /** Antes da H16, sem dizer se sobrou tecla fraca. */
   const { teclaFraca: _fraca, ...sessaoDaV4 } = sessaoDaV5
   /** E antes da H13, sem a pergunta do dedo. */
@@ -192,7 +196,11 @@ describe('lerProgresso', () => {
     progresso: {
       ...BASE,
       sessoes: [
-        { ...sessao(), codigo: expect.stringMatching(/^[0-9a-f-]{36}$/), porUnidade: null },
+        {
+          ...sessao({ metaMin: null }),
+          codigo: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          porUnidade: null,
+        },
       ],
       mudancas: expect.any(Number),
       enviadas: 0,
@@ -249,26 +257,37 @@ describe('lerProgresso', () => {
   })
 
   it('versão 6 (H20): quem já conversou com a conta tá no recomeço zero; quem não, ainda não sabe', () => {
-    const { recomecos: _n, ...daV6 } = BASE
+    const { recomecos: _n, ...daV6 } = { ...BASE, sessoes: [] }
     const ler = (enviadas: number) => lerProgresso(JSON.stringify({ ...daV6, versao: 6, enviadas }))
     expect(ler(1)).toEqual({
       tipo: 'ok',
       convertido: true,
-      progresso: { ...BASE, recomecos: 0 },
+      progresso: { ...BASE, sessoes: [], recomecos: 0 },
     })
     expect(ler(0)).toMatchObject({ tipo: 'ok', progresso: { recomecos: null } })
   })
 
-  it('versão 7 (H34): vira a 8 sem mudar nada', () => {
-    const daV7 = { ...BASE, versao: 7, sessoes: [sessao()] }
+  it('versão 7 (H34): vira a atual sem mudar nada', () => {
+    const daV7 = { ...BASE, versao: 7, sessoes: [sessaoDaV8] }
     expect(lerProgresso(JSON.stringify(daV7))).toEqual({
       tipo: 'ok',
       convertido: true,
-      progresso: { ...BASE, sessoes: [sessao()] },
+      progresso: { ...BASE, sessoes: [sessao({ metaMin: null })] },
     })
   })
 
-  it.each(['revisao', 'recuperacao', 'foco'] as const)('lê a sessão do tipo %s', (tipo) => {
+  it('versão 8 (H21): vira a atual, e as sessões antigas ficam sem meta', () => {
+    const texto = JSON.stringify({ ...BASE, versao: 8, sessoes: [sessaoDaV8, 'torta'] })
+    expect(lerProgresso(texto)).toEqual({
+      tipo: 'ok',
+      convertido: true,
+      progresso: { ...BASE, sessoes: [sessao({ metaMin: null })] },
+    })
+    const semLista = JSON.stringify({ ...BASE, versao: 8, sessoes: 'x' })
+    expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it.each(['revisao', 'recuperacao', 'foco', 'aula'] as const)('lê a sessão do tipo %s', (tipo) => {
     const progresso = { ...BASE, sessoes: [sessao({ tipo, teclaFraca: true })] }
     expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
   })
@@ -325,6 +344,8 @@ describe('lerProgresso', () => {
     ['começo que não é data', 'iniciadaEm', 'ontem à noite'],
     ['dia torto', 'dia', '19/12/2026'],
     ['duração quebrada', 'duracaoMs', 1.5],
+    ['meta zerada', 'metaMin', 0],
+    ['meta em texto', 'metaMin', '5'],
     ['sem os erros', 'erros', undefined],
     ['resposta do dedo que não existe', 'dedoCerto', 'talvez'],
     ['tecla fraca que não é sim ou não', 'teclaFraca', 'K'],
@@ -395,7 +416,14 @@ describe('resumirSessao', () => {
 
   it('guarda os campos da tabela sessao, arredondados como no banco, e nada tecla por tecla', () => {
     const fim = new Date('2026-12-19T22:00:00.000Z')
-    const extras = { fim, dia: '2026-12-19', nivelAjuda: 2, usouAjuda: false, mudanca: 5 } as const
+    const extras = {
+      fim,
+      dia: '2026-12-19',
+      metaMin: 6,
+      nivelAjuda: 2,
+      usouAjuda: false,
+      mudanca: 5,
+    } as const
     expect(resumirSessao(resultado, extras)).toEqual({
       codigo: expect.stringMatching(/^[0-9a-f-]{36}$/),
       mudanca: 5,
@@ -412,6 +440,7 @@ describe('resumirSessao', () => {
       precisao: 0.9667,
       taxaHesitacao: 0.1235,
       duracaoMs: 1500,
+      metaMin: 6,
       qualificou: false,
       teclaFraca: true, // só que sobrou, nunca qual
       dedoCerto: null, // a pergunta vem depois do teste
@@ -423,6 +452,7 @@ describe('resumirSessao', () => {
     const extras = {
       fim: new Date(),
       dia: '2026-12-19',
+      metaMin: 5,
       nivelAjuda: 1,
       usouAjuda: false,
       mudanca: 1,
@@ -434,6 +464,7 @@ describe('resumirSessao', () => {
     const resumo = resumirSessao(resultado, {
       fim: new Date(),
       dia: '2026-12-19',
+      metaMin: 5,
       nivelAjuda: 1,
       usouAjuda: false,
       mudanca: 1,
