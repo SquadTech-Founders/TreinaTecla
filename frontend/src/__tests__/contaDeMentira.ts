@@ -6,12 +6,14 @@ import type { ModuloDoAluno, ProgressoDaApi, SessaoDaApi, UnidadeDaApi } from '@
 export class ContaDeMentira {
   /** Código da sessão → quantas vezes ela chegou. */
   readonly vezes = new Map<string, number>()
+  /** Quantas vezes o progresso já foi apagado. */
+  recomecos = 0
   private comeco = { papoRetoVisto: false, modulo0Concluido: false }
   private readonly modulos = new Map<string, ModuloDoAluno>()
   private readonly unidades = new Map<string, UnidadeDaApi>()
   private readonly sessoes = new Map<string, SessaoDaApi>()
 
-  /** O POST /api/progresso. */
+  /** O POST /api/progresso, já com o recomeço conferido. */
   juntar(chega: ProgressoDaApi) {
     this.comeco = {
       papoRetoVisto: this.comeco.papoRetoVisto || chega.comeco.papoRetoVisto,
@@ -39,9 +41,19 @@ export class ContaDeMentira {
     }
   }
 
+  /** O DELETE /api/progresso. */
+  apagar(): number {
+    this.comeco = { papoRetoVisto: false, modulo0Concluido: false }
+    this.modulos.clear()
+    this.unidades.clear()
+    this.sessoes.clear()
+    return ++this.recomecos
+  }
+
   /** O GET /api/progresso. */
   tudo(): ProgressoDaApi {
     return {
+      recomecos: this.recomecos,
       comeco: this.comeco,
       modulos: [...this.modulos.values()],
       unidades: [...this.unidades.values()],

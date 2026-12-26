@@ -450,6 +450,7 @@ describe('JornadaView: com conta (H19)', () => {
     function treinouEmOutro(quantos = 2) {
       const unidades = Object.entries(estadoTreinado(1).unidades)
       noServidor.juntar({
+        recomecos: 0,
         comeco: { papoRetoVisto: true, modulo0Concluido: true },
         modulos: [
           {

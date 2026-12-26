@@ -26,6 +26,7 @@ const DA_CONTA: ProgressoDaApi = {
   sessoes: CONTRATO.sessoes.map((sessao) => ({ ...sessao, porUnidade: [] })),
 }
 const VAZIA: ProgressoDaApi = {
+  recomecos: 0,
   comeco: { papoRetoVisto: false, modulo0Concluido: false },
   modulos: [],
   unidades: [],
@@ -77,6 +78,7 @@ describe('progressoDaConta: o que veio da API vira o progresso deste navegador',
 
   it('ida e volta: o que sai de um computador chega igual no outro', () => {
     const aqui = progressoCom({
+      recomecos: 0,
       comeco: { papoRetoVisto: true, modulo0Concluido: true },
       ...comRevisao({ nivel: 2, falhas: 1, proxima: '2026-12-14' }),
       sessoes: ['2026-12-01', '2026-12-02', '2026-12-03'].map((dia, i) => ({
@@ -98,7 +100,12 @@ describe('progressoDaConta: o que veio da API vira o progresso deste navegador',
 
   it('conta nova, sem nada feito: o progresso de quem nunca treinou', () => {
     const progresso = progressoDaConta(VAZIA, ETAPAS)
-    expect(progresso).toEqual({ ...progressoVazio(), mudancas: 1, enviadas: 1 })
+    expect(progresso).toEqual({
+      ...progressoVazio(),
+      mudancas: 1,
+      enviadas: 1,
+      recomecos: 0,
+    })
     expect(progresso.aluno).toEqual(criarEstado())
   })
 

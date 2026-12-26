@@ -77,6 +77,18 @@ describe('rotas', () => {
     ])
   })
 
+  it('só as telas que ainda não têm história pronta continuam em obra', () => {
+    const emObra = rotas.find((rota) => rota.name === 'jogos')!.component
+    expect(rotas.filter((rota) => rota.component === emObra).map((rota) => rota.name)).toEqual([
+      'sobre',
+      'privacidade',
+      'jogos',
+      'mapa-de-calor',
+      'progresso',
+      'missoes',
+    ])
+  })
+
   it('o onboarding tem dois passos: a checagem do teclado e o papo reto', () => {
     const passos = rotas
       .filter((rota) => rota.meta?.passo)

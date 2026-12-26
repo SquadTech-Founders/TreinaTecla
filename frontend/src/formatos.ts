@@ -1,4 +1,4 @@
-// Como os números da digitação aparecem na tela (padrão brasileiro).
+// Como os números e os nomes aparecem na tela (padrão brasileiro).
 import { nomeTecla, type Dia, type NivelAjuda } from '@/motor'
 
 const porcentagem = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
@@ -51,6 +51,11 @@ export function formatarPrazo(minutos: number): string {
 /** 1 → "1 treino", 14 → "14 treinos" */
 export function formatarTreinos(quantos: number): string {
   return quantos === 1 ? '1 treino' : `${inteiro.format(quantos)} treinos`
+}
+
+/** "ana" → "A", para o círculo do perfil. Um emoji não vira meio emoji: quebra em letras inteiras. */
+export function inicialDoNome(nome: string): string {
+  return ([...nome][0] ?? '').toLocaleUpperCase('pt-BR')
 }
 
 /** '2026-12-28' → "28/12" */

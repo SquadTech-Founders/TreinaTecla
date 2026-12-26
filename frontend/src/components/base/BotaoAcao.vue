@@ -8,8 +8,11 @@ withDefaults(
   defineProps<{
     /** Para onde o link leva. Sem ele, o componente é um <button>. */
     to?: RouteLocationRaw
-    /** primario: fundo roxo · secundario: fundo do painel · contorno: borda e texto roxos */
-    variante?: 'primario' | 'secundario' | 'contorno'
+    /**
+     * primario: fundo roxo · secundario: fundo do painel · contorno: borda e texto roxos ·
+     * perigo: vermelho, para o que não tem volta
+     */
+    variante?: 'primario' | 'secundario' | 'contorno' | 'perigo'
     /** Versão maior, para a chamada principal da página inicial */
     grande?: boolean
   }>(),
@@ -76,6 +79,22 @@ withDefaults(
 
 .contorno:hover {
   background: var(--roxo-fundo);
+}
+
+.perigo {
+  border-color: var(--erro);
+  background: var(--erro-fundo);
+  color: var(--erro);
+}
+
+.perigo:hover {
+  text-decoration: underline;
+}
+
+.botao:disabled {
+  opacity: 0.5;
+  text-decoration: none;
+  cursor: not-allowed;
 }
 
 /* Ícones dentro do botão acompanham o tamanho do texto */

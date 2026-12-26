@@ -27,6 +27,8 @@ import {
   type Evento,
   type NivelAjuda,
 } from '@/motor'
+import { useSomStore } from '@/stores/som'
+import { useTextoStore } from '@/stores/texto'
 
 const props = defineProps<{
   ctx: ContextoMotor
@@ -74,12 +76,17 @@ const TEXTOS = {
 const digitacao = shallowRef(iniciarDigitacao(props.conteudo.texto))
 const terminou = computed(() => terminouDigitacao(digitacao.value))
 
+/** As escolhas da pessoa nas Configurações. */
+const som = useSomStore()
+const tamanho = useTextoStore()
+
 const campo = useTemplateRef('campo')
 const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
   campo,
   (caractere, t) => {
     if (terminou.value) return
     digitacao.value = digitarCaractere(props.ctx, digitacao.value, caractere, t)
+    som.aoDigitar(digitacao.value.errado !== null)
     emit('digitou', digitacao.value.eventos)
     if (terminou.value) {
       soltar()
@@ -209,7 +216,12 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
     ></textarea>
 
     <div class="quadro">
-      <p id="texto-treino" class="texto" :class="{ apagado: !gravando && !terminou }">
+      <p
+        id="texto-treino"
+        class="texto"
+        :class="{ apagado: !gravando && !terminou }"
+        :style="{ '--escala': tamanho.escala }"
+      >
         <span v-for="(item, i) in itens" :key="i" class="item" :class="{ motor: item.motor }"
           ><span
             v-for="{ letra, posicao } in item.letras"
@@ -296,7 +308,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   margin: 0;
   color: var(--texto2);
   font-family: var(--fonte-digitacao);
-  font-size: 34px;
+  font-size: calc(34px * var(--escala));
   line-height: 1.7;
   letter-spacing: 1px;
   /* Sem isto, o Chrome não apaga o pontilhado da última linha na pausa */
@@ -443,13 +455,13 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   }
 
   .texto {
-    font-size: 28px;
+    font-size: calc(28px * var(--escala));
     line-height: 1.55;
   }
 
   /* O texto do teste chega a 4 linhas: menor, o teclado inteiro continua na tela */
   .teste .texto {
-    font-size: 25px;
+    font-size: calc(25px * var(--escala));
     line-height: 1.5;
   }
 }

@@ -152,6 +152,23 @@ public final class ApiComLogin {
 				""".formatted(codigo, senha), cookies);
 	}
 
+	/** Muda a senha pelas Configurações, com o token e o cookie de quem está logado. */
+	public MvcTestResult mudarSenha(MvcTestResult login, String atual, String nova) {
+		return mvc.post().uri("/api/auth/senha/mudar").remoteAddress(ip)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenDe(login)).cookie(cookieDe(login))
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"senhaAtual": "%s", "senha": "%s"}
+						""".formatted(atual, nova)).exchange();
+	}
+
+	/** PATCH /api/me com este token. */
+	public MvcTestResult mudarNome(String token, String nome) {
+		return mvc.patch().uri("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"nome": "%s"}
+						""".formatted(nome)).exchange();
+	}
+
 	/** GET /api/me com este token. */
 	public MvcTestResult eu(String token) {
 		return mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
@@ -166,6 +183,11 @@ public final class ApiComLogin {
 	/** GET /api/progresso com este token. */
 	public MvcTestResult buscarProgresso(String token) {
 		return mvc.get().uri("/api/progresso").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
+	}
+
+	/** DELETE /api/progresso com este token. */
+	public MvcTestResult apagarProgresso(String token) {
+		return mvc.delete().uri("/api/progresso").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
 	}
 
 	/** O cookie do login que veio na resposta, ou null se não veio nenhum. */

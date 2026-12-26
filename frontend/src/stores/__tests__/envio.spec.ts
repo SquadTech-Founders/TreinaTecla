@@ -22,6 +22,8 @@ let noServidor: Record<string, ContaDeMentira>
 let aoGuardar: (token: string) => Response | Promise<Response>
 /** O que o GET /api/progresso responde. 200 = tudo o que a conta do token tem. */
 let aoBuscar: (token: string) => Response | Promise<Response>
+/** O que o DELETE /api/progresso responde. 200 = apagou. */
+let aoApagar: () => Response | Promise<Response>
 /** O que /api/auth/refresh responde. */
 let aoRenovar: () => Response | Promise<Response>
 let pedidos: string[]
@@ -36,13 +38,15 @@ beforeEach(() => {
   noServidor = {}
   aoGuardar = () => new Response(null, { status: 204 })
   aoBuscar = () => new Response()
+  aoApagar = () => new Response()
   aoRenovar = () => acesso(ANA, 'token-da-ana')
   pedidos = []
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async (url, opcoes) => {
       const busca = String(url) === '/api/progresso' && !opcoes?.method
-      const endereco = String(url).replace('/api/', busca ? 'GET ' : '')
+      const metodo = busca ? 'GET ' : opcoes?.method === 'DELETE' ? 'DELETE ' : ''
+      const endereco = String(url).replace('/api/', metodo)
       pedidos.push(endereco)
       if (endereco === 'etapas') return new Response(JSON.stringify(ETAPAS))
       if (endereco === 'auth/login') return acesso(ANA, 'token-da-ana')
@@ -56,8 +60,16 @@ beforeEach(() => {
         const resposta = await aoBuscar(token)
         return resposta.ok ? new Response(tudo) : resposta
       }
+      if (opcoes?.method === 'DELETE') {
+        const resposta = await aoApagar()
+        if (!resposta.ok) return resposta
+        return new Response(JSON.stringify({ recomecos: daConta.apagar() }))
+      }
       const resposta = await aoGuardar(token)
-      if (resposta.ok) daConta.juntar(JSON.parse(String(opcoes?.body)))
+      if (!resposta.ok) return resposta
+      const chega = JSON.parse(String(opcoes?.body)) as ProgressoDaApi
+      if (chega.recomecos !== daConta.recomecos) return new Response('{}', { status: 409 })
+      daConta.juntar(chega)
       return resposta
     }),
   )
@@ -533,7 +545,13 @@ describe('store do envio: quando busca (H20)', () => {
   function treinouEmOutro() {
     const sessao = { ...TESTE_REPROVADO, codigo: novoCodigo(), porUnidade: [] }
     const { comeco } = noServidor['token-da-ana']!.tudo()
-    noServidor['token-da-ana']!.juntar({ comeco, modulos: [], unidades: [], sessoes: [sessao] })
+    noServidor['token-da-ana']!.juntar({
+      recomecos: 0,
+      comeco,
+      modulos: [],
+      unidades: [],
+      sessoes: [sessao],
+    })
   }
   const voltarParaJanela = async () => {
     window.dispatchEvent(new Event('focus'))
@@ -709,6 +727,7 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
     envio.seguirSemEsperar()
     expect(envio.esperandoConta).toBe(false)
     noServidor['token-da-ana']!.juntar({
+      recomecos: 0,
       comeco: { papoRetoVisto: true, modulo0Concluido: true },
       modulos: [],
       unidades: [],
@@ -724,6 +743,7 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
     const envio = useEnvioStore()
     await entrar()
     noServidor['token-da-ana']!.juntar({
+      recomecos: 0,
       comeco: { papoRetoVisto: true, modulo0Concluido: true },
       modulos: [],
       unidades: [
@@ -767,4 +787,225 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
     await abrirApp()
     expect(useProgressoStore().sessoes).toHaveLength(1)
   })
+})
+
+describe('store do envio: apagar o progresso (H34)', () => {
+  const nada = { comeco: { papoRetoVisto: false, modulo0Concluido: false }, aulas: {} }
+  const semNada = { ...nada, etapaAtual: 0, etapas: {}, unidades: {}, sessoes: [] }
+  const naConta = () => noServidor['token-da-ana']!.tudo()
+
+  /** Entra na conta e faz um pouco de tudo. */
+  async function comProgresso() {
+    useEnvioStore()
+    await entrar()
+    const progresso = useProgressoStore()
+    progresso.marcarPapoReto()
+    progresso.concluirModulo0()
+    progresso.salvarParteDaAula('asdf', 9, true)
+    praticar('treino')
+    praticar('teste')
+    await flushPromises()
+  }
+
+  it('sem conta: apaga neste navegador, sem falar com ninguém', async () => {
+    const envio = useEnvioStore()
+    useProgressoStore().concluirModulo0()
+    treinar()
+    expect(await envio.apagarTudo()).toBe(true)
+    expect(retrato()).toEqual(semNada)
+    expect(pedidos).toEqual([])
+    fecharApp()
+    setActivePinia(createPinia())
+    expect(retrato()).toEqual(semNada) // e continua apagado ao abrir de novo
+  })
+
+  it('com conta: apaga lá e aqui, e a Jornada não fica esperando a conta', async () => {
+    await comProgresso()
+    const envio = useEnvioStore()
+    expect(await envio.apagarTudo()).toBe(true)
+    expect(retrato()).toEqual(semNada)
+    expect(naConta()).toMatchObject({ recomecos: 1, sessoes: [], modulos: [], unidades: [] })
+    expect(envio.situacao).toBe('em-dia')
+
+    aoBuscar = () => new Promise(() => {})
+    await irPara('casa') // fechou e abriu
+    expect(useEnvioStore().esperandoConta).toBe(false)
+  })
+
+  it('critério da H34: o outro computador, com a cópia antiga, não traz nada de volta', async () => {
+    await comProgresso()
+    await irPara('trabalho')
+    await entrar()
+    expect(useProgressoStore().sessoes).toHaveLength(2)
+    aoGuardar = semInternet
+    praticar('treino') // este ficou esperando a internet, e é de antes de apagar
+
+    await irPara('casa')
+    aoGuardar = () => new Response(null, { status: 204 })
+    await useEnvioStore().apagarTudo()
+    praticar('treino') // e já começou de novo
+    await flushPromises()
+    const deCasa = retrato()
+    expect(deCasa.sessoes).toHaveLength(1)
+
+    await irPara('trabalho')
+    expect(retrato()).toEqual(deCasa)
+    expect(useEnvioStore().chegaram).toBe(0) // não "chegou" nada: recomeçou
+    expect(useEnvioStore().situacao).toBe('em-dia')
+    expect(naConta().sessoes).toHaveLength(1)
+  })
+
+  it('o outro computador ficou aberto: descobre sozinho ao voltar para a janela', async () => {
+    await comProgresso()
+    noServidor['token-da-ana']!.apagar()
+    await vi.advanceTimersByTimeAsync(INTERVALO_BUSCA_MS)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(retrato()).toEqual(semNada)
+  })
+
+  it('chegaram treinos, e a pessoa apagou sem passar pela Jornada: a faixa não fala deles', async () => {
+    await comProgresso()
+    await irPara('trabalho')
+    await entrar()
+    expect(useEnvioStore().chegaram).toBe(2)
+    await useEnvioStore().apagarTudo()
+    expect(useEnvioStore().chegaram).toBe(0)
+  })
+
+  it('o servidor recusa sempre: não fica pedindo sem parar, espera e tenta depois', async () => {
+    await comProgresso()
+    const antes = envios()
+    aoGuardar = () => new Response('{}', { status: 409 })
+    praticar('treino')
+    await flushPromises()
+    expect(useEnvioStore().situacao).toBe('sem-servidor')
+    expect(envios() - antes).toBeLessThan(10)
+  })
+
+  it('alguém limpou a cópia deste navegador com o app aberto: busca de novo antes de mandar', async () => {
+    await comProgresso()
+    const gaveta = 'treinatecla.progresso.conta-7'
+    localStorage.removeItem(gaveta)
+    window.dispatchEvent(new StorageEvent('storage', { key: gaveta }))
+    praticar('treino')
+    await flushPromises()
+    expect(useProgressoStore().sessoes).toHaveLength(3) // as duas da conta e esta
+    expect(naConta().sessoes).toHaveLength(3)
+  })
+
+  it('o servidor não respondeu: nada é apagado aqui', async () => {
+    await comProgresso()
+    const antes = retrato()
+    aoApagar = semInternet
+    await expect(useEnvioStore().apagarTudo()).rejects.toThrow('Failed to fetch')
+    expect(retrato()).toEqual(antes)
+    expect(naConta().sessoes).toHaveLength(2)
+  })
+
+  it('apagou com uma busca no caminho: a resposta de antes não traz tudo de volta', async () => {
+    await comProgresso()
+    let responder: (resposta: Response) => void = () => {}
+    aoBuscar = () => new Promise((resolve) => (responder = resolve))
+    await vi.advanceTimersByTimeAsync(INTERVALO_BUSCA_MS)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    await useEnvioStore().apagarTudo()
+    aoBuscar = () => new Response()
+    responder(new Response())
+    await flushPromises()
+    expect(retrato()).toEqual(semNada)
+    expect(buscas()).toBe(3) // perguntou de novo
+  })
+
+  it('apagou com um treino no caminho: ele é recusado, e o próximo entra', async () => {
+    await comProgresso()
+    let responder: (resposta: Response) => void = () => {}
+    aoGuardar = () => new Promise((resolve) => (responder = resolve))
+    praticar('treino')
+    await flushPromises()
+    await useEnvioStore().apagarTudo()
+    aoGuardar = () => new Response(null, { status: 204 })
+    praticar('treino')
+    responder(new Response(null, { status: 204 }))
+    await flushPromises()
+    expect(useProgressoStore().sessoes).toHaveLength(1)
+    expect(naConta().sessoes).toHaveLength(1)
+    expect(useProgressoStore().faltaEnviar).toBe(false)
+  })
+
+  it('computador novo, numa conta que já recomeçou: o que foi feito sem esperar a busca não se perde', async () => {
+    noServidor['token-da-ana'] = new ContaDeMentira()
+    noServidor['token-da-ana'].apagar()
+    useEnvioStore()
+    aoBuscar = semInternet
+    await entrar()
+    praticar('treino')
+    await flushPromises()
+    aoBuscar = () => new Response()
+    await vi.advanceTimersByTimeAsync(ESPERAS_MS[1])
+    expect(useProgressoStore().sessoes).toHaveLength(1)
+    expect(naConta().sessoes).toHaveLength(1)
+  })
+
+  it('levar o que foi feito sem conta, antes de saber que a conta recomeçou: também não se perde', async () => {
+    noServidor['token-da-ana'] = new ContaDeMentira()
+    noServidor['token-da-ana'].apagar()
+    useEnvioStore()
+    treinar()
+    aoBuscar = semInternet
+    await entrar()
+    useProgressoStore().levarParaConta(CTX)
+    await flushPromises()
+    aoBuscar = () => new Response()
+    await vi.advanceTimersByTimeAsync(ESPERAS_MS[1])
+    expect(naConta().sessoes).toHaveLength(1)
+  })
+
+  it.each([1, 2, 3, 4, 5, 6])(
+    'dois computadores na bagunça, e um apaga no meio: no fim, iguais, e nada de antes (sorteio %i)',
+    async (semente) => {
+      const sorteio = comSemente(semente)
+      const sorteado = (ate: number) => Math.floor(sorteio() * ate)
+      useEnvioStore()
+      await entrar()
+      await irPara('trabalho')
+      await entrar()
+      const antesDeApagar = new Set<string>()
+      for (let passo = 0; passo < 24; passo++) {
+        if (passo === 12) {
+          aoGuardar = () => new Response(null, { status: 204 })
+          for (const lado of Object.values(computadores).concat([Object.entries(localStorage)])) {
+            for (const [chave, valor] of lado) {
+              if (!chave.endsWith('conta-7')) continue
+              for (const { codigo } of JSON.parse(valor).sessoes) antesDeApagar.add(codigo)
+            }
+          }
+          await useEnvioStore().apagarTudo()
+          continue
+        }
+        const temInternet = sorteado(2) === 0
+        aoGuardar = () => (temInternet ? new Response(null, { status: 204 }) : semInternet())
+        aoBuscar = () => (temInternet ? new Response() : semInternet())
+        if (sorteado(2) === 0) await irPara(noColo === 'casa' ? 'trabalho' : 'casa')
+        praticar(sorteado(2) ? 'treino' : 'teste', 1 + sorteado(5))
+        await flushPromises()
+      }
+      aoGuardar = () => new Response(null, { status: 204 })
+      aoBuscar = () => new Response()
+      await irPara('casa')
+      await irPara('trabalho')
+      const doTrabalho = retrato()
+      await irPara('casa')
+      expect(retrato()).toEqual(doTrabalho)
+      expect(antesDeApagar.size).toBeGreaterThan(3)
+      const codigosDeAgora = doTrabalho.sessoes.map(({ codigo }) => codigo)
+      expect(
+        naConta()
+          .sessoes.map(({ codigo }) => codigo)
+          .sort(),
+      ).toEqual(codigosDeAgora.sort())
+      expect(codigosDeAgora.filter((codigo) => antesDeApagar.has(codigo))).toEqual([])
+    },
+  )
 })

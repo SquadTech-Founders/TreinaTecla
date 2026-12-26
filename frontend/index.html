@@ -12,6 +12,9 @@
       // store src/stores/tema.ts. Sem nada salvo, vale o escuro do CSS.
       try {
         var temaSalvo = localStorage.getItem('treinatecla.tema')
+        if (temaSalvo === 'sistema') {
+          temaSalvo = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro'
+        }
         if (temaSalvo === 'escuro' || temaSalvo === 'claro') {
           document.documentElement.dataset.tema = temaSalvo
         }

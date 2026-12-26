@@ -32,4 +32,18 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
 	@Query("UPDATE Usuario u SET u.senhaHash = :senhaHash WHERE u.id = :id")
 	int trocarSenha(@Param("id") Long id, @Param("senhaHash") String senhaHash);
 
+	/**
+	 * Muda a senha só se ela ainda for a que a pessoa acabou de provar que sabe.
+	 * Devolve 0 se alguém trocou nesse meio-tempo, por exemplo pelo link do e-mail.
+	 */
+	@Modifying
+	@Transactional
+	@Query("UPDATE Usuario u SET u.senhaHash = :nova WHERE u.id = :id AND u.senhaHash = :atual")
+	int trocarSenhaSeForEsta(@Param("id") Long id, @Param("atual") String hashAtual, @Param("nova") String hashNovo);
+
+	@Modifying
+	@Transactional
+	@Query("UPDATE Usuario u SET u.nome = :nome WHERE u.id = :id")
+	int trocarNome(@Param("id") Long id, @Param("nome") String nome);
+
 }

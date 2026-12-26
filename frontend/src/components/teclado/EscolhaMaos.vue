@@ -1,15 +1,9 @@
 <script setup lang="ts">
 // Onde mostrar as mãos: do lado da dica, em cima ou embaixo do teclado. Quem escolhe é
-// o aluno. Fica na tela de treino até existir a de Configurações.
-import { useMaosStore, type PosicaoMaos } from '@/stores/maos'
+// o aluno, aqui no treino ou nas Configurações.
+import { OPCOES_MAOS, useMaosStore } from '@/stores/maos'
 
 const maos = useMaosStore()
-
-const OPCOES: readonly { posicao: PosicaoMaos; texto: string }[] = [
-  { posicao: 'lado', texto: 'do lado' },
-  { posicao: 'cima', texto: 'em cima' },
-  { posicao: 'baixo', texto: 'embaixo' },
-]
 </script>
 
 <template>
@@ -17,11 +11,11 @@ const OPCOES: readonly { posicao: PosicaoMaos; texto: string }[] = [
   <div class="escolha" role="group" aria-label="Onde mostrar as mãos" @mousedown.prevent>
     <span aria-hidden="true">Mãos:</span>
     <button
-      v-for="{ posicao, texto } in OPCOES"
-      :key="posicao"
+      v-for="{ valor, texto } in OPCOES_MAOS"
+      :key="valor"
       type="button"
-      :aria-pressed="maos.posicao === posicao"
-      @click="maos.escolher(posicao)"
+      :aria-pressed="maos.posicao === valor"
+      @click="maos.escolher(valor)"
     >
       {{ texto }}
     </button>

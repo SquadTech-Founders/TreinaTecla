@@ -27,6 +27,7 @@ export function progressoDaConta(api: ProgressoDaApi, etapas: readonly Etapa[]):
     mudancas: 1,
     enviadas: 1,
     recusou: 0,
+    recomecos: api.recomecos,
   }
   const leitura = lerProgresso(JSON.stringify(progresso))
   if (leitura.tipo !== 'ok') throw new Error('A conta mandou um progresso que este app não entende')

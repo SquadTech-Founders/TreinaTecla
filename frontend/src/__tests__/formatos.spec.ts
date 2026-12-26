@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatarPpm,
   formatarPrazo,
+  inicialDoNome,
   listarTeclas,
   formatarPrecisao,
   formatarPrecisaoExata,
@@ -60,4 +61,12 @@ it('lista de teclas em português', () => {
   expect(listarTeclas(['f'])).toBe('F')
   expect(listarTeclas(['a', 'ç'])).toBe('A e Ç')
   expect(listarTeclas(['f', 'g', 'h', ' '])).toBe('F, G, H e espaço')
+})
+
+describe('inicialDoNome', () => {
+  it('a primeira letra, maiúscula, com acento e com emoji inteiro', () => {
+    expect(inicialDoNome('ana')).toBe('A')
+    expect(inicialDoNome('érica')).toBe('É')
+    expect(inicialDoNome('\u{1F98A} raposa')).toBe('\u{1F98A}')
+  })
 })

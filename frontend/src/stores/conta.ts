@@ -136,6 +136,23 @@ export const useContaStore = defineStore('conta', () => {
     entrou(await api.trocarSenha(pedido))
   }
 
+  async function mudarNome(nome: string) {
+    const { id } = quemEstaLogado()
+    const comNomeNovo = await comToken(id, (token) => api.mudarNome(token, nome))
+    // Pode ter saído, ou entrado em outra conta, enquanto o pedido viajava
+    if (usuario.value?.id === id) usuario.value = comNomeNovo
+  }
+
+  /** Os outros computadores saem da conta. Este continua, com um login novo. */
+  async function mudarSenha(pedido: api.PedidoMudarSenha) {
+    entrou(await comToken(quemEstaLogado().id, (token) => api.mudarSenha(token, pedido)))
+  }
+
+  function quemEstaLogado(): api.Usuario {
+    if (!usuario.value) throw new TokenVencido()
+    return usuario.value
+  }
+
   /**
    * Só diz que saiu depois que o servidor confirmou. Sem internet, o cookie continuaria
    * valendo, e fingir que saiu seria perigoso num computador compartilhado.
@@ -164,6 +181,8 @@ export const useContaStore = defineStore('conta', () => {
     entrar,
     concluirCadastro,
     trocarSenha,
+    mudarNome,
+    mudarSenha,
     sair,
     comToken,
   }

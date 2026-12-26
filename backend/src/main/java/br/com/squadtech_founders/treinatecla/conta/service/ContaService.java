@@ -27,4 +27,10 @@ public class ContaService {
 						"Entra na sua conta pra continuar."));
 	}
 
+	/** Muda como o app chama a pessoa, e devolve a conta já com o nome novo. */
+	public UsuarioDto mudarNome(long id, String nome) {
+		usuarios.trocarNome(id, nome);
+		return buscar(id);
+	}
+
 }

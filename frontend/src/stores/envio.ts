@@ -6,7 +6,11 @@
 //   manda    ao terminar cada sessão, ao entrar na conta e ao abrir o app
 //   busca    ao entrar na conta, ao abrir o app e ao voltar para esta janela
 //
-// Sempre manda primeiro: se a busca der problema, o treino já está guardado.
+// Manda primeiro: se a busca der problema, o treino já está guardado. A exceção é a primeira
+// conversa deste navegador com a conta: ele precisa saber em qual recomeço ela está.
+//
+// Apagar o progresso (H34) é por aqui também: primeiro na conta, e só depois neste navegador. Sem
+// resposta do servidor, nada é apagado.
 //
 // Mandar duas vezes não tem problema (POST /api/progresso não duplica). Por isso, na dúvida se o
 // pedido chegou, manda outra vez, e duas abas abertas não precisam combinar quem manda. Buscar
@@ -15,7 +19,12 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { listarEtapas } from '@/api/etapas'
-import { buscarProgresso, enviarProgresso } from '@/api/progresso'
+import {
+  apagarProgresso,
+  buscarProgresso,
+  enviarProgresso,
+  ProgressoApagado,
+} from '@/api/progresso'
 import { CONFIG_PADRAO } from '@/motor'
 import { progressoDaConta } from '@/progresso/chegada'
 import { useContaStore } from './conta'
@@ -26,6 +35,12 @@ export const ESPERAS_MS = [5_000, 30_000, 120_000, 300_000] as const
 
 /** Quem troca de janela toda hora não busca toda hora: só depois deste tempo [H]. */
 export const INTERVALO_BUSCA_MS = 30_000
+
+/**
+ * Quantas buscas cabem numa conversa. O normal é uma, ou duas se alguém apagou o progresso no meio.
+ * Passou disso, alguma coisa está errada no servidor: para, e tenta de novo com calma.
+ */
+const MAXIMO_DE_BUSCAS = 5
 
 /**
  *   'sem-conta'     convidado: o progresso é só deste navegador
@@ -64,11 +79,13 @@ export const useEnvioStore = defineStore('envio', () => {
 
   /**
    * Computador novo: não há nada aqui, e a resposta da conta ainda não veio. A Jornada espera, para
-   * não mostrar o Módulo 1 a quem já está no 4.
+   * não mostrar o Módulo 1 a quem já está no 4. Quem apagou o progresso também não tem nada aqui,
+   * mas já sabe disso: não espera.
    */
   const esperandoConta = computed(
     () =>
       progresso.vazio &&
+      progresso.recomecos === null &&
       seguiuSemEsperar.value !== progresso.dono &&
       buscou.value !== progresso.dono &&
       (situacao.value === 'buscando' || situacao.value === 'sem-servidor'),
@@ -105,10 +122,15 @@ export const useEnvioStore = defineStore('envio', () => {
   /** Buscar pode fechar um módulo, e outra pessoa pode ter entrado no meio: confere de novo. */
   async function mandarEBuscar() {
     await esvaziar()
-    while (progresso.dono !== null && (buscarDeNovo || buscou.value !== progresso.dono)) {
+    for (let vez = 1; progresso.dono !== null && faltaBuscar(); vez++) {
+      if (vez > MAXIMO_DE_BUSCAS) throw new Error('A conta e este navegador não se acertam')
       await buscar(progresso.dono)
       await esvaziar()
     }
+  }
+
+  function faltaBuscar() {
+    return buscarDeNovo || buscou.value !== progresso.dono || progresso.recomecos === null
   }
 
   /** Lote por lote, até a conta ter tudo. O que mudar no meio entra no próximo lote. */
@@ -117,17 +139,26 @@ export const useEnvioStore = defineStore('envio', () => {
       const deQuem = progresso.dono
       const envio = progresso.montarEnvio()
       if (deQuem === null || !envio) return
-      await conta.comToken(deQuem, (token) => enviarProgresso(token, envio.corpo))
+      try {
+        await conta.comToken(deQuem, (token) => enviarProgresso(token, envio.corpo))
+      } catch (erro) {
+        if (!(erro instanceof ProgressoApagado)) throw erro
+        buscarDeNovo = true // apagaram em outro computador: a busca traz o que vale agora
+        return
+      }
       if (!progresso.marcarEnviado(deQuem, envio.ate)) return
     }
   }
 
   async function buscar(deQuem: number) {
+    const recomeco = progresso.recomecos
     // Os módulos dizem a ordem do curso: é com eles que se sabe em qual a pessoa está
     const [daApi, etapas] = await Promise.all([
       conta.comToken(deQuem, buscarProgresso),
       listarEtapas(),
     ])
+    // Apagaram enquanto o pedido viajava: esta resposta pode ser de antes. Pergunta de novo
+    if (progresso.dono === deQuem && progresso.recomecos !== recomeco) return
     const ctx = { etapas, config: CONFIG_PADRAO }
     const treinos = progresso.receber(ctx, deQuem, progressoDaConta(daApi, etapas))
     if (treinos === null) return
@@ -135,6 +166,18 @@ export const useEnvioStore = defineStore('envio', () => {
     buscou.value = deQuem
     buscarDeNovo = false
     ultimaBusca = Date.now()
+  }
+
+  /**
+   * Apaga todo o progresso de quem está com ele aberto. Com conta, apaga nela primeiro: se o
+   * servidor não responder, lança o erro e nada muda aqui. false = outra pessoa entrou no meio, ou o
+   * app precisa ser recarregado.
+   */
+  async function apagarTudo(): Promise<boolean> {
+    const deQuem = progresso.dono
+    const numero = deQuem === null ? null : await conta.comToken(deQuem, apagarProgresso)
+    chegaram.value = 0
+    return progresso.recomecar(deQuem, numero)
   }
 
   function seguirSemEsperar() {
@@ -152,8 +195,8 @@ export const useEnvioStore = defineStore('envio', () => {
     () => {
       if (!conta.usuario) buscou.value = null // quem entrar de novo busca de novo
       // Sem resposta ao abrir: insiste até saber quem está logado, mesmo sem nada para mandar
-      const faltaBuscar = buscou.value !== progresso.dono
-      if (progresso.faltaEnviar || faltaBuscar || conta.semResposta) void atualizar()
+      const nuncaBuscou = buscou.value !== progresso.dono
+      if (progresso.faltaEnviar || nuncaBuscou || conta.semResposta) void atualizar()
     },
     { immediate: true },
   )
@@ -177,5 +220,13 @@ export const useEnvioStore = defineStore('envio', () => {
     clearTimeout(espera)
   })
 
-  return { situacao, chegaram, viuOsQueChegaram, esperandoConta, seguirSemEsperar, atualizar }
+  return {
+    situacao,
+    chegaram,
+    viuOsQueChegaram,
+    esperandoConta,
+    seguirSemEsperar,
+    apagarTudo,
+    atualizar,
+  }
 })
