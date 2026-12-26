@@ -1,11 +1,17 @@
 <script setup lang="ts">
-// Desenho do teclado ABNT2. É só um desenho: não recebe clique nem captura nada.
+// Desenho do teclado ABNT2. Não captura nada do teclado de verdade.
 //
 //   neutro (padrão)  todas as teclas iguais, com uma em destaque (checagem do teclado)
 //   cores            cada tecla na cor do dedo que aperta ela
 //   maos             os dez dedos por cima das teclas, cada um na sua casa
+//   estados          mapa de calor: cada tecla na cor do quanto o aluno domina ela, com o símbolo no
+//                    canto. É o único que recebe clique, e só como atalho: quem usa precisa ter
+//                    também botões de verdade, porque para o leitor de tela isto é uma imagem
 import { computed } from 'vue'
 
+import SimboloEstado from '@/components/mapa/SimboloEstado.vue'
+import { COR_DO_ESTADO } from '@/curso/mapa'
+import type { EstadoTecla } from '@/motor'
 import { codigoDoCaractere, LINHAS_ABNT2 } from '@/teclado/abnt2'
 import { COR_DO_DEDO, dedoDaTecla, TECLAS_DA_CASA } from '@/teclado/dedos'
 
@@ -22,13 +28,29 @@ const props = defineProps<{
   maos?: boolean
   /** Teclas um pouco mais baixas. */
   compacto?: boolean
+  /** As teclas do mapa de calor: { a: 'estavel' }. As outras ficam apagadas. */
+  estados?: Readonly<Record<string, EstadoTecla>>
 }>()
+/** Clicou numa tecla do mapa de calor ('a'). */
+const emit = defineEmits<{ escolheu: [tecla: string] }>()
 
 /** O F e o J têm um risquinho para achar a posição das mãos sem olhar. */
 const COM_RISQUINHO = new Set(['KeyF', 'KeyJ'])
 
 const codigosLiberados = computed(
   () => props.liberadas && new Set(props.liberadas.map(codigoDoCaractere)),
+)
+
+/** As teclas do mapa de calor pelo event.code. */
+const doMapa = computed(
+  () =>
+    props.estados &&
+    new Map(
+      Object.entries(props.estados).map(([tecla, estado]) => [
+        codigoDoCaractere(tecla),
+        { tecla, estado },
+      ]),
+    ),
 )
 
 /**
@@ -51,12 +73,19 @@ const linhas = computed(() =>
   LINHAS_ABNT2.map((linha, i) =>
     linha.map((tecla) => {
       const dono = props.cores ? dedoDaTecla(tecla.codigo) : null
+      const noMapa = doMapa.value?.get(tecla.codigo)
+      const cor = noMapa ? COR_DO_ESTADO[noMapa.estado] : dono ? COR_DO_DEDO[dono.dedo] : undefined
       return {
         ...tecla,
-        estilo: { flexGrow: tecla.largura, color: dono ? COR_DO_DEDO[dono.dedo] : undefined },
+        noMapa,
+        estilo: { flexGrow: tecla.largura, color: cor },
         classes: {
-          colorida: dono !== null,
-          apagada: dono !== null && codigosLiberados.value?.has(tecla.codigo) === false,
+          colorida: cor !== undefined,
+          apagada:
+            (doMapa.value && !noMapa) ||
+            (dono !== null && codigosLiberados.value?.has(tecla.codigo) === false),
+          clicavel: noMapa !== undefined,
+          extra: !/^(Key|Semicolon|Space)/.test(tecla.codigo),
           destaque: tecla.codigo === props.destaque,
           miuda: tecla.rotulo.length > 1,
         },
@@ -78,14 +107,20 @@ const linhas = computed(() =>
 </script>
 
 <template>
-  <div class="teclado" :class="{ compacto, 'com-maos': maos }" role="img" :aria-label="descricao">
+  <div
+    class="teclado"
+    :class="{ compacto, 'com-maos': maos, 'com-estados': estados }"
+    role="img"
+    :aria-label="descricao"
+  >
     <div v-for="(linha, i) in linhas" :key="i" class="linha">
       <span
-        v-for="{ codigo, rotulo, estilo, classes, dedo } in linha"
+        v-for="{ codigo, rotulo, estilo, classes, dedo, noMapa } in linha"
         :key="codigo"
         class="tecla"
         :class="classes"
         :style="estilo"
+        @click="noMapa && emit('escolheu', noMapa.tecla)"
       >
         <span v-if="dedo" class="dedo" :class="dedo.classes" :style="dedo.estilo"></span>
         <template v-if="maos && codigo === 'Space'">
@@ -93,6 +128,7 @@ const linhas = computed(() =>
           <span class="dedo polegar direita" :class="{ aceso: codigo === destaque }"></span>
         </template>
         <span class="rotulo" :class="{ risquinho: COM_RISQUINHO.has(codigo) }">{{ rotulo }}</span>
+        <SimboloEstado v-if="noMapa" class="simbolo" :estado="noMapa.estado" />
       </span>
     </div>
   </div>
@@ -190,6 +226,59 @@ const linhas = computed(() =>
 /* Fora das cores, a tecla em destaque ganha a cor do texto */
 .destaque:not(.colorida) {
   color: var(--texto);
+}
+
+/* --- Mapa de calor ---------------------------------------------------------- */
+
+.clicavel {
+  cursor: pointer;
+}
+
+.clicavel:hover {
+  background: color-mix(in srgb, currentColor calc(var(--tecla-fundo) * 2), transparent);
+}
+
+.simbolo {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+}
+
+/* No celular, as 15 colunas não cabem: ficam só as letras e o espaço, que é o que o mapa mostra */
+@media (max-width: 640px) {
+  .com-estados,
+  .com-estados .linha {
+    gap: 4px;
+  }
+
+  .com-estados .extra {
+    display: none;
+  }
+
+  .com-estados .linha:first-child {
+    display: none; /* a dos números */
+  }
+
+  .com-estados .linha:nth-child(4) {
+    padding: 0 12%; /* só sete letras: sem isto, elas ficariam mais largas que as outras */
+  }
+
+  .com-estados .linha:last-child {
+    padding: 0 20%;
+  }
+
+  .com-estados .simbolo {
+    top: 2px;
+    right: 2px;
+    width: 8px;
+    height: 8px;
+  }
+
+  .com-estados .rotulo {
+    padding-top: 6px;
+  }
 }
 
 /* --- Os dedos por cima ---------------------------------------------------- */

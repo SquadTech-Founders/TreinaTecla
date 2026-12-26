@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { classificarTecla, mapaDeCalor } from '../dominio'
+import { classificarTecla, mapaDeCalor, ritmoDaTecla, transicoesMaisLentas } from '../dominio'
 import { criarEstado } from '../estado'
 import type { EstadoAluno, MetricaUnidade } from '../tipos'
 import { CTX, treinada } from './dados'
@@ -73,5 +73,46 @@ describe('mapaDeCalor', () => {
       l: 'aquisicao',
       ç: 'aquisicao',
     })
+  })
+
+  it('com o índice, vai só até aquele módulo; antes do primeiro, nenhuma', () => {
+    const estado = { ...comF({}), etapaAtual: 1 }
+    expect(Object.keys(mapaDeCalor(CTX, estado, 0))).toEqual([...'asdf '])
+    expect(mapaDeCalor(CTX, estado, -1)).toEqual({})
+  })
+})
+
+describe('ritmoDaTecla', () => {
+  it('quantas vezes o tempo da mediana; null sem tempo medido', () => {
+    expect(ritmoDaTecla(comF({ tempoMs: 320 }), 'f')).toBe(1.6)
+    expect(ritmoDaTecla(comF({ tempoMs: null }), 'f')).toBeNull()
+    expect(ritmoDaTecla(criarEstado(), 'f')).toBeNull()
+  })
+})
+
+describe('transicoesMaisLentas', () => {
+  it('as três piores, da mais lenta para a menos lenta', () => {
+    const estado = criarEstado()
+    estado.unidades = {
+      f: treinada({ tempoMs: 900 }), // tecla sozinha não é transição
+      sa: treinada({ tempoMs: 300 }),
+      lk: treinada({ tempoMs: 510 }),
+      çl: treinada({ tempoMs: 440 }),
+      kj: treinada({ tempoMs: 470 }),
+      'a ': treinada({ tempoMs: 999 }), // com o espaço, não vale
+      ds: treinada({ tempoMs: 999, tentativas: CTX.config.MIN_TENTATIVAS_BIGRAMA - 1 }),
+      fd: treinada({ tempoMs: null }),
+    }
+    expect(transicoesMaisLentas(CTX, estado)).toEqual([
+      { transicao: 'lk', tempoMs: 510 },
+      { transicao: 'kj', tempoMs: 470 },
+      { transicao: 'çl', tempoMs: 440 },
+    ])
+  })
+
+  it('no limite de tentativas já entra', () => {
+    const estado = criarEstado()
+    estado.unidades.ds = treinada({ tentativas: CTX.config.MIN_TENTATIVAS_BIGRAMA })
+    expect(transicoesMaisLentas(CTX, estado)).toHaveLength(1)
   })
 })

@@ -75,8 +75,11 @@ export type SituacaoProgresso = 'ok' | 'bloqueado' | 'versao-nova'
 export type PassoDeVolta = 'treino' | 'recuperacao'
 
 export interface OpcoesSalvarSessao {
-  /** A recuperação é um treino para o motor: mexe nas médias e nunca aprova. */
-  tipo: TipoSessao | 'recuperacao'
+  /**
+   * A recuperação e o foco (o treino de uma tecla só) são treinos para o motor: mexem nas médias e
+   * nunca aprovam.
+   */
+  tipo: TipoSessao | 'recuperacao' | 'foco'
   /** O nível de ajuda em que a sessão foi feita. */
   nivelAjuda: NivelAjuda
   /** Pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
@@ -510,7 +513,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     sessoes.value = [
       ...sessoes.value,
       resumirSessao(
-        { ...registro.resultado, tipo: pedido === 'recuperacao' ? pedido : tipo },
+        { ...registro.resultado, tipo: pedido === 'teste' ? tipo : pedido },
         { fim, dia, nivelAjuda, usouAjuda, mudanca: mudancas.value },
       ),
     ]
@@ -589,9 +592,13 @@ export const useProgressoStore = defineStore('progresso', () => {
    *
    * O caminho nunca fica maior do que a tela do resultado prometeu: só há recuperação se já havia
    * tecla fraca no fim do teste. E a rodada que resolve todas libera o teste de vez.
+   *
+   * O treino de uma tecla só, do mapa de calor, é um extra: não conta como passo (DEC-294).
    */
   function caminhoDeVolta(ctx: ContextoMotor, indice: number): PassoDeVolta[] {
-    const doModulo = sessoes.value.filter((s) => s.etapaId === ctx.etapas[indice]?.id)
+    const doModulo = sessoes.value.filter(
+      (s) => s.etapaId === ctx.etapas[indice]?.id && s.tipo !== 'foco',
+    )
     const teste = doModulo.map((s) => s.tipo).lastIndexOf('teste')
     const desdeOTeste = doModulo.slice(teste)
     if (teste === -1 || desdeOTeste[0]?.qualificou) return []
@@ -607,11 +614,13 @@ export const useProgressoStore = defineStore('progresso', () => {
 
   /**
    * A última revisão do módulo não passou, e ainda não teve treino nem recuperação depois dela:
-   * primeiro treina, depois tenta de novo.
+   * primeiro treina, depois tenta de novo. O treino de uma tecla só também não conta aqui.
    */
   function precisaTreinarParaRevisar(etapaId: string): boolean {
     if (!aluno.value.etapas[etapaId]?.revisao?.falhas) return false
-    const contam = sessoes.value.filter((s) => s.etapaId === etapaId && !s.usouAjuda)
+    const contam = sessoes.value.filter(
+      (s) => s.etapaId === etapaId && !s.usouAjuda && s.tipo !== 'foco',
+    )
     return contam[contam.length - 1]?.tipo === 'revisao'
   }
 

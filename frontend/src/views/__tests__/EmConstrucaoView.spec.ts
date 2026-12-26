@@ -5,8 +5,8 @@ import EmConstrucaoView from '../EmConstrucaoView.vue'
 
 describe('EmConstrucaoView', () => {
   it('mostra o nome da tela e avisa que ela está em obra', async () => {
-    const { wrapper } = await montarNaRota(EmConstrucaoView, '/mapa-de-calor')
-    expect(wrapper.get('h1').text()).toBe('Mapa de calor')
+    const { wrapper } = await montarNaRota(EmConstrucaoView, '/jogos')
+    expect(wrapper.get('h1').text()).toBe('Jogos')
     expect(wrapper.text()).toContain('Essa tela ainda tá em obra')
   })
 

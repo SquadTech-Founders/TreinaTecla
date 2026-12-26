@@ -4,6 +4,7 @@ import { CONFIG_PADRAO } from '../config'
 import { criarEstado, teclasAte } from '../estado'
 import {
   gerarExercicio,
+  gerarFoco,
   gerarPalavras,
   gerarPratica,
   gerarRecuperacao,
@@ -548,5 +549,41 @@ describe('gerarRecuperacao (H16)', () => {
     for (const semente of SORTEIOS) {
       expect(gerar(4, ['k', 'ç'], semente).texto.length).toBeLessThanOrEqual(175)
     }
+  })
+})
+
+describe('gerarFoco (o treino de uma tecla só, H21)', () => {
+  it('só exercício, com a tecla em todos os itens, sem repetir em seguida (RN01, RN12)', () => {
+    for (const indice of MODULOS) {
+      const teclas = teclasAte(CTX, indice)
+      for (const alvo of teclas.filter((tecla) => tecla !== ' ')) {
+        for (let semente = 1; semente <= 20; semente++) {
+          const { itens, texto } = gerarFoco(CTX, { alvo, teclas, rng: comSemente(semente) })
+          for (const letra of texto) expect(teclas).toContain(letra)
+          for (const item of itens) {
+            expect(item.tipo).toBe('motor')
+            expect(item.texto).toContain(alvo)
+            expect(item.texto).not.toMatch(/(.)\1/u)
+            expect(item.texto.length).toBeGreaterThanOrEqual(CONFIG_PADRAO.TAMANHO_MOTOR_MIN)
+          }
+          expect(itens.some((item, i) => item.texto === itens[i - 1]?.texto)).toBe(false)
+          expect(texto).toBe(itens.map((item) => item.texto).join(' '))
+          const vezes = texto.split(alvo).length - 1
+          expect(vezes).toBeGreaterThanOrEqual(CONFIG_PADRAO.FOCO_VEZES)
+          // Uns 2 minutos para quem está começando (10 PPM = 50 caracteres por minuto)
+          expect(texto.length).toBeLessThanOrEqual(110)
+        }
+      }
+    }
+  })
+
+  it('quem acerta tudo leva a tecla de 90% para a meta', () => {
+    const estado = estadoTreinado(4)
+    estado.unidades.k = treinada({ precisao: 0.9 })
+    const { texto } = gerarFoco(CTX, { alvo: 'k', teclas: teclasAte(CTX, 4), rng: comSemente(1) })
+    const { estado: depois } = registrarSessao(CTX, estado, digitar(texto), '2026-12-26', {
+      tipo: 'treino',
+    })
+    expect(depois.unidades.k!.precisao).toBeGreaterThanOrEqual(CONFIG_PADRAO.PRECISAO_POR_TECLA)
   })
 })

@@ -159,6 +159,11 @@ describe('JornadaView: o próximo passo (H12a)', () => {
     ])
     const trabalho = wrapper.findAll('.trabalho li').map((li) => li.text().replace(/\s+/g, ' '))
     expect(trabalho).toEqual(['S 88% · ainda aprendendo', 'D 93% · quase lá'])
+    const mapa = wrapper.get('.trabalho a')
+    expect([mapa.text(), mapa.attributes('href')]).toEqual([
+      'Ver o mapa de calor',
+      '/mapa-de-calor',
+    ])
     expect(wrapper.get('.titulo').text()).toContain('Hoje o foco é: S.')
   })
 

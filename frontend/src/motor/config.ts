@@ -113,6 +113,15 @@ export const CONFIG_PADRAO = {
   /** O teclado volta nas partes de exercício e sai nas palavras, porque depois vem o teste. */
   AJUDA_NA_RECUPERACAO: { exercicio: 1 as NivelAjuda, palavras: 3 as NivelAjuda },
 
+  // --- Mapa de calor e treino de uma tecla só (H21) -------------------------
+  /**
+   * Quantas vezes, no mínimo, a tecla escolhida aparece na rodada só dela. Com 30, quem acerta
+   * todas leva a tecla de 90% para 96%.
+   */
+  FOCO_VEZES: 30,
+  /** Quantas transições lentas o mapa mostra. */
+  QTD_TRANSICOES_MAPA: 3,
+
   // --- Aula do módulo (blocos curtos: doc 01, seção 7) ----------------------
   /** Na prática de uma dupla de teclas novas, quantas vezes cada tecla aparece. */
   AULA_VEZES_AQUISICAO: 12,
