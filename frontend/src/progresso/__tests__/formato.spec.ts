@@ -259,7 +259,16 @@ describe('lerProgresso', () => {
     expect(ler(0)).toMatchObject({ tipo: 'ok', progresso: { recomecos: null } })
   })
 
-  it.each(['revisao', 'recuperacao'] as const)('lê a sessão do tipo %s', (tipo) => {
+  it('versão 7 (H34): vira a 8 sem mudar nada', () => {
+    const daV7 = { ...BASE, versao: 7, sessoes: [sessao()] }
+    expect(lerProgresso(JSON.stringify(daV7))).toEqual({
+      tipo: 'ok',
+      convertido: true,
+      progresso: { ...BASE, sessoes: [sessao()] },
+    })
+  })
+
+  it.each(['revisao', 'recuperacao', 'foco'] as const)('lê a sessão do tipo %s', (tipo) => {
     const progresso = { ...BASE, sessoes: [sessao({ tipo, teclaFraca: true })] }
     expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
   })

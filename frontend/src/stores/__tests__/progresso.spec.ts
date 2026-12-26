@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPinia, setActivePinia } from 'pinia'
 import {
+  comRevisao,
   progressoSalvo,
   REPROVADO_COM_FRACA,
   salvarProgresso,
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
-import { criarEstado, type EstadoAluno } from '@/motor'
+import { criarEstado, diaDoAluno, type EstadoAluno } from '@/motor'
 import { CTX, digitar, estadoTreinado, treinada } from '@/motor/__tests__/dados'
 import {
   chaveDaGaveta,
@@ -387,7 +388,7 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
   }
   const digitarNo = (
     progresso: ReturnType<typeof useProgressoStore>,
-    tipo: 'treino' | 'teste' | 'recuperacao',
+    tipo: 'treino' | 'teste' | 'recuperacao' | 'foco',
     texto: string,
   ) => progresso.salvarSessao(CTX, digitar(texto), { tipo, nivelAjuda: 1, indice: 0 })
   /** Um treino sem S: a média dele não sai do lugar. */
@@ -470,6 +471,36 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     expect(progresso.aluno.unidades.s!.precisao).toBeGreaterThan(0.95)
     expect(progresso.aluno.etapas.asdf?.sessoesQualificadas ?? []).toEqual([])
     expect(progressoSalvo()?.sessoes[0]).toMatchObject({ tipo: 'recuperacao', etapaId: 'asdf' })
+  })
+
+  it('o treino de uma tecla só (H21) mexe na média, mas não conta no caminho nem na rodada', () => {
+    const progresso = comSFraco()
+    digitarNo(progresso, 'teste', SEM_S)
+    const antes = progresso.aluno.unidades.f!.tentativas
+    digitarNo(progresso, 'foco', SEM_S)
+    expect(progresso.aluno.unidades.f!.tentativas).toBeGreaterThan(antes)
+    expect(progressoSalvo()?.sessoes[1]).toMatchObject({ tipo: 'foco', etapaId: 'asdf' })
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+    expect(progresso.treinosNoDia('asdf', diaDoAluno(CTX))).toBe(0)
+  })
+
+  it('o foco não tira a recuperação do caminho, mesmo se terminou sem tecla fraca', () => {
+    const progresso = comSFraco([
+      REPROVADO_COM_FRACA,
+      { ...REPROVADO_COM_FRACA, tipo: 'foco', teclaFraca: false },
+    ])
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+  })
+
+  it('o foco também não libera a revisão que não passou', () => {
+    const { aluno, aulas } = comRevisao({ nivel: 1, proxima: '2026-12-20', falhas: 1 })
+    const revisao: SessaoSalva = { ...TESTE_REPROVADO, tipo: 'revisao', etapaId: 'linha_central' }
+    const precisa = (...tipos: SessaoSalva['tipo'][]) => {
+      salvarProgresso({ aluno, aulas, sessoes: tipos.map((tipo) => ({ ...revisao, tipo })) })
+      return abrirDeNovo().precisaTreinarParaRevisar('linha_central')
+    }
+    expect(precisa('revisao', 'foco')).toBe(true)
+    expect(precisa('revisao', 'foco', 'treino')).toBe(false)
   })
 })
 

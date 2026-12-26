@@ -90,3 +90,35 @@ describe('mãos em cima do teclado', () => {
     expect(casas(wrapper)).toBe('ASDFJKLÇ')
   })
 })
+
+describe('mapa de calor', () => {
+  const estados = { a: 'aquisicao', ç: 'consolidada', ' ': 'estavel' } as const
+
+  it('cada tecla na cor e com o símbolo do estado dela; as outras ficam apagadas', () => {
+    const { tecla, com } = montarTeclado({ estados })
+    expect(com('colorida')).toEqual(['A', 'Ç', 'espaço'])
+    expect(com('clicavel')).toEqual(['A', 'Ç', 'espaço'])
+    expect(tecla('A').attributes('style')).toContain('--erro')
+    expect(tecla('Ç').attributes('style')).toContain('--sucesso')
+    expect(tecla('Ç').get('svg').attributes('data-estado')).toBe('consolidada')
+    expect(tecla('S').classes()).toContain('apagada')
+    expect(tecla('Enter').classes()).toContain('apagada')
+    expect(tecla('S').find('svg').exists()).toBe(false)
+  })
+
+  it('clicar avisa qual foi; tecla apagada não responde', async () => {
+    const { wrapper, tecla } = montarTeclado({ estados })
+    await tecla('S').trigger('click')
+    await tecla('Ç').trigger('click')
+    await tecla('espaço').trigger('click')
+    expect(wrapper.emitted('escolheu')).toEqual([['ç'], [' ']])
+  })
+
+  it('fora do mapa, nada disso aparece', async () => {
+    const { wrapper, tecla, com } = montarTeclado({ cores: true })
+    await tecla('A').trigger('click')
+    expect(wrapper.emitted('escolheu')).toBeUndefined()
+    expect(com('clicavel')).toEqual([])
+    expect(wrapper.find('.com-estados, .simbolo').exists()).toBe(false)
+  })
+})

@@ -127,6 +127,13 @@ export interface EstadoAluno {
 export type EstadoTecla =
   'aquisicao' | 'desenvolvimento' | 'estavel' | 'consolidada' | 'recuperacao'
 
+/** Um par de letras seguidas e quanto o aluno demora nele, em média. */
+export interface Transicao {
+  /** 'lk' = do L para o K. */
+  transicao: string
+  tempoMs: number
+}
+
 /** 1 completa · 2 parcial · 3 sob demanda · 4 mínima · 5 independência (doc 01, seção 11). */
 export type NivelAjuda = 1 | 2 | 3 | 4 | 5
 

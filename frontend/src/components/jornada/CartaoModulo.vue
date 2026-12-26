@@ -325,9 +325,12 @@ p {
   font-weight: 700;
 }
 
-.tecla.aquisicao,
-.tecla.recuperacao {
+.tecla.aquisicao {
   border-color: var(--erro);
+}
+
+.tecla.recuperacao {
+  border-color: var(--laranja);
 }
 
 .tecla.desenvolvimento {

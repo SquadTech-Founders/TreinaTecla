@@ -25,6 +25,7 @@ manutenção) e a **H16** (recuperação depois de reprovar).
 link por e-mail), a **H33b** (a conta só nasce depois de confirmar o e-mail), a **H19** (o progresso
 sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo progresso em outro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
+**M4 — Visualização:** em andamento, com a **H21** (mapa de calor e treino de uma tecla só).
 
 ---
 
@@ -61,7 +62,7 @@ TreinaTecla/
 │  │  ├─ treino/        Módulo "treino": o progresso guardado na conta
 │  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -118,10 +119,10 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `digitacao.ts` | Modo travado, tecla por tecla: cursor, erro, pausa e o evento de cada tecla |
 | `analise.ts` | Eventos de teclado de uma sessão → precisão, PPM, travadas, histórico por tecla |
 | `metricas.ts` | Média móvel de cada tecla e bigrama (a "foto atual") |
-| `dominio.ts` | Estado de cada tecla (aquisição → consolidada) e o mapa de calor |
+| `dominio.ts` | Estado de cada tecla (aquisição → consolidada), o mapa de calor e as transições mais lentas |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
-| `gerador.ts` | Prática da aula, treino adaptativo, recuperação e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
+| `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
 
@@ -347,6 +348,67 @@ teste não passou ──► rodada de treino ──► recuperação ──► t
    não aparece.
 4. Faça a recuperação. O teclado volta nas duas primeiras partes e some na terceira.
 5. No fim, aparece **Ir pro teste**, e ele abre.
+
+### Mapa de calor e treino de uma tecla (`/mapa-de-calor` e `/foco`)
+
+O teclado com cada tecla na cor do quanto o aluno domina ela. Quem decide é o motor
+(`classificarTecla`), a mesma regra que cuida do treino adaptativo:
+
+| Estado | Regra [H] | Cor | Símbolo |
+|---|---|---|---|
+| Aquisição | Menos de 75 tentativas, ou precisão abaixo de 90% | Vermelho | Círculo vazio |
+| Em desenvolvimento | Precisão abaixo de 95%, ou 1,5 vez mais lenta que as outras | Amarelo | Meio círculo |
+| Estável | Precisa e no ritmo, mas ainda sem passar nas revisões | Azul | Círculo cheio |
+| Consolidada | Estável, e passou nas revisões de 1, 3 e 7 dias | Verde | Certo |
+| Em recuperação | Era consolidada e caiu: precisão abaixo de 92%, ou ficou lenta | Laranja | Seta para baixo |
+
+- **Cor e símbolo (DEC-295):** amarelo e laranja são parecidos, e nem todo mundo vê as cores igual. O
+  símbolo diz o estado sem depender delas.
+- **Escolher uma tecla:** clicando no desenho ou nos botões embaixo dele, que também funcionam com Tab
+  e leitor de tela. A tela abre na mais fraca. O cartão mostra os números, por que ela está naquele
+  estado e o que falta.
+- **Só tecla ensinada:** as do módulo da vez entram depois da aula dele. As outras ficam apagadas.
+- **Treinar só ela (DEC-293):** uma rodada curta, só de exercício, com a tecla em todos os itens,
+  alternando com as outras ("kjk", "dkd"). Nunca ela duas vezes seguidas. Aparece pelo menos 30 vezes
+  (`FOCO_VEZES`), uns 2 minutos a 10 PPM. O espaço não tem, porque já aparece em todo treino.
+- **O teclado na tela** segue a precisão da própria tecla: completo abaixo de 85%, sem acender a
+  próxima abaixo de 92% e, daí para cima, só pedindo.
+- **É um extra (DEC-294):** mexe na média da tecla, mas não aprova módulo, não conta como a rodada de
+  treino de quem reprovou e não libera a revisão. Por isso a sessão tem um tipo próprio, `foco`.
+- **No celular,** o mapa funciona inteiro, só com as letras e o espaço no desenho. O treino leva para o
+  aviso de teclado.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/motor/dominio.ts` | `classificarTecla`, `mapaDeCalor`, `ritmoDaTecla` e `transicoesMaisLentas` |
+| `src/motor/gerador.ts` | `gerarFoco`: a rodada de uma tecla só |
+| `src/curso/mapa.ts` | O nome, a cor e a dica de cada estado, e até onde as teclas já foram ensinadas |
+| `src/components/mapa/` | O cartão da tecla e o símbolo de cada estado |
+| `src/components/teclado/TecladoVirtual.vue` | O desenho, com a opção `estados` |
+| `src/views/MapaCalorView.vue`, `FocoView.vue` | As duas telas |
+
+#### Conferir à mão (critério da H21)
+
+1. Numa **janela anônima**, use o atalho da H12b (em "O caminho do módulo") com
+   `indice = 1` e, antes de recarregar, cole também este, que deixa uma tecla em cada estado:
+
+   ```js
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   salvo.aulas.jklc = { partesFeitas: 9, concluida: true }
+   const u = salvo.aluno.unidades
+   u.a.consolidadaEm = u.s.consolidadaEm = '2026-12-20'
+   u.s.precisao = 0.91
+   u.d.precisao = 0.93
+   u.k.precisao = 0.88
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+2. Recarregue e abra o **Mapa de calor**. O A fica verde, o S laranja, o D amarelo, o F azul e o K
+   vermelho, cada um com o seu símbolo. O K já vem escolhido.
+3. Clique no D no desenho: o cartão muda. Volte para o K e clique em **Treinar só o K**.
+4. Digite a rodada: todo item tem K. No fim, a tela mostra a média antes e agora.
+5. **Voltar pro mapa de calor** abre com o K escolhido e a cor nova.
+6. Estreite a janela para uns 400 px: o desenho fica só com as letras, sem rolagem para o lado.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -648,8 +710,8 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   para recarregar a página. As versões antigas viram a atual sozinhas, sem perder nada: a 2 (H12a)
   trouxe o `aulas`, a 3 (H13), o `dedoCerto`, a 4 (H15), as falhas da revisão e a sessão do tipo
   `revisao`, a 5 (H16), a sessão do tipo `recuperacao` e o `teclaFraca` (se sobrou tecla fraca no
-  fim da sessão, sem dizer qual), a 6 (H19), o que o envio para a conta precisa, e a 7 (H34), o
-  `recomecos`.
+  fim da sessão, sem dizer qual), a 6 (H19), o que o envio para a conta precisa, a 7 (H34), o
+  `recomecos`, e a 8 (H21), a sessão do tipo `foco`.
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -1368,7 +1430,8 @@ coluna por coluna.
 ```
 
 Na volta, vêm todas as sessões, da mais antiga para a mais nova, com o `porUnidade` (o tecla por tecla de cada uma)
-sempre vazio: o navegador não usa. Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
+sempre vazio: o navegador não usa. O `tipo` da sessão é `treino`, `teste`, `revisao`, `recuperacao` ou `foco` (o
+treino de uma tecla só). Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
 dominar) e os testes aprovados (saem das sessões).
 
 ### Erros
@@ -1541,11 +1604,11 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V7 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V8 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
 | Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos. E mudar a senha estando logado (H34): pede a atual, limita os chutes, respeita o "Continuar conectado" |
-| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive |
+| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
@@ -1574,6 +1637,8 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
 | Curso | `RevisaoView.spec.ts`, `revisao.spec.ts` (`curso/`) | A revisão vencida no topo da Jornada (critério da H15); passar, não passar, treinar e recuperar o degrau; com ajuda vira prática; a manutenção; feita ou apagada em outra aba |
 | Curso | `RecuperacaoView.spec.ts`, `recuperacao.spec.ts` (`curso/`) | Reprovou, treinou, a recuperação mira as teclas fracas, e o teste libera (critério da H16); as três partes e o teclado que some; duas partes no módulo 1; para onde vai quem não precisa dela |
+| Curso | `MapaCalorView.spec.ts`, `mapa.spec.ts` (`curso/`) | As cores seguem os 5 estados, e clicar leva para o treino da tecla (critério da H21); abre na mais fraca; a dica de cada caso; tecla sem aula fica de fora; computador novo espera a conta |
+| Curso | `FocoView.spec.ts` | A rodada só da tecla escolhida, a média antes e depois, a ajuda pela precisão dela, volta para o mapa quem não tem o que treinar |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
 | Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
@@ -1596,15 +1661,15 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Teclado | `acentos.spec.ts`, `checagem.spec.ts` | Acento e letra que não combinam, layout pela tecla à direita do L |
 | Teclado | `AjudaVisual.spec.ts` | Próxima tecla e dedo certos no nível 1, em todas as teclas da linha central (critério da H08); o que some em cada nível |
 | Teclado | `abnt2.spec.ts`, `dedos.spec.ts` | O desenho tem as mesmas teclas, e cada uma o mesmo dedo, da tabela `tecla` do banco |
-| Teclado | `TecladoVirtual.spec.ts`, `MaoDesenhada.spec.ts` | Cor por dedo, teclas apagadas, destaque, dedos por cima das teclas |
+| Teclado | `TecladoVirtual.spec.ts`, `MaoDesenhada.spec.ts` | Cor por dedo, teclas apagadas, destaque, dedos por cima das teclas; no mapa de calor, a cor e o símbolo do estado, e o clique |
 | Teclado | `EscolhaMaos.spec.ts`, `maos.spec.ts` (store) | As três posições das mãos, e a escolha salva |
 | Teclado | `teclado.spec.ts` (store), `rotas.spec.ts` | Resultado salvo; se dá para treinar neste aparelho; sem checagem, `/treino` desvia |
 | Motor | `digitacao.spec.ts` | Modo travado: cursor parado no erro, marca que fica, tipo do erro, pausa curta fora das médias |
 | Motor | `simulacao.spec.ts` | Os achados da simulação (critério da H05): linha central em ~4 semanas, J e K sem travar o módulo 2, escada de revisões |
-| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35); a recuperação mira as teclas fracas e leva elas para a meta (critério da H16) |
+| Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35); a recuperação mira as teclas fracas e leva elas para a meta (critério da H16); o treino de uma tecla só tem ela em todos os itens (H21) |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção, um degrau por vez para cima e para baixo |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
-| Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor |
+| Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor, transições mais lentas |
 | Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas; níveis de ajuda; dia do aluno |
 
 Os testes do motor leem o catálogo de módulos de
@@ -1708,7 +1773,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V7__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V9__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |

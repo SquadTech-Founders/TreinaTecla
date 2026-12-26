@@ -35,6 +35,21 @@ export function nivelDeAjuda(
 }
 
 /**
+ * O nível no treino de uma tecla só: vale a precisão dela, e não a do módulo. Quem escolheu a
+ * tecla que não sai vê o teclado, mesmo se as outras já forem boas.
+ */
+export function nivelDeAjudaDaTecla(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  tecla: string,
+): NivelAjuda {
+  const c = ctx.config
+  const precisao = estado.unidades[tecla]?.precisao ?? c.PRECISAO_INICIAL
+  if (precisao < c.AJUDA_COMPLETA_ABAIXO) return 1
+  return precisao < c.AJUDA_PARCIAL_ABAIXO ? 2 : 3
+}
+
+/**
  * O nível no TESTE. No módulo em que ajuda não vale (RN17), o teclado nunca aparece sozinho:
  * senão o teste já começaria reprovado sem o aluno ter pedido nada.
  */

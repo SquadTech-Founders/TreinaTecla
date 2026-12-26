@@ -35,6 +35,7 @@ describe('rotas', () => {
       '/modulo-0',
       '/aula',
       '/treino',
+      '/foco',
       '/recuperacao',
       '/teste',
       '/revisao',
@@ -71,6 +72,7 @@ describe('rotas', () => {
       'modulo-0',
       'aula',
       'treino',
+      'foco',
       'recuperacao',
       'teste',
       'revisao',
@@ -83,7 +85,6 @@ describe('rotas', () => {
       'sobre',
       'privacidade',
       'jogos',
-      'mapa-de-calor',
       'progresso',
       'missoes',
     ])

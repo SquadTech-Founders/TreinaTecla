@@ -27,6 +27,7 @@
 //   versão 6 (H19)   entraram o codigo, a mudanca e o porUnidade em cada sessão, e as três contas
 //                    do envio
 //   versão 7 (H34)   entrou o recomecos
+//   versão 8 (H21)   entrou a sessão do tipo 'foco'
 import {
   criarEstado,
   type DadosSessao,
@@ -54,7 +55,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 7
+export const VERSAO_PROGRESSO = 8
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -77,7 +78,7 @@ export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
 export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
 /** Os mesmos da tabela sessao. */
-const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao'] as const
+const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao', 'foco'] as const
 
 /**
  * Como foi uma tecla ou uma transição numa sessão: [tentativas, erros, tempo médio em ms]. Uma
@@ -207,7 +208,15 @@ export function lerProgresso(texto: string | null): Leitura {
   if (ehInteiro(lido.versao, VERSAO_PROGRESSO + 1)) {
     return { tipo: 'versao-nova', versao: lido.versao }
   }
-  const dados = daVersao6(daVersao5(daVersao4(daVersao3(daVersao2(daVersao1(lido))))))
+  const dados = [
+    daVersao1,
+    daVersao2,
+    daVersao3,
+    daVersao4,
+    daVersao5,
+    daVersao6,
+    daVersao7,
+  ].reduce((anterior, converter) => converter(anterior), lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
   // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
@@ -304,6 +313,14 @@ function daVersao5(dados: Objeto): Objeto {
 function daVersao6(dados: Objeto): Objeto {
   if (dados.versao !== 6) return dados
   return { ...dados, versao: 7, recomecos: ehInteiro(dados.enviadas, 1) ? 0 : null }
+}
+
+/**
+ * Versão 7 → 8: nada muda no que já estava salvo. O número sobe para um app antigo não jogar fora
+ * as sessões do tipo 'foco', que ele não conhece.
+ */
+function daVersao7(dados: Objeto): Objeto {
+  return dados.versao === 7 ? { ...dados, versao: 8 } : dados
 }
 
 /**

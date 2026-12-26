@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Jornada (tela 06 dos mockups): onde o aluno está no curso e o próximo passo dele.
 //
-// Só mostra o que já tem dado de verdade. A meta do dia (H36), o mapa de calor (H21) e
-// os jogos (H23) entram aqui nas histórias deles.
+// Só mostra o que já tem dado de verdade. A meta do dia (H36) e os jogos (H23) entram aqui nas
+// histórias deles.
 //
 // As revisões vêm antes de tudo (RN19). Elas não trancam nada: só ficam com o botão roxo.
 //
@@ -14,9 +14,8 @@
 //
 // Quem entrou num computador novo ainda não tem nada para mostrar: até o progresso chegar da
 // conta, a tela inteira é a EsperaDaConta (H20).
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
-import { listarEtapas } from '@/api/etapas'
 import AvisoApi from '@/components/AvisoApi.vue'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
@@ -26,16 +25,10 @@ import CartaoRevisao from '@/components/jornada/CartaoRevisao.vue'
 import EsperaDaConta from '@/components/jornada/EsperaDaConta.vue'
 import FaixaProgresso from '@/components/jornada/FaixaProgresso.vue'
 import { useAgora } from '@/composables/useAgora'
+import { useModulos } from '@/composables/useModulos'
 import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
-import {
-  CONFIG_PADRAO,
-  diaDoAluno,
-  nomeTecla,
-  revisoesPendentes,
-  teclasInstaveis,
-  type ContextoMotor,
-} from '@/motor'
+import { diaDoAluno, nomeTecla, revisoesPendentes, teclasInstaveis } from '@/motor'
 import { useEnvioStore } from '@/stores/envio'
 import { useProgressoStore } from '@/stores/progresso'
 import { useTecladoStore } from '@/stores/teclado'
@@ -48,6 +41,7 @@ const TEXTOS = {
   trabalho: 'Tá te dando trabalho',
   aprendendo: 'ainda aprendendo',
   quaseLa: 'quase lá',
+  verMapa: 'Ver o mapa de calor',
   modulo0: 'Módulo 0 · Posicionamento das mãos',
   concluido: 'Concluído. F e J já são de casa.',
   rever: 'Rever',
@@ -75,28 +69,7 @@ const progresso = useProgressoStore()
 const envio = useEnvioStore()
 const agora = useAgora()
 
-const situacao = ref<'carregando' | 'pronto' | 'erro'>('carregando')
-const ctx = shallowRef<ContextoMotor>({ etapas: [], config: CONFIG_PADRAO })
-
-/** Busca os módulos na API. Roda ao abrir a página e no botão "Tentar de novo". */
-async function carregar() {
-  situacao.value = 'carregando'
-  try {
-    ctx.value = { etapas: await listarEtapas(), config: CONFIG_PADRAO }
-    situacao.value = 'pronto'
-  } catch {
-    situacao.value = 'erro'
-  }
-}
-onMounted(carregar)
-
-// O servidor voltou, e o progresso chegou: os módulos também podem ter falhado na mesma queda
-watch(
-  () => envio.esperandoConta,
-  (esperando) => {
-    if (!esperando && situacao.value === 'erro') void carregar()
-  },
-)
+const { situacao, ctx, carregar } = useModulos()
 
 /** Quem foi direto para a aula do Módulo 1 já escolheu: o Módulo 0 sai do destaque. */
 const comecaPeloModulo0 = computed(
@@ -321,6 +294,9 @@ function recarregar() {
               <kbd :class="{ aprendendo: item.aprendendo }">{{ item.tecla }}</kbd> {{ item.texto }}
             </li>
           </ul>
+          <RouterLink :to="{ name: 'mapa-de-calor' }" class="ver-mapa">
+            {{ TEXTOS.verMapa }}
+          </RouterLink>
         </section>
       </template>
     </template>
@@ -415,6 +391,12 @@ function recarregar() {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.ver-mapa {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 kbd {

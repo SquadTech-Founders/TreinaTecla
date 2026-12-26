@@ -44,6 +44,14 @@ export interface OpcoesRecuperacao {
   rng?: Aleatorio
 }
 
+export interface OpcoesFoco {
+  /** A tecla escolhida no mapa de calor. O espaço não: ele já separa os itens. */
+  alvo: string
+  /** As teclas já ensinadas: nada fora delas aparece (RN01). */
+  teclas: readonly string[]
+  rng?: Aleatorio
+}
+
 export interface OpcoesTeste {
   quantidade?: number
   rng?: Aleatorio
@@ -191,10 +199,7 @@ export function gerarRecuperacao(
         (letra) =>
           letra !== alvo && (MAO_ESQUERDA.has(letra) === MAO_ESQUERDA.has(alvo)) === mesmaMao,
       )
-      let feitas = 0
-      while (feitas < vezes) {
-        const texto = sequenciaAlternada(c, alvo, pares, rng)
-        feitas += contarLetras(texto).get(alvo) ?? 0
+      for (const texto of sequenciasCom(c, alvo, pares, vezes, rng)) {
         itens.push({ texto, tipo: 'motor', parte })
       }
     }
@@ -208,6 +213,27 @@ export function gerarRecuperacao(
   ]
   partes.forEach(separarRepetidos)
   const itens = partes.flat()
+  return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/**
+ * TREINO DE UMA TECLA SÓ, a escolhida no mapa de calor: só exercício motor, com ela em todos os
+ * itens e alternando com as outras ("kjk", "dkd"). Nunca duas vezes seguidas, porque repetir a
+ * mesma tecla em seguida atrapalha a aquisição (doc 01, seção 4).
+ */
+export function gerarFoco(
+  ctx: ContextoMotor,
+  { alvo, teclas, rng = Math.random }: OpcoesFoco,
+): Conteudo {
+  const letras = teclas.filter((tecla) => tecla !== ' ')
+  const itens: ItemConteudo[] = sequenciasCom(
+    ctx.config,
+    alvo,
+    letras,
+    ctx.config.FOCO_VEZES,
+    rng,
+  ).map((texto) => ({ texto, tipo: 'motor' }))
+  separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
 }
 
@@ -486,8 +512,8 @@ function alternaMaos(palavra: string): boolean {
   return esquerda && direita
 }
 
-/** As k letras de maior peso (as mais fracas do aluno). */
-function teclasMaisFracas(
+/** As k letras de maior peso (as mais fracas do aluno), da pior para a melhor. */
+export function teclasMaisFracas(
   c: ConfigMotor,
   estado: EstadoAluno,
   letras: readonly string[],
@@ -557,7 +583,25 @@ function sequenciaDaCota(
   return sequencia.join('')
 }
 
-/** Sequência da recuperação: a tecla fraca alternando com as outras, começando por qualquer uma. */
+/** Sequências alternadas até o alvo ter aparecido pelo menos tantas vezes. */
+function sequenciasCom(
+  c: ConfigMotor,
+  alvo: string,
+  pares: readonly string[],
+  vezes: number,
+  rng: Aleatorio,
+): string[] {
+  const sequencias: string[] = []
+  let feitas = 0
+  while (feitas < vezes) {
+    const texto = sequenciaAlternada(c, alvo, pares, rng)
+    feitas += contarLetras(texto).get(alvo) ?? 0
+    sequencias.push(texto)
+  }
+  return sequencias
+}
+
+/** Sequência da recuperação e do treino de uma tecla: a tecla escolhida alternando com as outras, começando por qualquer uma. */
 function sequenciaAlternada(
   c: ConfigMotor,
   alvo: string,

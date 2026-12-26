@@ -256,6 +256,16 @@ class ProgressoControllerTests {
 		}
 
 		@Test
+		@DisplayName("O treino de uma tecla só (H21) sobe e volta com o tipo dele, e não vira um treino comum")
+		void oTreinoDeUmaTeclaVoltaIgual() {
+			UUID codigo = UUID.randomUUID();
+			manda(ana, pedido("", "", sessao(codigo, "asdf", 12, null).replace("\"teste\"", "\"foco\"")));
+
+			assertThat(linhas("codigo, tipo", "sessao")).containsExactly(codigo + " | foco");
+			assertThat(busca(ana).sessoes()).extracting(SessaoDto::tipo).containsExactly("foco");
+		}
+
+		@Test
 		@DisplayName("As datas vão como texto, em UTC, em qualquer fuso do servidor")
 		void asDatasVaoComoTexto() {
 			manda(ana, contrato);

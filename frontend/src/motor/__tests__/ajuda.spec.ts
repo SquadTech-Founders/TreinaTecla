@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { nivelDeAjuda, nivelDeAjudaNoTeste } from '../ajuda'
+import { nivelDeAjuda, nivelDeAjudaDaTecla, nivelDeAjudaNoTeste } from '../ajuda'
 import { criarEstado, teclasAte } from '../estado'
 import type { EstadoAluno } from '../tipos'
 import { CTX, estadoTreinado, treinada } from './dados'
@@ -79,5 +79,17 @@ describe('nivelDeAjudaNoTeste (RN17)', () => {
   it('curso concluído: só o texto, até num módulo antigo', () => {
     expect(nivelDeAjuda(CTX, estadoTreinado(5), 4)).toBe(5)
     expect(nivelDeAjuda(CTX, estadoTreinado(5), 0)).toBe(5)
+  })
+})
+
+describe('nivelDeAjudaDaTecla (o treino de uma tecla só)', () => {
+  it('vale a precisão da tecla, mesmo com o curso concluído', () => {
+    const estado = estadoTreinado(5)
+    const com = (precisao: number) => {
+      estado.unidades.k = treinada({ precisao })
+      return nivelDeAjudaDaTecla(CTX, estado, 'k')
+    }
+    expect([0.84, 0.85, 0.91, 0.92, 0.99].map(com)).toEqual([1, 2, 2, 3, 3])
+    expect(nivelDeAjudaDaTecla(CTX, criarEstado(), 'k')).toBe(1) // nunca vista
   })
 })

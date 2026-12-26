@@ -33,6 +33,11 @@ export function formatarPpm(ppm: number): string {
   return `${inteiro.format(ppm)} PPM`
 }
 
+/** 419.6 → "420 ms" */
+export function formatarMs(ms: number): string {
+  return `${inteiro.format(ms)} ms`
+}
+
 /** 102000 → "1:42" */
 export function formatarTempo(ms: number): string {
   const segundos = Math.round(ms / 1000)

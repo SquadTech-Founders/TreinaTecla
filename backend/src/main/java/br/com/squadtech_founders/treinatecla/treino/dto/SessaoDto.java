@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
  * O resumo de uma sessão terminada: só os números dela, nada tecla por tecla
  * (RN20). Vira uma linha da tabela sessao.
  *
+ * @param tipo       "foco" é o treino de uma tecla só, escolhida no mapa de calor
  * @param codigo     sorteado pelo navegador. A mesma sessão mandada de novo traz o mesmo
  * @param etapaId    o módulo, ou null se o curso já tinha acabado
  * @param dia        o dia do aluno (RN16), que vira às 4h: só o navegador sabe o fuso dele
@@ -28,7 +29,7 @@ import jakarta.validation.constraints.Size;
  */
 public record SessaoDto(
 		@NotNull UUID codigo,
-		@NotNull @Pattern(regexp = "treino|teste|revisao|recuperacao") String tipo,
+		@NotNull @Pattern(regexp = "treino|teste|revisao|recuperacao|foco") String tipo,
 		@Size(max = 20) String etapaId,
 		@NotNull Instant iniciadaEm,
 		@NotNull LocalDate dia,

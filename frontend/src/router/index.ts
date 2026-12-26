@@ -14,7 +14,7 @@ declare module 'vue-router' {
     titulo: string
     /**
      * 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples.
-     * 'treino': aula, treino, recuperação, teste e revisão. A tela traz o próprio cabeçalho, sem menu para não distrair.
+     * 'treino': aula, treino, foco, recuperação, teste e revisão. A tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
     /**
@@ -41,11 +41,13 @@ const NovaSenhaView = () => import('@/views/NovaSenhaView.vue')
 const SemTecladoView = () => import('@/views/SemTecladoView.vue')
 const Modulo0View = () => import('@/views/Modulo0View.vue')
 const AulaView = () => import('@/views/AulaView.vue')
+const FocoView = () => import('@/views/FocoView.vue')
 const TreinoView = () => import('@/views/TreinoView.vue')
 const RecuperacaoView = () => import('@/views/RecuperacaoView.vue')
 const TesteView = () => import('@/views/TesteView.vue')
 const RevisaoView = () => import('@/views/RevisaoView.vue')
 const ConfiguracoesView = () => import('@/views/ConfiguracoesView.vue')
+const MapaCalorView = () => import('@/views/MapaCalorView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -130,7 +132,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/mapa-de-calor',
     name: 'mapa-de-calor',
-    component: EmConstrucaoView,
+    component: MapaCalorView,
     meta: { titulo: 'Mapa de calor', area: 'app' },
   },
   {
@@ -154,7 +156,7 @@ export const rotas: RouteRecordRaw[] = [
 
   // Aula, treino, recuperação, teste e revisão. Sem a aula do módulo feita, o treino e o teste
   // mandam para ela; sem tecla fraca, a recuperação manda para o treino; sem revisão vencida, a
-  // revisão manda para a Jornada
+  // revisão manda para a Jornada; sem uma tecla já ensinada, o foco manda para o mapa de calor
   {
     path: '/modulo-0',
     name: 'modulo-0',
@@ -172,6 +174,12 @@ export const rotas: RouteRecordRaw[] = [
     name: 'treino',
     component: TreinoView,
     meta: { titulo: 'Treino', area: 'treino', precisaTeclado: 'conferido' },
+  },
+  {
+    path: '/foco',
+    name: 'foco',
+    component: FocoView,
+    meta: { titulo: 'Treino de uma tecla', area: 'treino', precisaTeclado: 'conferido' },
   },
   {
     path: '/recuperacao',

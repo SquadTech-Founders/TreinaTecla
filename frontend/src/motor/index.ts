@@ -10,6 +10,7 @@
 // Ordem em que as coisas acontecem numa sessão:
 //   1. gerarExercicio / gerarTeste   monta o texto (treino puxa as teclas fracas)
 //      gerarRecuperacao              o treino de quem reprovou, só com as teclas fracas
+//      gerarFoco                     o treino de uma tecla só, escolhida no mapa de calor
 //   2. digitarCaractere              a cada tecla: cursor, erro e o evento (modo travado)
 //   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
@@ -28,7 +29,7 @@ export {
 } from './digitacao'
 export { analisarSessao } from './analise'
 export { aplicarObservacoes } from './metricas'
-export { classificarTecla, mapaDeCalor } from './dominio'
+export { classificarTecla, mapaDeCalor, ritmoDaTecla, transicoesMaisLentas } from './dominio'
 export { criarEstado, teclasAte } from './estado'
 export {
   avancoDaEtapa,
@@ -45,15 +46,18 @@ export {
 } from './progressao'
 export {
   gerarExercicio,
+  gerarFoco,
   gerarPalavras,
   gerarPratica,
   gerarRecuperacao,
   gerarTeste,
   palavrasDoModulo,
+  teclasMaisFracas,
   type OpcoesExercicio,
+  type OpcoesFoco,
   type OpcoesRecuperacao,
   type OpcoesTeste,
 } from './gerador'
-export { nivelDeAjuda, nivelDeAjudaNoTeste } from './ajuda'
+export { nivelDeAjuda, nivelDeAjudaDaTecla, nivelDeAjudaNoTeste } from './ajuda'
 export { diaDoAluno, embaralhar, nomeTecla, semAcento, somarDias } from './util'
 export type * from './tipos'
