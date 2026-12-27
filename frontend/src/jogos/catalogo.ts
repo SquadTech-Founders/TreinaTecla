@@ -15,7 +15,8 @@ import {
   sobrevivencia,
   tranquilo,
 } from './cacaLetras'
-import type { Habilidade, IdDoJogo, IdDoModo, Jogo } from './tipos'
+import * as chuva from './chuva'
+import type { Habilidade, IdDoJogo, IdDoModo, Jogo, PedidoDeConteudo } from './tipos'
 
 export interface ModoDoCatalogo {
   /** Como aparece no endereço: /jogos/caca-letras?modo=relampago */
@@ -23,8 +24,10 @@ export interface ModoDoCatalogo {
   nome: string
   descricao: string
   regras: Jogo
-  /** Nem sempre dá para jogar: o que falta e como saber, pelas teclas já ensinadas. */
-  trava?: { abre: (teclas: readonly string[]) => boolean; aviso: string }
+  /** O que explicar embaixo da área. Sem isto, a tela explica o relógio. */
+  rodape?: string
+  /** Nem sempre dá para jogar: o que falta e como saber, pelo que a pessoa já aprendeu. */
+  trava?: { abre: (pedido: PedidoDeConteudo) => boolean; aviso: string }
 }
 
 export interface JogoDoCatalogo {
@@ -91,7 +94,110 @@ const MODOS_DA_CACA: readonly ModoDoCatalogo[] = [
     nome: 'Duas mãos',
     descricao: 'Uma letra de cada mão, sempre trocando.',
     regras: duasMaos,
-    trava: { abre: temDuasMaos, aviso: 'Abre depois da aula do Módulo 2, com a mão direita.' },
+    trava: {
+      abre: ({ teclas }) => temDuasMaos(teclas),
+      aviso: 'Abre depois da aula do Módulo 2, com a mão direita.',
+    },
+  },
+]
+
+const DEPOIS_DO_MODULO_2 = 'Abre depois da aula do Módulo 2, quando tiver palavra de sobra.'
+
+/** Só abre com palavras suficientes para elas não se repetirem demais. */
+function comPalavras(filtro: chuva.Filtro, aviso: string): ModoDoCatalogo['trava'] {
+  return {
+    abre: (pedido) => filtro(pedido).length >= pedido.ctx.config.CHUVA_MIN_PALAVRAS,
+    aviso,
+  }
+}
+
+const POUCA_PALAVRA = comPalavras(
+  ({ palavras }) => palavras,
+  'Abre quando você tiver mais palavras liberadas.',
+)
+const RODAPE_DA_CHUVA =
+  'Palavra amarela = quase no chão. A chuva acelera ou desacelera conforme você acerta.'
+
+const MODOS_DA_CHUVA: readonly ModoDoCatalogo[] = [
+  {
+    endereco: 'classica',
+    nome: 'Clássica',
+    descricao: `${MINUTOS} minutos e ${CONFIG_PADRAO.CHUVA_VIDAS} vidas. A chuva se ajusta ao seu ritmo.`,
+    regras: chuva.classica,
+    rodape: RODAPE_DA_CHUVA,
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'relampago',
+    nome: 'Relâmpago',
+    descricao: `A mesma chuva em ${CONFIG_PADRAO.CHUVA_RELAMPAGO_MS / 1000} segundos. Cabe em qualquer intervalo.`,
+    regras: chuva.relampago,
+    rodape: RODAPE_DA_CHUVA,
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'tempestade',
+    nome: 'Tempestade',
+    descricao: `Sem relógio, e a chuva só acelera. Até onde você vai com ${CONFIG_PADRAO.CHUVA_VIDAS} vidas?`,
+    regras: chuva.tempestade,
+    rodape: 'Palavra amarela = quase no chão. Aqui a chuva acelera a cada palavra e nunca freia.',
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'sem-errar',
+    nome: 'Sem errar',
+    descricao: 'Errou uma tecla ou deixou cair uma palavra, acabou.',
+    regras: chuva.semErrar,
+    rodape: RODAPE_DA_CHUVA,
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'garoa',
+    nome: 'Garoa',
+    descricao: `${CONFIG_PADRAO.CHUVA_GAROA_PALAVRAS} palavras, sem relógio e sem vidas. A chuva espera você.`,
+    regras: chuva.garoa,
+    rodape: 'Chegou perto do chão, a chuva para e espera. Sem pressa.',
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: MODO_DIFICEIS,
+    nome: 'Só as difíceis',
+    descricao: 'Só palavras com as teclas que mais te dão trabalho.',
+    regras: chuva.soAsDificeis,
+    rodape: RODAPE_DA_CHUVA,
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'neblina',
+    nome: 'Neblina',
+    descricao: 'Acertou a primeira letra, o resto da palavra some. Você termina de cabeça.',
+    regras: chuva.neblina,
+    rodape: 'Leia a palavra inteira antes de começar. Se errar, ela aparece de novo.',
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'duas-maos',
+    nome: 'Duas mãos',
+    descricao: 'Só palavras que usam a mão esquerda e a direita.',
+    regras: chuva.duasMaos,
+    rodape: RODAPE_DA_CHUVA,
+    trava: comPalavras(chuva.comDuasMaos, DEPOIS_DO_MODULO_2),
+  },
+  {
+    endereco: 'mare',
+    nome: 'Maré',
+    descricao: 'Sem vidas: cada erro faz a água subir, e palavra perfeita faz ela baixar.',
+    regras: chuva.mare,
+    rodape: 'Errou ou deixou cair, a água sobe. Palavra sem erro, ela baixa um pouquinho.',
+    trava: POUCA_PALAVRA,
+  },
+  {
+    endereco: 'grandes',
+    nome: 'Gotas grandes',
+    descricao: `Só palavra comprida, com ${CONFIG_PADRAO.CHUVA_LETRAS_GRANDE} letras ou mais.`,
+    regras: chuva.gotasGrandes,
+    rodape: RODAPE_DA_CHUVA,
+    trava: comPalavras(chuva.grandes, DEPOIS_DO_MODULO_2),
   },
 ]
 
@@ -110,7 +216,7 @@ export const JOGOS: readonly JogoDoCatalogo[] = [
     habilidade: 'palavras',
     descricao:
       'Palavras caindo do céu. Digita antes que elas encostem no chão. A chuva se ajusta ao seu ritmo.',
-    modos: [],
+    modos: MODOS_DA_CHUVA,
   },
   {
     id: 'torre-precisao',
@@ -130,9 +236,9 @@ export const NOME_DA_HABILIDADE: Readonly<Record<Habilidade, string>> = {
   fluidez: 'Fluidez',
 }
 
-/** Dá para jogar este modo com estas teclas? */
-export function modoAberto({ trava }: ModoDoCatalogo, teclas: readonly string[]): boolean {
-  return trava?.abre(teclas) ?? true
+/** Dá para jogar este modo com o que a pessoa já aprendeu? */
+export function modoAberto({ trava }: ModoDoCatalogo, pedido: PedidoDeConteudo): boolean {
+  return trava?.abre(pedido) ?? true
 }
 
 /**

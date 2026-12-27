@@ -12,6 +12,7 @@
 //      gerarRecuperacao              o treino de quem reprovou, só com as teclas fracas
 //      gerarFoco                     o treino de uma tecla só, escolhida no mapa de calor
 //      gerarLetras                   letras soltas, para os jogos (src/jogos/)
+//      gerarPalavrasSoltas           palavras sem fim, também para os jogos
 //   2. digitarCaractere              a cada tecla: cursor, erro e o evento (modo travado)
 //   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
@@ -26,6 +27,7 @@ export {
   errosSeguidos,
   iniciarDigitacao,
   pausarDigitacao,
+  pularPara,
   terminouDigitacao,
   tipoDoErro,
   type Digitacao,
@@ -33,7 +35,13 @@ export {
 } from './digitacao'
 export { analisarSessao } from './analise'
 export { aplicarObservacoes } from './metricas'
-export { classificarTecla, mapaDeCalor, ritmoDaTecla, transicoesMaisLentas } from './dominio'
+export {
+  classificarTecla,
+  mapaDeCalor,
+  medianaTempoDasTeclas,
+  ritmoDaTecla,
+  transicoesMaisLentas,
+} from './dominio'
 export {
   compararComeco,
   desempenho,
@@ -67,10 +75,12 @@ export {
   type OpcoesSessao,
 } from './progressao'
 export {
+  alternaMaos,
   gerarExercicio,
   gerarFoco,
   gerarLetras,
   gerarPalavras,
+  gerarPalavrasSoltas,
   gerarPratica,
   gerarRecuperacao,
   gerarTeste,
@@ -80,6 +90,7 @@ export {
   type OpcoesExercicio,
   type OpcoesFoco,
   type OpcoesLetras,
+  type OpcoesPalavrasSoltas,
   type OpcoesRecuperacao,
   type OpcoesTeste,
 } from './gerador'

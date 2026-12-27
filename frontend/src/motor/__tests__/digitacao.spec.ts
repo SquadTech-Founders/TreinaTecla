@@ -7,6 +7,7 @@ import {
   errosSeguidos,
   iniciarDigitacao,
   pausarDigitacao,
+  pularPara,
   terminouDigitacao,
   tipoDoErro,
   type Digitacao,
@@ -143,5 +144,32 @@ describe('continuarDigitacao (jogos)', () => {
     expect(depois).toEqual({ ...antes, alvos: ['a', 's', 'f', '\u00E1'] }) // o acento vem junto
     expect(antes.alvos).toHaveLength(2)
     expect(terminouDigitacao(digitarTudo(depois, 's'))).toBe(false)
+  })
+})
+
+describe('pularPara (a palavra caiu no chão)', () => {
+  const comErro = digitarTudo(iniciarDigitacao('sala fada '), 'sax')
+
+  it('o cursor vai para a próxima palavra, sem erro pendente', () => {
+    const pulou = pularPara(comErro, 5)
+    expect(errosSeguidos(comErro)).toBe(1)
+    expect(pulou).toMatchObject({ posicao: 5, errado: null })
+    expect(errosSeguidos(pulou)).toBe(0)
+  })
+
+  it('os erros da palavra que caiu não se somam aos da nova', () => {
+    const errouNaNova = digitarTudo(pularPara(comErro, 5), 'jk', 1000)
+    expect(errosSeguidos(errouNaNova)).toBe(2)
+    expect(errosSeguidos(digitarTudo(errouNaNova, 'f', 1400))).toBe(0)
+  })
+
+  it('na análise: o que faltou não conta, e a letra nova não emenda na antiga', () => {
+    const { eventos } = digitarTudo(pularPara(comErro, 5), 'fa', 600)
+    const resumo = analisarSessao(CTX, eventos)
+    // s, a, f e a certas; o l errado; nem o a, que ninguém tentou
+    expect(resumo).toMatchObject({ acertos: 4, erros: 1, caracteres: 4 })
+    expect(resumo.porUnidade).not.toHaveProperty('af')
+    expect(resumo.porUnidade.f).toMatchObject({ tentativas: 1, tempoMedioMs: null })
+    expect(resumo.porUnidade.fa).toMatchObject({ tentativas: 1, tempoMedioMs: 200 })
   })
 })

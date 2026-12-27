@@ -15,6 +15,8 @@ const props = defineProps<{
   jogo: IdDoJogo
   motivo: MotivoDoFim
   placar: Placar
+  /** O jogo é de palavras: mostra quantas a pessoa terminou. */
+  comPalavras: boolean
   resultado: ResultadoSessao
   /** O recorde antes desta partida. null = foi a primeira. */
   recordeAntes: number | null
@@ -25,10 +27,14 @@ const emit = defineEmits<{ deNovo: [] }>()
 const TEXTOS = {
   tempo: 'Acabou o tempo! \u{1F3AE}',
   erro: 'Errou, acabou! \u{1F3AE}',
-  letras: 'Você fez todas! \u{1F389}',
+  todas: 'Você fez todas! \u{1F389}',
+  vidas: 'Acabaram as vidas! \u{1F327}\uFE0F',
+  queda: 'Caiu uma, acabou! \u{1F327}\uFE0F',
+  agua: 'A água tomou conta! \u{1F30A}',
   recorde: 'Novo recorde! \u{1F3C6}',
   pontos: 'Pontos',
   seuRecorde: 'Seu recorde',
+  palavras: 'Palavras',
   certas: 'Certas de primeira',
   sequencia: 'Melhor sequência',
   extra: 'Conta na meta do dia e no mapa de calor, mas não aprova módulo.',
@@ -43,10 +49,11 @@ const bateu = computed(
 
 const numeros = computed(() => {
   const { acertos, erros, precisao } = props.resultado
-  const { pontos, melhorSequencia } = props.placar
+  const { pontos, melhorSequencia, palavras } = props.placar
   return [
     [TEXTOS.pontos, formatarNumero(pontos)],
     [TEXTOS.seuRecorde, formatarNumero(Math.max(pontos, props.recordeAntes ?? 0))],
+    ...(props.comPalavras ? [[TEXTOS.palavras, formatarNumero(palavras)] as const] : []),
     [TEXTOS.certas, `${acertos} de ${acertos + erros} (${formatarPrecisaoExata(precisao)})`],
     [TEXTOS.sequencia, formatarNumero(melhorSequencia)],
   ] as const

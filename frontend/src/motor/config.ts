@@ -162,6 +162,8 @@ export const CONFIG_PADRAO = {
    */
   JOGO_PONTOS_ACERTO: 10,
   JOGO_PONTOS_ERRO: 20,
+  /** Num jogo de palavras, uma palavra só volta depois de tantas outras. */
+  JOGO_SEM_REPETIR: 4,
   /** Quantas letras o Caça às letras pede ao gerador de cada vez. */
   CACA_LETRAS_POR_VEZ: 20,
   /**
@@ -194,6 +196,58 @@ export const CONFIG_PADRAO = {
   CACA_QTD_DIFICEIS: 3,
   /** Modo Pisca: quanto tempo a letra fica na tela antes de sumir. */
   CACA_PISCA_MS: 600,
+  /** Quantas palavras a Chuva de palavras pede ao gerador de cada vez. */
+  CHUVA_PALAVRAS_POR_VEZ: 20,
+  /** Com menos palavras liberadas do que isto, o modo fica trancado: elas se repetiriam demais. */
+  CHUVA_MIN_PALAVRAS: 8,
+  CHUVA_VIDAS: 3,
+  /**
+   * O ritmo da chuva é o tempo que ela dá para cada tecla. Uma palavra leva o tempo de
+   * CHUVA_QUEDA_TECLAS teclas para cair, e a próxima vem quando daria para ter digitado a anterior.
+   * A partida começa com CHUVA_FOLGA vezes o tempo que o aluno leva por tecla; sem dados dele, com
+   * CHUVA_RITMO_INICIAL_MS.
+   */
+  CHUVA_QUEDA_TECLAS: 20,
+  CHUVA_RITMO_INICIAL_MS: 1200,
+  CHUVA_FOLGA: 1.5,
+  CHUVA_RITMO_MINIMO_MS: 100,
+  CHUVA_RITMO_MAXIMO_MS: 2500,
+  /**
+   * Como ela se ajusta: estourou na metade de cima do céu sem erro, acelera; quase no chão, ou na metade
+   * de baixo com erro, desacelera; caiu, desacelera mais. Assim ela para no ritmo em que a pessoa
+   * estoura a palavra no meio do caminho. Erro lá no alto não mexe nela: quem é rápido e erra já perde
+   * os pontos, e não precisa de uma chuva mais lenta.
+   */
+  CHUVA_ALTO: 0.5,
+  CHUVA_QUASE_NO_CHAO: 0.7,
+  CHUVA_ACELERA: 0.93,
+  CHUVA_DESACELERA: 1.1,
+  CHUVA_DESACELERA_QUEDA: 1.3,
+  /**
+   * Caiu no meio da digitação: por este tempo, tecla errada não conta. Os dedos ainda estavam
+   * terminando a palavra que caiu.
+   */
+  CHUVA_TOLERANCIA_MS: 800,
+  /** Modo Relâmpago: quanto dura a partida. */
+  CHUVA_RELAMPAGO_MS: 30_000,
+  /** Modo Tempestade: quanto a chuva acelera a cada palavra. Não tem ritmo mínimo: ela sempre vence. */
+  CHUVA_TEMPESTADE_ACELERA: 0.96,
+  /** Modo Sem errar: com tantas palavras, a pessoa zerou o modo. */
+  CHUVA_SEM_ERRAR_PALAVRAS: 40,
+  /** Modo Garoa: quantas palavras tem a partida. */
+  CHUVA_GAROA_PALAVRAS: 20,
+  /** Modo Só as difíceis: as palavras com tantas teclas, as mais fracas. */
+  CHUVA_QTD_DIFICEIS: 3,
+  /** Modo Gotas grandes: a partir de quantas letras. */
+  CHUVA_LETRAS_GRANDE: 5,
+  /**
+   * Modo Maré: quanto do céu a água toma no erro e na palavra que cai, quanto ela baixa na palavra sem
+   * erro e com quanto a partida acaba. Um erro custa mais que duas palavras certas devolvem (P01).
+   */
+  CHUVA_MARE_ERRO: 0.06,
+  CHUVA_MARE_QUEDA: 0.12,
+  CHUVA_MARE_BAIXA: 0.02,
+  CHUVA_MARE_FIM: 0.6,
 
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */

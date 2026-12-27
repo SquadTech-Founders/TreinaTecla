@@ -5,12 +5,13 @@ import { RouterLink } from 'vue-router'
 
 import { formatarPontos } from '@/formatos'
 import { modoAberto, recordeDe, type JogoDoCatalogo } from '@/jogos/catalogo'
+import type { PedidoDeConteudo } from '@/jogos/tipos'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{
   jogo: JogoDoCatalogo
-  /** As já ensinadas: tem modo que precisa das duas mãos. */
-  teclas: readonly string[]
+  /** O que a pessoa já aprendeu: tem modo que precisa das duas mãos ou de mais palavras. */
+  pedido: PedidoDeConteudo
 }>()
 
 const TEXTOS = {
@@ -23,7 +24,7 @@ const progresso = useProgressoStore()
 const modos = computed(() =>
   props.jogo.modos.map((modo) => ({
     ...modo,
-    aberto: modoAberto(modo, props.teclas),
+    aberto: modoAberto(modo, props.pedido),
     recorde: recordeDe(progresso.sessoes, modo.regras.id),
   })),
 )

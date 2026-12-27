@@ -16,6 +16,8 @@ export interface Evento {
   digitado: string
   /** Momento da tecla, em milissegundos. */
   t: number
+  /** O texto pulou para cá sem a pessoa digitar o que faltava: num jogo, a palavra caiu no chão. */
+  pulou?: true
 }
 
 /** Dia do aluno no formato AAAA-MM-DD. Texto nesse formato pode ser comparado com < e >. */

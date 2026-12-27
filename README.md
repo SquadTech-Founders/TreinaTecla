@@ -27,8 +27,8 @@ sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo pro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
-**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos) e a **H24** (Caça às letras
-completo: 8 modos, o anel de tempo e a sugestão de hoje).
+**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos), a **H24** (Caça às letras
+completo: 8 modos, o anel de tempo e a sugestão de hoje) e a **H25** (Chuva de palavras, com 10 modos).
 
 ---
 
@@ -128,7 +128,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada), o mapa de calor e as transições mais lentas |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
-| `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só, letras soltas dos jogos e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
+| `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só, letras e palavras soltas dos jogos e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `meta.ts` | A meta mínima diária, o embalo e o recorde dele |
 | `evolucao.ts` | A precisão e o PPM de cada dia, para os gráficos |
@@ -567,11 +567,36 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
   | Pisca | A letra some depois de 0,6 s, e volta para quem errou | `CACA_PISCA_MS` |
   | Duas mãos | Uma letra de cada mão. Abre depois da aula do Módulo 2 | |
 
-- **O anel (`CACA_ANEL_*`)** é o tempo da letra. Acertou no tempo, ele aperta 3%; errou ou demorou, afrouxa
+- **O anel do Caça às letras (`CACA_ANEL_*`)** é o tempo da letra. Acertou no tempo, ele aperta 3%; errou ou demorou, afrouxa
   20%. Assim ele para onde a pessoa acerta no tempo umas 6 letras em cada 7, seja ela rápida ou devagar.
   Acabou o anel: a letra não dá ponto, mas fica até a certa, e a sequência não quebra.
 - **A Sobrevivência sempre acaba:** cada certa devolve 2% menos que a anterior, então nem quem nunca erra
   passa de 2 minutos.
+- **Chuva de palavras (H25):** as palavras caem, e a pessoa digita antes de encostarem no chão. A da vez é
+  sempre a mais baixa, e o espaço estoura ela. No chão, custa uma das 3 vidas.
+
+  | Modo | O que muda | Configuração |
+  |---|---|---|
+  | Clássica | 2 minutos e 3 vidas | `JOGO_DURACAO_MS`, `CHUVA_VIDAS` |
+  | Relâmpago | 30 segundos | `CHUVA_RELAMPAGO_MS` |
+  | Tempestade | Sem relógio, e a chuva só acelera | `CHUVA_TEMPESTADE_ACELERA` |
+  | Sem errar | O primeiro erro ou a primeira queda acaba; 40 palavras zeram o modo | `CHUVA_SEM_ERRAR_PALAVRAS` |
+  | Garoa | 20 palavras, sem relógio e sem vidas: a chuva espera | `CHUVA_GAROA_PALAVRAS` |
+  | Só as difíceis | Só palavras com as 3 teclas mais fracas | `CHUVA_QTD_DIFICEIS` |
+  | Neblina | Acertou a primeira letra, o resto some, e volta para quem errou | |
+  | Duas mãos | Só palavras que usam as duas mãos | |
+  | Maré | Sem vidas: o erro e a queda sobem a água, e a palavra perfeita baixa | `CHUVA_MARE_*` |
+  | Gotas grandes | Só palavras com 5 letras ou mais | `CHUVA_LETRAS_GRANDE` |
+
+- **A chuva se ajusta (`CHUVA_*`):** começa um pouco mais devagar do que a pessoa digita. Estourou no alto do
+  céu sem errar, acelera 7%; quase no chão, desacelera 10%; caiu, desacelera 30%. Assim ela para no ritmo em
+  que a pessoa estoura a palavra no meio do caminho.
+- **A palavra que cai não estraga a estatística:** as letras que faltavam não contam, e, por 0,8 s
+  (`CHUVA_TOLERANCIA_MS`), a tecla errada que já vinha a caminho não vira erro na palavra seguinte.
+- **Um modo da Chuva só abre com 8 palavras (`CHUVA_MIN_PALAVRAS`).** No Módulo 1 são 10, então o Duas mãos e o
+  Gotas grandes abrem depois da aula do Módulo 2.
+- **Não se repete:** uma palavra só volta depois de 4 outras (`JOGO_SEM_REPETIR`), e jogar de novo nunca começa
+  com as mesmas palavras.
 - **Sugestão de hoje (`sugestao.ts`):** aparece na tela Jogos quando uma tecla rara (menos de 3 palavras:
   `MIN_PALAVRAS_POR_TECLA`) está entre as mais fracas e abaixo da precisão que o teste cobra. No mapa de
   calor, o cartão dessa tecla ganha um botão para o jogo. Os dois levam para o modo Só as difíceis.
@@ -579,8 +604,8 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
   (`JOGO_PONTOS_ACERTO` e `JOGO_PONTOS_ERRO`). Corrigir não devolve, e os pontos não ficam negativos.
 - **É um extra:** conta na meta do dia e na precisão das teclas, mas não aprova módulo, não conta como a
   rodada de quem reprovou, não libera a revisão e fica fora dos gráficos de precisão e velocidade.
-- **O ritmo da tecla não muda:** numa letra solta, o tempo mede a reação, e não o ritmo de digitar. Se
-  entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor.
+- **No Caça às letras, o ritmo da tecla não muda:** numa letra solta, o tempo mede a reação, e não o ritmo de digitar. Se
+  entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor. Na Chuva, com palavras, ele conta.
 - **O recorde** é de cada modo e sai das sessões, que sobem para a conta. Dois computadores mostram o
   mesmo.
 - **Abrem depois da aula do Módulo 1.** No celular, a tela aparece, e jogar leva para o aviso de teclado.
@@ -589,7 +614,9 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
 |---|---|
 | `src/jogos/tipos.ts` | O contrato de todo jogo |
 | `src/jogos/partida.ts` | O motor de jogos: a partida, tecla por tecla |
+| `src/jogos/pontos.ts` | Quanto vale a certa e quanto tira o erro, igual em todos |
 | `src/jogos/cacaLetras.ts` | As regras do Caça às letras e o que cada modo muda |
+| `src/jogos/chuva.ts` | As regras da Chuva de palavras: a queda, o ajuste do ritmo e o que cada modo muda |
 | `src/jogos/catalogo.ts` | Os cartões da tela Jogos, os modos e o recorde |
 | `src/jogos/sugestao.ts` | Qual tecla rara ficou para trás |
 | `src/components/jogos/` | A escolha do modo, a área, o desenho de cada jogo, a capa do cartão e o resumo |
@@ -619,6 +646,21 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
    passar de 95%, e as duas somem.
 10. **O mesmo recorde em outro computador:** com a API rodando, entre na sua conta e clique em **Levar pra
     minha conta**. Depois, entre nela em outro navegador e abra o Caça às letras.
+
+#### Conferir à mão (critério da H25)
+
+1. Com a aula do Módulo 1 feita (o atalho da H12b, em "O caminho do módulo", com `indice = 1`), abra **Jogos** e clique em **Jogar** na
+   Chuva de palavras: são 10 modos, e o **Duas mãos** e o **Gotas grandes** dizem que abrem depois do Módulo 2.
+2. Abra a **Clássica**. Nada cai até a primeira tecla. Só aparecem palavras com A, S, D e F.
+3. Digite a palavra roxa. Na última letra ela pede o **espaço**, e só ele estoura.
+4. Erre uma letra: a palavra fica vermelha e espera, e saem 20 pontos.
+5. Pare de digitar: a palavra fica amarela, cai, o chão pisca, e um coração se apaga. A próxima vira a da vez.
+6. Digite umas dez sem errar, e a chuva acelera. Deixe cair uma, e ela desacelera.
+7. Clique em **Pausar**: a chuva para, e as palavras somem.
+8. Passe pelos outros modos. Na Garoa, a palavra para em cima do chão e espera. Na Neblina, o resto da palavra
+   vira pontinhos. Na Maré, a água sobe a cada erro.
+9. Termine uma partida: o resumo mostra as palavras, e o recorde aparece no cartão do modo. **Jogar de novo**
+   começa com outras palavras.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -1855,6 +1897,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Curso | `FocoView.spec.ts` | A rodada só da tecla escolhida, a média antes e depois, a ajuda pela precisão dela, volta para o mapa quem não tem o que treinar |
 | Jogos | `JogoView.spec.ts` | Uma partida inteira do Caça às letras (critério da H23): só tecla ensinada, as médias mudam, nada é aprovado; o relógio que espera e para, o recado e a dica do dedo, o recorde, a meta do dia. A escolha do modo e uma partida de vários deles (H24) |
 | Jogos | `cacaLetras.spec.ts`, `sugestao.spec.ts` (`jogos/`) | Critério da H24: o anel aperta e afrouxa, e se ajusta à pessoa; cada modo com a sua regra; em todos, só tecla ensinada (RN01), errar pesa mais que demorar (P01) e a partida acaba; qual tecla rara sugerir |
+| Jogos | `chuva.spec.ts` (`jogos/`), `JogoChuva.spec.ts` | Critério da H25: só palavra liberada, e a velocidade da queda se adapta; a palavra que cai, as vidas e a tecla que já vinha; cada modo com a sua regra; em todos, errar pesa mais que demorar (P01) e a partida acaba. Partidas pela tela, e jogar de novo com outras palavras |
 | Jogos | `partida.spec.ts`, `catalogo.spec.ts` (`jogos/`), `useCronometro.spec.ts` | O contrato, quanto a pessoa levou em cada letra, o conteúdo que nunca acaba, os modos, o recorde de cada um, o relógio |
 | Jogos | `JogosView.spec.ts` | Os três cartões, "Em breve", os modos, a sugestão de hoje (DEC-204), o que falta para abrir, API fora do ar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |

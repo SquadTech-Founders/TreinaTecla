@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { TESTE_REPROVADO } from '@/__tests__/progresso'
+import { criarEstado } from '@/motor'
+import { CTX, PALAVRAS_EXEMPLO, PALAVRAS_MODULO_1 } from '@/motor/__tests__/dados'
 import type { SessaoSalva } from '@/progresso/formato'
 import { JOGOS, MODO_DIFICEIS, modoAberto, recordeDe } from '../catalogo'
+import type { IdDoJogo } from '../tipos'
 
 const partida = (jogo: string, pontos: number): SessaoSalva => ({
   ...TESTE_REPROVADO,
@@ -15,13 +18,16 @@ describe('catálogo dos jogos', () => {
   const prontos = JOGOS.filter((jogo) => jogo.modos.length > 0)
   const modos = prontos.flatMap((jogo) => jogo.modos.map((modo) => ({ jogo, modo })))
 
-  it('o Caça às letras tem 8 modos, e os outros dois ainda não ficaram prontos', () => {
-    expect(prontos.map((jogo) => jogo.id)).toEqual(['caca-letras'])
-    expect(modos).toHaveLength(8)
+  const modosDe = (id: IdDoJogo) => JOGOS.find((jogo) => jogo.id === id)!.modos
+
+  it('o Caça às letras tem 8 modos, a Chuva tem 10, e a Torre ainda não ficou pronta', () => {
+    expect(JOGOS.map((jogo) => jogo.modos.length)).toEqual([8, 10, 0])
   })
 
   it('cada modo tem endereço e id só dele, e o id cabe na API', () => {
-    expect(new Set(modos.map(({ modo }) => modo.endereco)).size).toBe(modos.length)
+    for (const jogo of prontos) {
+      expect(new Set(jogo.modos.map((modo) => modo.endereco)).size).toBe(jogo.modos.length)
+    }
     expect(new Set(modos.map(({ modo }) => modo.regras.id)).size).toBe(modos.length)
     for (const { jogo, modo } of modos) {
       expect(modo.regras.id.startsWith(jogo.id)).toBe(true)
@@ -32,26 +38,54 @@ describe('catálogo dos jogos', () => {
   })
 
   it('o endereço e as regras são do mesmo modo', () => {
-    const [primeiro, ...outros] = modos.map(({ modo }) => modo)
-    expect(primeiro).toMatchObject({ endereco: 'relogio', regras: { id: 'caca-letras' } })
-    for (const { endereco, regras } of outros) expect(regras.id).toBe(`caca-letras-${endereco}`)
-    expect(modos.some(({ modo }) => modo.endereco === MODO_DIFICEIS)).toBe(true)
+    for (const { id, modos } of prontos) {
+      const [primeiro, ...outros] = modos
+      expect(primeiro!.regras.id).toBe(id)
+      for (const { endereco, regras } of outros) expect(regras.id).toBe(`${id}-${endereco}`)
+      expect(modos.some((modo) => modo.endereco === MODO_DIFICEIS)).toBe(true)
+    }
   })
 
   it('os textos dizem os números da configuração', () => {
-    const texto = (endereco: string) =>
-      modos.find(({ modo }) => modo.endereco === endereco)!.modo.descricao
+    const texto = (endereco: string, jogo: IdDoJogo = 'caca-letras') =>
+      modosDe(jogo).find((modo) => modo.endereco === endereco)!.descricao
     expect(texto('relogio')).toContain('2 minutos.')
     expect(texto('relampago')).toContain('30 segundos')
     expect(texto('tranquilo')).toContain('40 letras')
     expect(texto('dificeis')).toContain('2 minutos só')
+    expect(texto('classica', 'chuva-palavras')).toContain('2 minutos e 3 vidas')
+    expect(texto('relampago', 'chuva-palavras')).toContain('30 segundos')
+    expect(texto('tempestade', 'chuva-palavras')).toContain('com 3 vidas?')
+    expect(texto('garoa', 'chuva-palavras')).toContain('20 palavras')
+    expect(texto('grandes', 'chuva-palavras')).toContain('5 letras')
   })
 
-  it('só o Duas mãos espera a mão direita', () => {
-    const fechados = (teclas: string) =>
-      modos.filter(({ modo }) => !modoAberto(modo, [...teclas])).map(({ modo }) => modo.endereco)
-    expect(fechados('asdf ')).toEqual(['duas-maos'])
-    expect(fechados('asdfjklç ')).toEqual([])
+  describe('o que ainda não abre', () => {
+    const fechados = (jogo: IdDoJogo, teclas: string, palavras: readonly string[]) => {
+      const pedido = { ctx: CTX, aluno: criarEstado(), teclas: [...teclas], palavras }
+      return modosDe(jogo)
+        .filter((modo) => !modoAberto(modo, pedido))
+        .map((modo) => modo.endereco)
+    }
+
+    it('no Caça, só o Duas mãos espera a mão direita', () => {
+      expect(fechados('caca-letras', 'asdf ', [])).toEqual(['duas-maos'])
+      expect(fechados('caca-letras', 'asdfjklç ', [])).toEqual([])
+    })
+
+    it('na Chuva, depois do Módulo 1: Duas mãos e Gotas grandes esperam mais palavras', () => {
+      expect(fechados('chuva-palavras', 'asdf ', PALAVRAS_MODULO_1)).toEqual([
+        'duas-maos',
+        'grandes',
+      ])
+      expect(fechados('chuva-palavras', 'asdfjklç ', PALAVRAS_EXEMPLO)).toEqual([])
+    })
+
+    it('com menos de 8 palavras, a Chuva inteira espera', () => {
+      const teclas = 'asdf '
+      expect(fechados('chuva-palavras', teclas, PALAVRAS_MODULO_1.slice(0, 7))).toHaveLength(10)
+      expect(fechados('chuva-palavras', teclas, PALAVRAS_MODULO_1.slice(0, 8))).toHaveLength(2)
+    })
   })
 })
 

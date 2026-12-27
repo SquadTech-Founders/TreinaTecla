@@ -2,7 +2,7 @@
 //
 //   iniciarPartida      pede o primeiro conteúdo e zera o placar
 //   teclarNaPartida     modo travado do motor + o placar do jogo + mais conteúdo, se está acabando
-//   passarTempo         o relógio andou
+//   passarTempo         o relógio andou: em alguns jogos, algo acontece mesmo sem tecla
 //
 // No fim, os eventos da digitação vão para o registrarSessao, como num treino: jogo mexe nas médias
 // das teclas e nunca aprova módulo (DEC-010).
@@ -16,17 +16,12 @@ import {
 } from '@/motor'
 import type { Jogada, Jogo, Partida, PedidoDeConteudo } from './tipos'
 
-/** Faltando tantas letras, pede mais. */
-const FALTANDO = 5
-
-export type PedidoInicial = Omit<PedidoDeConteudo, 'anterior'>
-
-export function iniciarPartida(jogo: Jogo, pedido: PedidoInicial): Partida {
-  const itens = jogo.pedirConteudo(pedido)
+export function iniciarPartida(jogo: Jogo, pedido: PedidoDeConteudo): Partida {
+  const itens = pedirMais(jogo, pedido)
   return {
-    digitacao: iniciarDigitacao(juntar(itens)),
-    ultimoItem: ultimo(itens),
-    placar: jogo.comecar(pedido.ctx),
+    digitacao: iniciarDigitacao(juntar(jogo, itens)),
+    itens,
+    placar: jogo.comecar(pedido.ctx, pedido.aluno),
     tempoMs: 0,
     letraDesdeMs: 0,
   }
@@ -38,32 +33,51 @@ export function iniciarPartida(jogo: Jogo, pedido: PedidoInicial): Partida {
  */
 export function teclarNaPartida(
   jogo: Jogo,
-  pedido: PedidoInicial,
+  pedido: PedidoDeConteudo,
   partida: Partida,
   caractere: string,
   t: number,
 ): Partida {
-  const digitacao = digitarCaractere(pedido.ctx, partida.digitacao, caractere, t)
+  if (jogo.ignorar?.(pedido.ctx, partida, caractere)) return partida
+  const antes = partida.digitacao
+  const digitacao = digitarCaractere(pedido.ctx, antes, caractere, t)
   const { tempoMs } = partida
   const placar = jogo.aoTeclar(pedido.ctx, partida.placar, {
-    jogada: jogadaDe(partida.digitacao, digitacao),
+    jogada: jogadaDe(antes, digitacao),
+    pedida: antes.alvos[antes.posicao]!,
     levouMs: tempoMs - partida.letraDesdeMs,
     tempoMs,
   })
   const letraDesdeMs = digitacao.errado === null ? tempoMs : partida.letraDesdeMs
-  const nova = { ...partida, digitacao, placar, letraDesdeMs }
-  if (digitacao.alvos.length - digitacao.posicao > FALTANDO) return nova
+  return completar(jogo, pedido, { ...partida, digitacao, placar, letraDesdeMs })
+}
 
-  const itens = jogo.pedirConteudo({ ...pedido, anterior: partida.ultimoItem })
+export function passarTempo(
+  jogo: Jogo,
+  pedido: PedidoDeConteudo,
+  partida: Partida,
+  tempoMs: number,
+): Partida {
+  if (!jogo.aoPassarTempo) return { ...partida, tempoMs }
+  return completar(jogo, pedido, jogo.aoPassarTempo(pedido.ctx, partida, tempoMs))
+}
+
+/** Está acabando? Pede mais, para nunca faltar o que digitar. */
+function completar(jogo: Jogo, pedido: PedidoDeConteudo, partida: Partida): Partida {
+  const { digitacao, itens } = partida
+  if (digitacao.alvos.length - digitacao.posicao > jogo.reserva) return partida
+  const novos = pedirMais(jogo, { ...pedido, anteriores: itens })
   return {
-    ...nova,
-    digitacao: continuarDigitacao(digitacao, juntar(itens)),
-    ultimoItem: ultimo(itens),
+    ...partida,
+    digitacao: continuarDigitacao(digitacao, juntar(jogo, novos)),
+    itens: [...itens, ...novos],
   }
 }
 
-export function passarTempo(partida: Partida, tempoMs: number): Partida {
-  return { ...partida, tempoMs }
+function pedirMais(jogo: Jogo, pedido: PedidoDeConteudo): ItemConteudo[] {
+  const itens = jogo.pedirConteudo(pedido)
+  if (itens.length === 0) throw new Error('O jogo não trouxe conteúdo nenhum.')
+  return itens
 }
 
 function jogadaDe(antes: Digitacao, depois: Digitacao): Jogada {
@@ -72,12 +86,6 @@ function jogadaDe(antes: Digitacao, depois: Digitacao): Jogada {
   return jaTinhaErro ? 'corrigida' : 'certa'
 }
 
-function juntar(itens: readonly ItemConteudo[]): string {
-  return itens.map((item) => item.texto).join('')
-}
-
-function ultimo(itens: readonly ItemConteudo[]): ItemConteudo {
-  const item = itens[itens.length - 1]
-  if (!item) throw new Error('O jogo não trouxe conteúdo nenhum.')
-  return item
+function juntar({ separador }: Jogo, itens: readonly ItemConteudo[]): string {
+  return itens.map((item) => item.texto + separador).join('')
 }
