@@ -72,6 +72,17 @@ export function diasEntre(de: Dia, ate: Dia): number {
   return Math.round((Date.parse(ate) - Date.parse(de)) / MS_POR_DIA)
 }
 
+/** Junta por dia, do mais antigo ao mais novo. */
+export function porDia<T extends { dia: Dia }>(itens: readonly T[]): [Dia, T[]][] {
+  const dias = new Map<Dia, T[]>()
+  for (const item of itens) {
+    const doDia = dias.get(item.dia)
+    if (doDia) doDia.push(item)
+    else dias.set(item.dia, [item])
+  }
+  return [...dias].sort(([a], [b]) => (a < b ? -1 : 1))
+}
+
 /** A letra sem o acento: 'ã' → 'a'. O 'ç' continua 'ç': ele é outra tecla, não um c com acento. */
 export function semAcento(letra: string): string {
   return letra

@@ -44,6 +44,15 @@ export function formatarTempo(ms: number): string {
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
 }
 
+/** 8100000 → "2h 15min". Só minutos inteiros, como na meta do dia. */
+export function formatarHoras(ms: number): string {
+  const minutos = Math.floor(ms / 60_000)
+  const horas = Math.floor(minutos / 60)
+  if (horas === 0) return `${minutos} min`
+  const resto = minutos % 60
+  return resto === 0 ? `${inteiro.format(horas)}h` : `${inteiro.format(horas)}h ${resto}min`
+}
+
 /** Quanto um link vale: 30 → "30 minutos", 1440 → "24 horas" */
 export function formatarPrazo(minutos: number): string {
   if (minutos >= 60 && minutos % 60 === 0) {

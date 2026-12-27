@@ -32,12 +32,13 @@ async function tentarAbrir(endereco: string) {
 }
 
 describe('SemTecladoView', () => {
-  it('explica que o treino não abre e oferece os módulos do curso', async () => {
+  it('explica que o treino não abre e oferece ver o progresso', async () => {
     const { wrapper, onde } = await tentarAbrir('/treino')
     expect(onde()).toBe('/sem-teclado?depois=treino')
     expect(wrapper.get('h1').text()).toBe('Opa, cadê o teclado?')
     expect(wrapper.text()).toContain('o treino não abre')
-    expect(wrapper.get('a[href="/jornada"]').text()).toBe('Ver os módulos do curso')
+    expect(wrapper.text()).toContain('dá pra espiar seu progresso')
+    expect(wrapper.get('a[href="/progresso"]').text()).toBe('Ver meu progresso')
   })
 
   it('não tem campo de texto: o teclado da tela nem chega a abrir', async () => {

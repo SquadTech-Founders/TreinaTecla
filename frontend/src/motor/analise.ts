@@ -73,12 +73,16 @@ export function analisarSessao(ctx: ContextoMotor, eventos: readonly Evento[]): 
     acertos,
     erros,
     precisao: tentativas ? acertos / tentativas : 0,
-    ppm: duracaoMs > 0 ? caracteres / CARACTERES_POR_PALAVRA / (duracaoMs / MS_POR_MINUTO) : 0,
+    ppm: calcularPpm(caracteres, duracaoMs),
     taxaHesitacao: intervalosValidos.length ? travadas / intervalosValidos.length : 0,
     duracaoMs,
     porUnidade: agregarPorUnidade(observacoes),
     observacoes,
   }
+}
+
+export function calcularPpm(caracteres: number, duracaoMs: number): number {
+  return duracaoMs > 0 ? caracteres / CARACTERES_POR_PALAVRA / (duracaoMs / MS_POR_MINUTO) : 0
 }
 
 /** Junta as observações por unidade: o histórico da sessão (tabela metrica_sessao_unidade). */

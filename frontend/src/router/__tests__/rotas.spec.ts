@@ -85,7 +85,6 @@ describe('rotas', () => {
       'sobre',
       'privacidade',
       'jogos',
-      'progresso',
       'missoes',
     ])
   })
