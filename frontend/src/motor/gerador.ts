@@ -63,6 +63,15 @@ export interface OpcoesLetras {
   rng?: Aleatorio
 }
 
+export interface OpcoesPalavrasSoltas {
+  /** As que podem sair, só com teclas já ensinadas (RN01). Pelo menos duas. */
+  palavras: readonly string[]
+  quantidade: number
+  /** O que já saiu, na ordem: as últimas não voltam logo. */
+  anteriores?: readonly string[]
+  rng?: Aleatorio
+}
+
 export interface OpcoesTeste {
   quantidade?: number
   rng?: Aleatorio
@@ -101,6 +110,18 @@ export function notaDaPalavra(
   return Math.max(...pesos)
 }
 
+/** O peso de cada letra e de cada bigrama para este aluno. */
+function pesosDoAluno(c: ConfigMotor, estado: EstadoAluno) {
+  const referencia = medianaTempoDasTeclas(estado)
+  return {
+    pesoLetra: (letra: string) => pesoDaUnidade(c, estado.unidades[letra], referencia),
+    pesoBigrama: (bigrama: string) => {
+      const u = estado.unidades[bigrama]
+      return u && u.tentativas >= c.MIN_TENTATIVAS_BIGRAMA ? pesoDaUnidade(c, u, referencia) : 1
+    },
+  }
+}
+
 /** Palavras que só usam as teclas liberadas (RN01). */
 function palavrasLiberadas(palavras: readonly string[], letras: readonly string[]): string[] {
   const permitidas = new Set(letras)
@@ -131,15 +152,7 @@ export function gerarExercicio(
   } = opcoes
 
   const letras = teclas.filter((tecla) => tecla !== ' ')
-  const referencia = medianaTempoDasTeclas(estado)
-  const pesos = new Map(
-    letras.map((letra) => [letra, pesoDaUnidade(c, estado.unidades[letra], referencia)]),
-  )
-  const pesoLetra = (letra: string) => pesos.get(letra) ?? 1
-  const pesoBigrama = (bigrama: string) => {
-    const u = estado.unidades[bigrama]
-    return u && u.tentativas >= c.MIN_TENTATIVAS_BIGRAMA ? pesoDaUnidade(c, u, referencia) : 1
-  }
+  const { pesoLetra, pesoBigrama } = pesosDoAluno(c, estado)
 
   const validas = palavrasLiberadas(palavras, letras)
   const itens: ItemConteudo[] = []
@@ -274,6 +287,30 @@ export function gerarLetras(
     itens.push({ texto: ultima, tipo: 'motor' })
   }
   return itens
+}
+
+/**
+ * PALAVRAS SOLTAS, para os jogos de palavras: só palavra real, e as que têm as teclas mais fracas saem
+ * mais. Uma palavra só volta depois de JOGO_SEM_REPETIR outras.
+ */
+export function gerarPalavrasSoltas(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  { palavras, quantidade, anteriores = [], rng = Math.random }: OpcoesPalavrasSoltas,
+): ItemConteudo[] {
+  const c = ctx.config
+  const { pesoLetra, pesoBigrama } = pesosDoAluno(c, estado)
+  const notas = new Map(palavras.map((p) => [p, notaDaPalavra(p, pesoLetra, pesoBigrama)]))
+  // Com pouca palavra, espera menos: sempre sobram pelo menos duas para sortear
+  const espera = Math.max(1, Math.min(c.JOGO_SEM_REPETIR, palavras.length - 2))
+  const saiu = [...anteriores]
+  for (let i = 0; i < quantidade; i++) {
+    const recentes = saiu.slice(-espera)
+    const podem = palavras.filter((palavra) => !recentes.includes(palavra))
+    const pesos = podem.map((palavra) => notas.get(palavra)!)
+    saiu.push(sortearPonderado(podem, pesos, rng))
+  }
+  return saiu.slice(anteriores.length).map((texto) => ({ texto, tipo: 'palavra' }))
 }
 
 /** A última parte da recuperação, dividida por igual entre as teclas fracas. */
@@ -541,7 +578,7 @@ function criterioDeNovo(foco: Foco, novasLetras: readonly string[]): (palavra: s
 }
 
 /** A palavra usa as duas mãos? */
-function alternaMaos(palavra: string): boolean {
+export function alternaMaos(palavra: string): boolean {
   let esquerda = false
   let direita = false
   for (const letra of palavra) {

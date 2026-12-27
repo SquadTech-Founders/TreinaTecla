@@ -26,6 +26,8 @@ export interface Digitacao {
   readonly eventos: readonly Evento[]
   /** Houve uma pausa depois da última tecla. */
   readonly voltandoDePausa: boolean
+  /** O cursor acabou de pular um pedaço do texto (pularPara), e a tecla seguinte ainda não saiu. */
+  readonly pulou: boolean
   /** Quanto o relógio da sessão está adiantado em relação ao do navegador (ver digitarCaractere). */
   readonly ajusteMs: number
 }
@@ -39,6 +41,7 @@ export function iniciarDigitacao(texto: string): Digitacao {
     posicoesComErro: new Set(),
     eventos: [],
     voltandoDePausa: false,
+    pulou: false,
     ajusteMs: 0,
   }
 }
@@ -46,6 +49,14 @@ export function iniciarDigitacao(texto: string): Digitacao {
 /** Mais texto no fim, sem mexer no que já foi digitado: num jogo, ninguém sabe quanto vai precisar. */
 export function continuarDigitacao(digitacao: Digitacao, texto: string): Digitacao {
   return { ...digitacao, alvos: [...digitacao.alvos, ...texto.normalize('NFC')] }
+}
+
+/**
+ * O cursor vai direto para esta posição: num jogo, a palavra caiu antes de a pessoa terminar. As letras
+ * que ficaram para trás não contam nem como certas nem como erradas, porque ninguém digitou elas.
+ */
+export function pularPara(digitacao: Digitacao, posicao: number): Digitacao {
+  return { ...digitacao, posicao, errado: null, pulou: true }
 }
 
 export function terminouDigitacao(digitacao: Digitacao): boolean {
@@ -92,20 +103,34 @@ export function digitarCaractere(
     posicoesComErro: acertou
       ? digitacao.posicoesComErro
       : new Set([...digitacao.posicoesComErro, posicao]),
-    eventos: [...eventos, { esperado, digitado: caractere, t: t + ajusteMs }],
+    eventos: [
+      ...eventos,
+      {
+        esperado,
+        digitado: caractere,
+        t: t + ajusteMs,
+        ...(digitacao.pulou && { pulou: true as const }),
+      },
+    ],
     voltandoDePausa: false,
+    pulou: false,
     ajusteMs,
   }
 }
 
 /**
  * Quantos erros seguidos na letra em que o cursor está. No modo travado, enquanto a tecla
- * certa não sai, todo evento do fim da lista é dela. Acertou: volta para zero.
+ * certa não sai, todo evento do fim da lista é dela. Acertou ou pulou: volta para zero.
  */
-export function errosSeguidos({ eventos }: Digitacao): number {
-  const doFim = [...eventos].reverse()
-  const ultimoAcerto = doFim.findIndex((evento) => evento.digitado === evento.esperado)
-  return ultimoAcerto === -1 ? eventos.length : ultimoAcerto
+export function errosSeguidos({ eventos, pulou }: Digitacao): number {
+  if (pulou) return 0
+  let erros = 0
+  for (const evento of [...eventos].reverse()) {
+    if (evento.digitado === evento.esperado) break
+    erros++
+    if (evento.pulou) break // os erros de antes são da palavra que caiu
+  }
+  return erros
 }
 
 /**

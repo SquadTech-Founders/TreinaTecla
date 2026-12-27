@@ -14,8 +14,8 @@ import {
   type ModoDaCaca,
 } from '../cacaLetras'
 import { JOGOS } from '../catalogo'
-import { iniciarPartida, passarTempo, teclarNaPartida, type PedidoInicial } from '../partida'
-import type { Partida } from '../tipos'
+import { iniciarPartida, passarTempo, teclarNaPartida } from '../partida'
+import type { Partida, PedidoDeConteudo } from '../tipos'
 
 const C = CTX.config
 
@@ -24,7 +24,7 @@ interface Opcoes {
   ritmoMs?: number
   /** Diz se a n-ésima letra sai certa de primeira. */
   acerta?: (n: number) => boolean
-  pedido?: Partial<PedidoInicial>
+  pedido?: Partial<PedidoDeConteudo>
 }
 
 /** Uma pessoa jogando, com o relógio em dia como na tela. Para quando a partida acaba. */
@@ -32,10 +32,11 @@ function jogador(
   modo: ModoDaCaca,
   { ritmoMs = 500, acerta = () => true, pedido = {} }: Opcoes = {},
 ) {
-  const inteiro: PedidoInicial = {
+  const inteiro: PedidoDeConteudo = {
     ctx: CTX,
     aluno: criarEstado(),
     teclas: [...'asdfjklç '],
+    palavras: [],
     rng: comSemente(1),
     ...pedido,
   }
@@ -44,7 +45,7 @@ function jogador(
   const acabou = () => modo.fim(inteiro.ctx, partida)
   function apertar(tecla: string, ms = ritmoMs) {
     const agora = partida.digitacao.eventos.length > 0 ? partida.tempoMs + ms : 0
-    partida = passarTempo(partida, agora)
+    partida = passarTempo(modo, inteiro, partida, agora)
     if (acabou()) return
     partida = teclarNaPartida(modo, inteiro, partida, tecla, agora)
   }
@@ -56,7 +57,8 @@ function jogador(
     }
     return partida
   }
-  const esperar = (ms: number) => (partida = passarTempo(partida, partida.tempoMs + ms))
+  const esperar = (ms: number) =>
+    (partida = passarTempo(modo, inteiro, partida, partida.tempoMs + ms))
   return {
     ctx: inteiro.ctx,
     letra,
@@ -138,7 +140,7 @@ describe('os pontos', () => {
       ...jogo.partida(),
       digitacao: pausarDigitacao(jogo.partida().digitacao),
     }
-    const pedido = { ctx: CTX, aluno: criarEstado(), teclas: [...'asdf '] }
+    const pedido = { ctx: CTX, aluno: criarEstado(), teclas: [...'asdf '], palavras: [] }
     const { placar } = teclarNaPartida(contraORelogio, pedido, pausada, jogo.letra(), 9000)
     expect(placar.sequencia).toBe(3)
   })
@@ -183,7 +185,7 @@ describe('o anel', () => {
   })
 
   it('quais modos têm: o Tranquilo e o Sem errar não têm pressa, e na Sobrevivência ele é o fôlego', () => {
-    const comPrazo = modos.filter((modo) => modo.comecar(CTX).prazoMs !== null)
+    const comPrazo = modos.filter((modo) => modo.comecar(CTX, criarEstado()).prazoMs !== null)
     expect(comPrazo).toEqual([contraORelogio, relampago, soAsDificeis, pisca, duasMaos])
   })
 
@@ -279,7 +281,7 @@ describe('cada modo', () => {
   it('Sem errar: fez todas, zerou', () => {
     const jogo = jogador(semErrar)
     expect(jogo.jogar().placar.certas).toBe(200)
-    expect(jogo.acabou()).toBe('letras')
+    expect(jogo.acabou()).toBe('todas')
   })
 
   it('Tranquilo: acaba nas 40 letras, e demorar não custa nada', () => {
@@ -288,7 +290,7 @@ describe('cada modo', () => {
     expect(jogo.acabou()).toBeNull()
     expect(tranquilo.faltam(jogo.ctx, jogo.partida())).toBe(1)
     jogo.jogar()
-    expect(jogo.acabou()).toBe('letras')
+    expect(jogo.acabou()).toBe('todas')
     expect(jogo.partida().digitacao.posicao).toBe(40)
     expect(jogo.placar().pontos).toBe(39 * 10 - 20)
     expect(tranquilo.anel(jogo.ctx, jogo.partida())).toBeNull()

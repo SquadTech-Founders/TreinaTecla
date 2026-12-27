@@ -212,6 +212,13 @@ export const rotas: RouteRecordRaw[] = [
     props: { id: 'caca-letras' },
     meta: { titulo: 'Caça às letras', area: 'treino', precisaTeclado: 'conferido' },
   },
+  {
+    path: '/jogos/chuva-palavras',
+    name: 'chuva-palavras',
+    component: JogoView,
+    props: { id: 'chuva-palavras' },
+    meta: { titulo: 'Chuva de palavras', area: 'treino', precisaTeclado: 'conferido' },
+  },
 
   // Qualquer outro endereço
   {

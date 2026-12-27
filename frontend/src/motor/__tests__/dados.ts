@@ -41,6 +41,10 @@ export const PALAVRAS_EXEMPLO: readonly string[] = [
   ...'haja salgada salgadas agasalha agasalhada agasalhadas galhada galhadas'.split(' '),
 ]
 
+/** O que o vocabulário de verdade libera no Módulo 1 (H10). */
+export const PALAVRAS_MODULO_1: readonly string[] =
+  'da as das dada asas dadas asa fadas fada assada'.split(' ')
+
 /** Gerador de números aleatórios com semente (mulberry32): o mesmo sorteio em toda execução. */
 export function comSemente(semente: number): () => number {
   let s = semente

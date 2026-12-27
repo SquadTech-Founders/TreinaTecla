@@ -7,6 +7,7 @@ import {
   gerarFoco,
   gerarLetras,
   gerarPalavras,
+  gerarPalavrasSoltas,
   gerarPratica,
   gerarRecuperacao,
   gerarTeste,
@@ -639,5 +640,53 @@ describe('gerarLetras (jogos de letras soltas, H23)', () => {
     }
     expect(temDuasMaos(teclasAte(CTX, 0))).toBe(false)
     expect(temDuasMaos(teclasAte(CTX, 1))).toBe(true)
+  })
+})
+
+describe('gerarPalavrasSoltas (jogos)', () => {
+  const gerar = (opcoes: Partial<Parameters<typeof gerarPalavrasSoltas>[2]> = {}) =>
+    gerarPalavrasSoltas(CTX, noModulo(4), {
+      palavras: PALAVRAS_EXEMPLO,
+      quantidade: 300,
+      rng: comSemente(2),
+      ...opcoes,
+    })
+  const textos = (itens: ItemConteudo[]) => itens.map((item) => item.texto)
+
+  it('só palavra real da lista, na quantidade pedida', () => {
+    const itens = gerar()
+    expect(itens).toHaveLength(300)
+    expect(itens.every((i) => i.tipo === 'palavra' && PALAVRAS_EXEMPLO.includes(i.texto))).toBe(
+      true,
+    )
+  })
+
+  it('uma palavra só volta depois de 4 outras, contando as que já tinham saído', () => {
+    const anteriores = ['asa', 'das', 'fada', 'sala']
+    const palavras = [...anteriores, 'falsa', 'salsa']
+    const saiu = [...anteriores, ...textos(gerar({ palavras, anteriores }))]
+    for (const [i, palavra] of saiu.entries()) {
+      expect(saiu.slice(Math.max(0, i - 4), i)).not.toContain(palavra)
+    }
+  })
+
+  it('com pouca palavra, espera menos: com duas, elas se alternam', () => {
+    expect(textos(gerar({ palavras: ['asa', 'das'], anteriores: ['asa'], quantidade: 4 }))).toEqual(
+      ['das', 'asa', 'das', 'asa'],
+    )
+  })
+
+  it('puxa as palavras com a tecla fraca', () => {
+    const quantas = (precisao: number) => {
+      const estado = estadoTreinado(4)
+      estado.unidades.h = treinada({ precisao })
+      const itens = gerarPalavrasSoltas(CTX, estado, {
+        palavras: PALAVRAS_EXEMPLO,
+        quantidade: 400,
+        rng: comSemente(3),
+      })
+      return itens.filter((item) => item.texto.includes('h')).length
+    }
+    expect(quantas(0.7)).toBeGreaterThan(1.5 * quantas(0.99))
   })
 })

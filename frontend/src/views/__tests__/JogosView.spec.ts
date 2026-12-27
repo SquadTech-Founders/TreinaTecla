@@ -24,7 +24,7 @@ async function abrir() {
 }
 
 describe('JogosView', () => {
-  it('depois da primeira aula: o Caça às letras abre, e os outros dois dizem "Em breve"', async () => {
+  it('depois da primeira aula: o Caça e a Chuva abrem, e a Torre diz "Em breve"', async () => {
     salvarProgresso({ aulas: AULA_FEITA })
     const { wrapper, cartao } = await abrir()
     expect(wrapper.findAll('h2').map((h2) => h2.text())).toEqual([
@@ -36,10 +36,9 @@ describe('JogosView', () => {
     expect(cartao('Caça').classes()).toContain('pronto')
     expect(cartao('Caça').text()).toContain('Localização')
     expect(cartao('Caça').text()).not.toContain('Em breve')
-    for (const nome of ['Chuva', 'Torre']) {
-      expect(cartao(nome).text()).toContain('Em breve')
-      expect(cartao(nome).find('a').exists()).toBe(false)
-    }
+    expect(cartao('Chuva').get('a').attributes('href')).toBe('/jogos/chuva-palavras')
+    expect(cartao('Torre').text()).toContain('Em breve')
+    expect(cartao('Torre').find('a').exists()).toBe(false)
     expect(wrapper.find('.trancado').exists()).toBe(false)
   })
 
@@ -55,6 +54,7 @@ describe('JogosView', () => {
     salvarProgresso({ aulas: AULA_FEITA })
     const { cartao } = await abrir()
     expect(cartao('Caça').text()).toContain('8 modos, cada um com o seu recorde.')
+    expect(cartao('Chuva').text()).toContain('10 modos, cada um com o seu recorde.')
     expect(cartao('Torre').text()).not.toContain('modos')
   })
 

@@ -4,9 +4,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { teclar } from '@/__tests__/teclado'
 import { contraORelogio, semErrar, sobrevivencia } from '@/jogos/cacaLetras'
+import { classica } from '@/jogos/chuva'
 import type { Jogo, Partida } from '@/jogos/tipos'
 import { criarEstado, type ConfigMotor } from '@/motor'
-import { contextoCom } from '@/motor/__tests__/dados'
+import { contextoCom, PALAVRAS_EXEMPLO } from '@/motor/__tests__/dados'
 import AreaJogo from '../AreaJogo.vue'
 
 beforeEach(() => {
@@ -20,7 +21,12 @@ function montar(jogo: Jogo, ajustes: Partial<ConfigMotor> = {}) {
   const wrapper = mount(AreaJogo, {
     props: {
       jogo,
-      pedido: { ctx: contextoCom(ajustes), aluno: criarEstado(), teclas: [...'asdf '] },
+      pedido: {
+        ctx: contextoCom(ajustes),
+        aluno: criarEstado(),
+        teclas: [...'asdf '],
+        palavras: PALAVRAS_EXEMPLO,
+      },
     },
     global: { plugins: [createPinia()] },
     attachTo: document.body,
@@ -67,5 +73,13 @@ it('o erro tirou mais tempo do que havia: o placar mostra zero, e não um númer
 it('jogo sem relógio e sem conta de letras: o quadro nem aparece', () => {
   const { wrapper, quadros } = montar({ ...semErrar, faltam: () => null })
   expect(quadros()).toHaveLength(3)
+  wrapper.unmount()
+})
+
+it('jogo com vidas: um coração por vida, e quantas restam para o leitor de tela', () => {
+  const { wrapper, quadros } = montar(classica)
+  expect(quadros()).toEqual(['Pontos0', 'Palavras0', 'Precisão-', 'Tempo2:00', 'Vidas'])
+  expect(wrapper.get('.vidas').attributes('aria-label')).toBe('3 de 3')
+  expect(wrapper.findAll('.vidas svg')).toHaveLength(3)
   wrapper.unmount()
 })

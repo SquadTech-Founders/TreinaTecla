@@ -11,6 +11,7 @@ import {
   type ConfigMotor,
   type ContextoMotor,
 } from '@/motor'
+import { descontarErro, PLACAR_ZERADO, somarCerta } from './pontos'
 import type { IdDoModo, Jogo, Partida, PedidoDeConteudo } from './tipos'
 
 /** As regras de um modo, com o que só o desenho deste jogo usa. */
@@ -54,12 +55,12 @@ function criarModo(modo: Variacao): ModoDaCaca {
     id: modo.id,
     habilidade: 'localizacao',
     letrasSoltas: true,
+    separador: '',
+    reserva: 5,
+    numeros: ['sequencia', 'erros'],
 
     comecar: ({ config }) => ({
-      pontos: 0,
-      sequencia: 0,
-      melhorSequencia: 0,
-      certas: 0,
+      ...PLACAR_ZERADO,
       limiteMs: modo.duracao?.(config) ?? null,
       prazoMs: modo.prazo ? config.CACA_ANEL_INICIAL_MS : null,
     }),
@@ -68,7 +69,7 @@ function criarModo(modo: Variacao): ModoDaCaca {
       gerarLetras(pedido.ctx, pedido.aluno, {
         teclas: modo.escolher?.(pedido) ?? pedido.teclas,
         quantidade: pedido.ctx.config.CACA_LETRAS_POR_VEZ,
-        anterior: pedido.anterior?.texto,
+        anterior: pedido.anteriores?.slice(-1)[0]?.texto,
         alternarMaos: modo.alternarMaos,
         rng: pedido.rng,
       }),
@@ -77,10 +78,7 @@ function criarModo(modo: Variacao): ModoDaCaca {
       const { limiteMs, prazoMs } = placar
       if (jogada === 'erro') {
         return {
-          ...placar,
-          // No modo que acaba no erro, ele já custou a partida: não tira os pontos também
-          pontos: modo.semErro ? placar.pontos : Math.max(0, placar.pontos - c.JOGO_PONTOS_ERRO),
-          sequencia: 0,
+          ...descontarErro(c, placar, !modo.semErro),
           limiteMs: modo.folego && limiteMs !== null ? limiteMs - c.CACA_FOLEGO_ERRO_MS : limiteMs,
           prazoMs: prazoMs && afrouxar(c, prazoMs),
         }
@@ -90,12 +88,8 @@ function criarModo(modo: Variacao): ModoDaCaca {
 
       // Passou do prazo: a letra não vale ponto, mas foi certa, e a sequência continua
       const noPrazo = prazoMs === null || levouMs <= prazoMs
-      const sequencia = placar.sequencia + 1
       return {
-        pontos: placar.pontos + (noPrazo ? c.JOGO_PONTOS_ACERTO : 0),
-        sequencia,
-        melhorSequencia: Math.max(sequencia, placar.melhorSequencia),
-        certas: placar.certas + 1,
+        ...somarCerta(c, placar, noPrazo),
         limiteMs:
           modo.folego && limiteMs !== null
             ? Math.min(
@@ -110,7 +104,7 @@ function criarModo(modo: Variacao): ModoDaCaca {
     fim({ config }, { placar, tempoMs, digitacao }) {
       if (modo.semErro && errosSeguidos(digitacao) > 0) return 'erro'
       if (placar.limiteMs !== null && tempoMs >= placar.limiteMs) return 'tempo'
-      if (modo.letras && digitacao.posicao >= modo.letras(config)) return 'letras'
+      if (modo.letras && digitacao.posicao >= modo.letras(config)) return 'todas'
       return null
     },
 

@@ -43,6 +43,13 @@ export function analisarSessao(
     if (tUltimoEvento !== null) duracaoMs += Math.min(ev.t - tUltimoEvento, PAUSA_MS)
     tUltimoEvento = ev.t
 
+    // Pulou um pedaço do texto: esta letra não vem depois da anterior nem tem os erros dela
+    if (ev.pulou) {
+      anterior = null
+      tAnteriorCorreto = null
+      errouNesteAlvo = false
+    }
+
     const alvo = ev.esperado
     // Bigrama = transição entre duas letras; o espaço não forma bigrama
     const formaBigrama = !letrasSoltas && anterior !== null && anterior !== ' ' && alvo !== ' '

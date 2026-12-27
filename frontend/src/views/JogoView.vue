@@ -13,21 +13,25 @@ import { useRoute, useRouter } from 'vue-router'
 import AvisoApi from '@/components/AvisoApi.vue'
 import AreaJogo from '@/components/jogos/AreaJogo.vue'
 import CacaLetras from '@/components/jogos/CacaLetras.vue'
+import ChuvaPalavras from '@/components/jogos/ChuvaPalavras.vue'
 import EscolhaDoModo from '@/components/jogos/EscolhaDoModo.vue'
 import ResumoJogo from '@/components/jogos/ResumoJogo.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
-import { useModulos } from '@/composables/useModulos'
+import { useCurso } from '@/composables/useCurso'
 import { indiceEnsinado } from '@/curso/mapa'
+import { palavrasLiberadas } from '@/curso/vocabulario'
 import { JOGOS, modoAberto, recordeDe } from '@/jogos/catalogo'
-import type { PedidoInicial } from '@/jogos/partida'
-import type { IdDoJogo, MotivoDoFim, Partida, Placar } from '@/jogos/tipos'
-import { teclasAte, type ResultadoSessao } from '@/motor'
+import type { IdDoJogo, MotivoDoFim, Partida, PedidoDeConteudo, Placar } from '@/jogos/tipos'
+import { teclasAte, type ItemConteudo, type ResultadoSessao } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{ id: IdDoJogo }>()
 
 /** O desenho de cada jogo. Recebe o ctx, as regras do modo e a partida. */
-const DESENHOS: Partial<Record<IdDoJogo, Component>> = { 'caca-letras': CacaLetras }
+const DESENHOS: Partial<Record<IdDoJogo, Component>> = {
+  'caca-letras': CacaLetras,
+  'chuva-palavras': ChuvaPalavras,
+}
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
@@ -40,15 +44,26 @@ const TEXTOS = {
 const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
-const { situacao, ctx, carregar } = useModulos()
+const { situacao, ctx, vocabulario, carregar } = useCurso(() => true)
 
 const jogo = JOGOS.find((item) => item.id === props.id)!
 /** Até qual módulo as teclas já foram ensinadas. -1 = ainda não carregou, ou nenhum. */
 const indice = ref(-1)
-const teclas = computed(() => (indice.value < 0 ? [] : teclasAte(ctx.value, indice.value)))
+/** O que a pessoa já aprendeu: diz quais modos abrem e de onde sai o conteúdo. */
+const aprendido = computed((): PedidoDeConteudo => {
+  const teclas = indice.value < 0 ? [] : teclasAte(ctx.value, indice.value)
+  return {
+    ctx: ctx.value,
+    aluno: progresso.aluno,
+    teclas,
+    palavras: palavrasLiberadas(vocabulario.value, teclas),
+  }
+})
 const modo = computed(() => jogo.modos.find(({ endereco }) => endereco === route.query.modo))
 /** null = ainda não abriu. Um pedido novo é uma partida nova. */
-const pedido = shallowRef<PedidoInicial | null>(null)
+const pedido = shallowRef<PedidoDeConteudo | null>(null)
+/** O começo da partida anterior: a próxima não abre com as mesmas palavras. */
+let comecoAnterior: readonly ItemConteudo[] = []
 const gravando = ref(false)
 const comecou = ref(false)
 /** Preenchido no fim: troca a área pelo resumo. */
@@ -61,7 +76,8 @@ const fim = shallowRef<{
 const area = useTemplateRef('area')
 /** O que explicar do relógio, conforme o que o modo tem. */
 const rodape = computed(() => {
-  const inicio = modo.value?.regras.comecar(ctx.value)
+  if (modo.value?.rodape) return modo.value.rodape
+  const inicio = modo.value?.regras.comecar(ctx.value, progresso.aluno)
   if (!inicio || inicio.limiteMs === null) return null
   return inicio.prazoMs === null ? TEXTOS.relogio : TEXTOS.anel
 })
@@ -76,18 +92,19 @@ watch([situacao, modo], ([agora]) => {
   if (agora !== 'pronto') return
   indice.value = indiceEnsinado(ctx.value.etapas, progresso.aluno, progresso.aulas)
   if (indice.value < 0) void router.replace({ name: 'jogos' })
-  else if (modo.value && modoAberto(modo.value, teclas.value)) novaPartida()
+  else if (modo.value && modoAberto(modo.value, aprendido.value)) novaPartida()
   else pedido.value = null
 })
 
 function novaPartida() {
-  pedido.value = { ctx: ctx.value, aluno: progresso.aluno, teclas: teclas.value }
+  pedido.value = { ...aprendido.value, anteriores: comecoAnterior }
   comecou.value = false
   fim.value = null
 }
 
 function terminar(partida: Partida) {
-  const { digitacao, placar } = partida
+  const { digitacao, placar, itens } = partida
+  comecoAnterior = itens.slice(0, ctx.value.config.JOGO_SEM_REPETIR)
   const { regras } = modo.value!
   const recordeAntes = recordeDe(progresso.sessoes, regras.id)
   const resultado = progresso.salvarSessao(ctx.value, digitacao.eventos, {
@@ -114,11 +131,12 @@ function terminar(partida: Partida) {
     <div class="tela">
       <AvisoApi v-if="situacao === 'erro'" @tentar="carregar" />
       <p v-else-if="indice < 0" role="status">{{ TEXTOS.carregando }}</p>
-      <EscolhaDoModo v-else-if="!pedido || !modo" :jogo="jogo" :teclas="teclas" />
+      <EscolhaDoModo v-else-if="!pedido || !modo" :jogo="jogo" :pedido="aprendido" />
       <ResumoJogo
         v-else-if="fim"
         :config="ctx.config"
         :jogo="jogo.id"
+        :com-palavras="modo.regras.numeros.includes('palavras')"
         v-bind="fim"
         @de-novo="novaPartida"
       />

@@ -12,16 +12,16 @@ import RecadoTecla from '@/components/treino/RecadoTecla.vue'
 import { useCapturaTeclas } from '@/composables/useCapturaTeclas'
 import { useCronometro } from '@/composables/useCronometro'
 import { useRecado } from '@/composables/useRecado'
-import { formatarNumero, formatarTempo } from '@/formatos'
-import { iniciarPartida, passarTempo, teclarNaPartida, type PedidoInicial } from '@/jogos/partida'
-import type { Jogo, Partida } from '@/jogos/tipos'
+import { formatarNumero, formatarPrecisao, formatarTempo } from '@/formatos'
+import { iniciarPartida, passarTempo, teclarNaPartida } from '@/jogos/partida'
+import type { Jogo, NumeroDoPlacar, Partida, PedidoDeConteudo } from '@/jogos/tipos'
 import { analisarSessao, errosSeguidos, pausarDigitacao } from '@/motor'
 import { useSomStore } from '@/stores/som'
 
 const props = defineProps<{
   /** Uma partida só: para outra, monte o componente de novo. */
   jogo: Jogo
-  pedido: PedidoInicial
+  pedido: PedidoDeConteudo
 }>()
 
 const emit = defineEmits<{
@@ -38,8 +38,12 @@ const TEXTOS = {
   pontos: 'Pontos',
   sequencia: 'Sequência certinha',
   erros: 'Erros',
+  palavras: 'Palavras',
+  precisao: 'Precisão',
   tempo: 'Tempo',
   faltam: 'Faltam',
+  vidas: 'Vidas',
+  restam: ({ restam, total }: { restam: number; total: number }) => `${restam} de ${total}`,
 }
 
 // shallowRef: a partida é trocada inteira a cada tecla, não precisa ser reativa por dentro
@@ -57,7 +61,7 @@ const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
     if (comecou.value) {
       // O relógio só se atualiza de tempos em tempos, e o anel precisa do instante da tecla
       atualizar()
-      partida.value = passarTempo(partida.value, tempoMs.value)
+      partida.value = passarTempo(props.jogo, props.pedido, partida.value, tempoMs.value)
       if (conferirFim()) return
     } else emit('comecou')
     partida.value = teclarNaPartida(props.jogo, props.pedido, partida.value, caractere, t)
@@ -71,7 +75,7 @@ const { passou: tempoMs, atualizar } = useCronometro(
 )
 watch(tempoMs, (agora) => {
   if (acabou.value) return
-  partida.value = passarTempo(partida.value, agora)
+  partida.value = passarTempo(props.jogo, props.pedido, partida.value, agora)
   conferirFim()
 })
 
@@ -112,20 +116,24 @@ const travou = computed(
 const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 
 const placar = computed(() => {
-  const { pontos, sequencia } = partida.value.placar
+  const { pontos, sequencia, palavras } = partida.value.placar
+  const { erros, precisao } = analisarSessao(props.pedido.ctx, digitacao.value.eventos)
+  const numeros: Record<NumeroDoPlacar, { valor: string; classe?: string }> = {
+    sequencia: { valor: String(sequencia), classe: 'certa' },
+    erros: { valor: String(erros), classe: 'errada' },
+    palavras: { valor: formatarNumero(palavras) },
+    // Antes da primeira tecla não há o que medir
+    precisao: { valor: comecou.value ? formatarPrecisao(precisao) : '-' },
+  }
   return [
     { rotulo: TEXTOS.pontos, valor: formatarNumero(pontos) },
-    { rotulo: TEXTOS.sequencia, valor: String(sequencia), classe: 'certa' },
-    {
-      rotulo: TEXTOS.erros,
-      valor: String(analisarSessao(props.pedido.ctx, digitacao.value.eventos).erros),
-      classe: 'errada',
-    },
+    ...props.jogo.numeros.map((nome) => ({ rotulo: TEXTOS[nome], ...numeros[nome] })),
     ...quantoFalta(partida.value),
   ]
 })
+const vidas = computed(() => partida.value.placar.vidas)
 
-/** O último quadro do placar: o tempo que resta ou, sem relógio, quantas letras faltam. */
+/** O último quadro do placar: o tempo que resta ou, sem relógio, quantas letras ou palavras faltam. */
 function quantoFalta(agora: Partida) {
   const { limiteMs } = agora.placar
   if (limiteMs !== null) {
@@ -144,6 +152,20 @@ function quantoFalta(agora: Partida) {
       <div v-for="{ rotulo, valor, classe } in placar" :key="rotulo">
         <dt>{{ rotulo }}</dt>
         <dd :class="classe">{{ valor }}</dd>
+      </div>
+      <div v-if="vidas">
+        <dt>{{ TEXTOS.vidas }}</dt>
+        <dd class="vidas" role="img" :aria-label="TEXTOS.restam(vidas)">
+          <svg
+            v-for="n in vidas.total"
+            :key="n"
+            :class="{ perdida: n > vidas.restam }"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" />
+          </svg>
+        </dd>
       </div>
     </dl>
 
@@ -224,6 +246,24 @@ dd {
 
 .errada {
   color: var(--erro);
+}
+
+.vidas {
+  display: flex;
+  gap: 6px;
+}
+
+.vidas svg {
+  width: 26px;
+  height: 1.2em;
+  fill: var(--erro);
+  stroke: var(--erro);
+  stroke-width: 2;
+}
+
+.vidas .perdida {
+  fill: none;
+  stroke: var(--texto2);
 }
 
 .area {
