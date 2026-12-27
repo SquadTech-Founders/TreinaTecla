@@ -13,6 +13,7 @@ import {
   notaDaPalavra,
   palavrasDoModulo,
   separarRepetidos,
+  temDuasMaos,
 } from '../gerador'
 import { registrarSessao, teclasInstaveis, teclasParaRecuperar } from '../progressao'
 import type { Conteudo, ContextoMotor, EstadoAluno, ItemConteudo } from '../tipos'
@@ -626,5 +627,17 @@ describe('gerarLetras (jogos de letras soltas, H23)', () => {
       return gerarLetras(CTX, estado, opcoes).filter((item) => item.texto === 'k').length
     }
     expect(quantosK(0.7)).toBeGreaterThan(2 * quantosK(0.99))
+  })
+
+  it('alternarMaos: uma de cada mão, começando pela que não foi a última', () => {
+    const opcoes = { teclas: teclasAte(CTX, 4), quantidade: 200, alternarMaos: true }
+    for (const anterior of ['f', 'j']) {
+      const itens = gerarLetras(CTX, noModulo(4), { ...opcoes, anterior, rng: comSemente(5) })
+      const letras = [anterior, ...itens.map((item) => item.texto)]
+      const esquerda = letras.map((letra) => 'asdfg'.includes(letra))
+      expect(esquerda.every((lado, i) => i === 0 || lado !== esquerda[i - 1])).toBe(true)
+    }
+    expect(temDuasMaos(teclasAte(CTX, 0))).toBe(false)
+    expect(temDuasMaos(teclasAte(CTX, 1))).toBe(true)
   })
 })

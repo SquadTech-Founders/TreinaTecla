@@ -92,7 +92,7 @@ describe('rotas', () => {
   })
 
   it('jogo pronto tem rota com o nome dele, e pede o teclado conferido', () => {
-    for (const { id, nome } of JOGOS.filter((jogo) => jogo.regras)) {
+    for (const { id, nome } of JOGOS.filter((jogo) => jogo.modos.length > 0)) {
       const rota = rotas.find(({ name }) => name === id)
       expect(rota).toMatchObject({
         path: `/jogos/${id}`,

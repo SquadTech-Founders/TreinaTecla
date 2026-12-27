@@ -1,4 +1,5 @@
-// Uma partida do Caça às letras do começo ao fim, pela tela de verdade (critério da H23).
+// O Caça às letras pela tela de verdade: a escolha do modo e partidas do começo ao fim (critérios da H23
+// e da H24).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
@@ -30,8 +31,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function abrir() {
-  const { wrapper, router } = await montarNaRota(JogoView, '/jogos/caca-letras', {
+async function abrir(modo: string | null = 'relogio') {
+  const endereco = `/jogos/caca-letras${modo ? `?modo=${modo}` : ''}`
+  const { wrapper, router } = await montarNaRota(JogoView, endereco, {
     naPagina: true,
     props: { id: 'caca-letras' },
   })
@@ -65,7 +67,7 @@ describe('JogoView com o Caça às letras', () => {
     aluno.unidades.k = treinada({ precisao: 0.8 })
     salvarProgresso({ aulas: aulasFeitasAte(2), aluno })
     const { wrapper, letra, placar, acertar, errar, esgotarOTempo } = await abrir()
-    expect(wrapper.get('h1').text()).toBe('Caça às letras')
+    expect(wrapper.get('h1').text()).toBe('Caça às letras · Contra o relógio')
 
     const vistas = new Set<string>()
     for (let i = 0; i < 100; i++) {
@@ -225,7 +227,7 @@ describe('JogoView com o Caça às letras', () => {
     expect(wrapper.get('h2').text()).toContain('Acabou o tempo!') // empatar não é bater
     expect(wrapper.get('dl').text()).toContain('Seu recorde30')
     expect(progressoSalvo()?.sessoes).toHaveLength(3)
-    expect(wrapper.get('.resumo a').attributes('href')).toBe('/jogos')
+    expect(wrapper.get('.resumo a').attributes('href')).toBe('/jogos/caca-letras')
   })
 
   it('o tempo jogando conta na meta do dia', async () => {
@@ -261,15 +263,172 @@ describe('JogoView com o Caça às letras', () => {
     expect(progressoSalvo()?.sessoes).toEqual([])
   })
 
-  it('Sair volta pros jogos', async () => {
+  it('Sair da partida volta pra escolha do modo, sem salvar, e de lá pros jogos', async () => {
     salvarProgresso({ aulas: AULA_FEITA })
-    const { wrapper } = await abrir()
+    const { wrapper, router, acertar } = await abrir()
+    await acertar(3)
+    expect(wrapper.get('header a').attributes('href')).toBe('/jogos/caca-letras')
+    await wrapper.get('header a').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/jogos/caca-letras')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('Caça às letras')
+    expect(document.activeElement?.textContent).toBe('Como você quer jogar?')
     expect(wrapper.get('header a').attributes('href')).toBe('/jogos')
+    expect(progressoSalvo()?.sessoes).toEqual([])
   })
 
   it('sem nenhuma aula: vai pra tela Jogos, que explica (RN01)', async () => {
     const { router, wrapper } = await abrir()
     await esperarRota(router, '/jogos')
     expect(wrapper.find('textarea').exists()).toBe(false)
+  })
+})
+
+describe('os modos', () => {
+  const cartoes = (wrapper: Awaited<ReturnType<typeof abrir>>['wrapper']) =>
+    Object.fromEntries(
+      wrapper.findAll('.modo').map((modo) => [modo.get('h3').text(), modo] as const),
+    )
+
+  it('sem modo no endereço: mostra os 8, e clicar num deles abre a partida', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(2), aluno: estadoTreinado(1) })
+    const { wrapper, router, placar, acertar } = await abrir(null)
+    expect(Object.keys(cartoes(wrapper))).toEqual([
+      'Contra o relógio',
+      'Relâmpago',
+      'Sobrevivência',
+      'Sem errar',
+      'Tranquilo',
+      'Só as difíceis',
+      'Pisca',
+      'Duas mãos',
+    ])
+    await cartoes(wrapper)['Relâmpago']!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/jogos/caca-letras?modo=relampago')
+    expect(wrapper.get('h1').text()).toBe('Caça às letras · Relâmpago')
+    expect(placar().Tempo).toBe('0:30')
+    await acertar() // já está valendo, sem precisar clicar
+    expect(placar().Pontos).toBe('10')
+  })
+
+  it('cada modo tem o seu recorde', async () => {
+    const partida = (jogo: string, pontos: number) =>
+      ({ ...TESTE_REPROVADO, tipo: 'jogo', jogo, pontos }) as const
+    salvarProgresso({
+      aulas: AULA_FEITA,
+      sessoes: [partida('caca-letras', 1240), partida('caca-letras-tranquilo', 1)],
+    })
+    const { wrapper } = await abrir(null)
+    expect(cartoes(wrapper)['Contra o relógio']!.text()).toContain('Seu recorde: 1.240 pontos')
+    expect(cartoes(wrapper)['Tranquilo']!.text()).toContain('Seu recorde: 1 ponto')
+    expect(cartoes(wrapper)['Pisca']!.text()).not.toContain('recorde')
+  })
+
+  it('só com a mão esquerda: o Duas mãos diz quando abre, e o endereço dele não fura a trava', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper } = await abrir('duas-maos')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('Caça às letras')
+    expect(wrapper.findAll('a.modo')).toHaveLength(7)
+    expect(wrapper.get('div.modo').text()).toContain('Duas mãos')
+    expect(wrapper.get('div.modo').text()).toContain('Abre depois da aula do Módulo 2')
+  })
+
+  it('modo que não existe: mostra a escolha', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper } = await abrir('inventado')
+    expect(wrapper.findAll('.modo')).toHaveLength(8)
+  })
+
+  it('Sem errar: errou, acabou, com o placar contando as letras; salva no modo certo', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper, placar, acertar, errar } = await abrir('sem-errar')
+    expect(wrapper.find('.anel').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('O tempo começa')
+    await acertar(5)
+    expect(placar()).toEqual({
+      Pontos: '50',
+      'Sequência certinha': '5',
+      Erros: '0',
+      Faltam: '195',
+    })
+    await errar()
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toContain('Errou, acabou!')
+    expect(progressoSalvo()?.sessoes).toMatchObject([
+      { tipo: 'jogo', jogo: 'caca-letras-sem-errar', pontos: 50, acertos: 5, erros: 1 },
+    ])
+  })
+
+  it('errou logo na primeira tecla: a partida também fecha e fica salva', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper, errar } = await abrir('sem-errar')
+    await errar()
+    await flushPromises()
+    expect(wrapper.get('dl').text()).toContain('0 de 1 (0%)')
+    expect(progressoSalvo()?.sessoes).toMatchObject([{ pontos: 0, acertos: 0, erros: 1 }])
+  })
+
+  it('Tranquilo: fecha nas 40 letras, e o recorde de outro modo não entra na conta', async () => {
+    const antiga = { ...TESTE_REPROVADO, tipo: 'jogo', jogo: 'caca-letras', pontos: 9000 } as const
+    salvarProgresso({ aulas: AULA_FEITA, sessoes: [antiga] })
+    const { wrapper, acertar } = await abrir('tranquilo')
+    await acertar(40)
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toContain('Você fez todas!')
+    expect(progressoSalvo()?.sessoes).toMatchObject([{}, { pontos: 400, caracteres: 40 }])
+    expect(wrapper.get('dl').text()).toContain('Seu recorde400')
+  })
+
+  it('Sobrevivência: o tempo sobe na certa e desce no erro, e o anel mostra ele', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper, placar, acertar, errar } = await abrir('sobrevivencia')
+    expect(placar().Tempo).toBe('0:20')
+    expect(wrapper.find('.anel').exists()).toBe(true)
+    expect(wrapper.text()).toContain('O tempo começa na primeira tecla')
+    await acertar()
+    expect(placar().Tempo).toBe('0:22')
+    await errar()
+    expect(placar().Tempo).toBe('0:18')
+    vi.advanceTimersByTime(20_000)
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toContain('Acabou o tempo!')
+  })
+
+  it('o anel: esvazia, e a letra atrasada não dá ponto', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper, letra, placar, apertar, acertar } = await abrir()
+    const vazio = () => Number(wrapper.get('.resta').attributes('stroke-dashoffset'))
+    expect(wrapper.text()).toContain('O anel é o tempo da letra')
+    expect(vazio()).toBe(0)
+    await acertar()
+    vi.advanceTimersByTime(1000)
+    await wrapper.vm.$nextTick()
+    expect(vazio()).toBeGreaterThan(200)
+    await apertar(letra(), 3000)
+    expect(vazio()).toBe(0)
+    expect(placar()).toMatchObject({ Pontos: '10', 'Sequência certinha': '2' })
+  })
+
+  it('a tecla vale pelo instante dela, e não pela última atualização do relógio', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { letra, placar, apertar, acertar } = await abrir()
+    await acertar()
+    await apertar(letra(), 2950) // o anel era de 2.910
+    expect(placar().Pontos).toBe('10')
+  })
+
+  it('Pisca: a letra some, e aparece de novo para quem errou', async () => {
+    salvarProgresso({ aulas: AULA_FEITA })
+    const { wrapper, letra, acertar, apertar } = await abrir('pisca')
+    await acertar()
+    const pedida = letra()
+    vi.advanceTimersByTime(700)
+    await wrapper.vm.$nextTick()
+    expect(letra()).toBe('?')
+    await apertar(pedida === 'a' ? 's' : 'a', 100)
+    expect(letra()).toBe(pedida)
   })
 })

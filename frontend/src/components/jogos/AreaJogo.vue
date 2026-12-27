@@ -39,6 +39,7 @@ const TEXTOS = {
   sequencia: 'Sequência certinha',
   erros: 'Erros',
   tempo: 'Tempo',
+  faltam: 'Faltam',
 }
 
 // shallowRef: a partida é trocada inteira a cada tecla, não precisa ser reativa por dentro
@@ -53,25 +54,34 @@ const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
   campo,
   (caractere, t) => {
     if (acabou.value) return
-    if (!comecou.value) emit('comecou')
+    if (comecou.value) {
+      // O relógio só se atualiza de tempos em tempos, e o anel precisa do instante da tecla
+      atualizar()
+      partida.value = passarTempo(partida.value, tempoMs.value)
+      if (conferirFim()) return
+    } else emit('comecou')
     partida.value = teclarNaPartida(props.jogo, props.pedido, partida.value, caractere, t)
     som.aoDigitar(digitacao.value.errado !== null)
     conferirFim()
   },
 )
 
-const tempoMs = useCronometro(computed(() => gravando.value && comecou.value))
+const { passou: tempoMs, atualizar } = useCronometro(
+  computed(() => gravando.value && comecou.value),
+)
 watch(tempoMs, (agora) => {
   if (acabou.value) return
   partida.value = passarTempo(partida.value, agora)
   conferirFim()
 })
 
-function conferirFim() {
-  if (!props.jogo.terminou(props.pedido.ctx, partida.value)) return
+/** Acabou? Avisa uma vez só. */
+function conferirFim(): boolean {
+  if (!props.jogo.fim(props.pedido.ctx, partida.value)) return false
   acabou.value = true
   soltar()
   emit('terminou', partida.value)
+  return true
 }
 
 watch(
@@ -103,7 +113,6 @@ const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 
 const placar = computed(() => {
   const { pontos, sequencia } = partida.value.placar
-  const restante = Math.max(0, props.pedido.ctx.config.JOGO_DURACAO_MS - partida.value.tempoMs)
   return [
     { rotulo: TEXTOS.pontos, valor: formatarNumero(pontos) },
     { rotulo: TEXTOS.sequencia, valor: String(sequencia), classe: 'certa' },
@@ -112,10 +121,21 @@ const placar = computed(() => {
       valor: String(analisarSessao(props.pedido.ctx, digitacao.value.eventos).erros),
       classe: 'errada',
     },
-    // Arredonda para cima: 0:00 só quando acabou
-    { rotulo: TEXTOS.tempo, valor: formatarTempo(Math.ceil(restante / 1000) * 1000) },
+    ...quantoFalta(partida.value),
   ]
 })
+
+/** O último quadro do placar: o tempo que resta ou, sem relógio, quantas letras faltam. */
+function quantoFalta(agora: Partida) {
+  const { limiteMs } = agora.placar
+  if (limiteMs !== null) {
+    // Arredonda para cima: 0:00 só quando acabou
+    const segundos = Math.ceil(Math.max(0, limiteMs - agora.tempoMs) / 1000)
+    return [{ rotulo: TEXTOS.tempo, valor: formatarTempo(segundos * 1000) }]
+  }
+  const faltam = props.jogo.faltam(props.pedido.ctx, agora)
+  return faltam === null ? [] : [{ rotulo: TEXTOS.faltam, valor: String(faltam) }]
+}
 </script>
 
 <template>

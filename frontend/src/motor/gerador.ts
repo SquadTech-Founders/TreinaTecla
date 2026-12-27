@@ -58,6 +58,8 @@ export interface OpcoesLetras {
   quantidade: number
   /** A última letra que já saiu, para a primeira daqui não ser igual a ela. */
   anterior?: string
+  /** Uma letra de cada mão, sempre trocando. Só com teclas das duas mãos (temDuasMaos). */
+  alternarMaos?: boolean
   rng?: Aleatorio
 }
 
@@ -253,14 +255,18 @@ export function gerarFoco(
 export function gerarLetras(
   ctx: ContextoMotor,
   estado: EstadoAluno,
-  { teclas, quantidade, anterior, rng = Math.random }: OpcoesLetras,
+  { teclas, quantidade, anterior, alternarMaos = false, rng = Math.random }: OpcoesLetras,
 ): ItemConteudo[] {
   const referencia = medianaTempoDasTeclas(estado)
   const letras = teclas.filter((tecla) => tecla !== ' ')
   const itens: ItemConteudo[] = []
   let ultima = anterior
   while (itens.length < quantidade) {
-    const podem = letras.filter((letra) => letra !== ultima)
+    const podem = letras.filter(
+      (letra) =>
+        letra !== ultima &&
+        !(alternarMaos && ultima && MAO_ESQUERDA.has(letra) === MAO_ESQUERDA.has(ultima)),
+    )
     const pesos = podem.map((letra) =>
       pesoDaUnidade(ctx.config, estado.unidades[letra], referencia),
     )
@@ -543,6 +549,11 @@ function alternaMaos(palavra: string): boolean {
     else if (MAO_DIREITA.has(letra)) direita = true
   }
   return esquerda && direita
+}
+
+/** Há letra das duas mãos entre estas teclas? */
+export function temDuasMaos(teclas: readonly string[]): boolean {
+  return alternaMaos(teclas.join(''))
 }
 
 /** As k letras de maior peso (as mais fracas do aluno), da pior para a melhor. */

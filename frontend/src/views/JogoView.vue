@@ -1,93 +1,111 @@
 <script setup lang="ts">
-// Uma partida de qualquer jogo (/jogos/caca-letras): o cabeçalho, a área, o que salvar e o resumo. O
-// jogo vem da rota.
+// Um jogo: primeiro a escolha do modo (/jogos/caca-letras) e depois a partida (?modo=relampago), com o
+// cabeçalho, a área, o que salvar e o resumo. O jogo vem da rota. Modo que não existe ou que ainda não
+// abre cai na escolha, que explica.
 //
 // Para o motor é um treino: mexe nas médias e nunca aprova (DEC-010). Também não conta no caminho de
 // quem reprovou, nem libera a revisão. Fechou no meio: a partida não conta, como uma rodada.
 //
 // Sem nenhuma aula feita, volta para a tela Jogos, que explica.
 import { computed, ref, shallowRef, useTemplateRef, watch, type Component } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AvisoApi from '@/components/AvisoApi.vue'
 import AreaJogo from '@/components/jogos/AreaJogo.vue'
 import CacaLetras from '@/components/jogos/CacaLetras.vue'
+import EscolhaDoModo from '@/components/jogos/EscolhaDoModo.vue'
 import ResumoJogo from '@/components/jogos/ResumoJogo.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import { useModulos } from '@/composables/useModulos'
 import { indiceEnsinado } from '@/curso/mapa'
-import { JOGOS, recordeDe } from '@/jogos/catalogo'
+import { JOGOS, modoAberto, recordeDe } from '@/jogos/catalogo'
 import type { PedidoInicial } from '@/jogos/partida'
-import type { IdDoJogo, Partida, Placar } from '@/jogos/tipos'
+import type { IdDoJogo, MotivoDoFim, Partida, Placar } from '@/jogos/tipos'
 import { teclasAte, type ResultadoSessao } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 
 const props = defineProps<{ id: IdDoJogo }>()
 
-/** O desenho de cada jogo. Recebe o ctx e a partida. */
+/** O desenho de cada jogo. Recebe o ctx, as regras do modo e a partida. */
 const DESENHOS: Partial<Record<IdDoJogo, Component>> = { 'caca-letras': CacaLetras }
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
   carregando: 'Montando a partida… \u23F3',
   relogio: 'O tempo começa na primeira tecla e para quando você pausa.',
+  anel: 'O anel é o tempo da letra. Acabou? Sem drama: só não ganha os pontos.',
   extra: 'Conta na meta do dia · alimenta o seu mapa de calor',
 }
 
+const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
 const { situacao, ctx, carregar } = useModulos()
 
 const jogo = JOGOS.find((item) => item.id === props.id)!
-const indice = ref(0)
+/** Até qual módulo as teclas já foram ensinadas. -1 = ainda não carregou, ou nenhum. */
+const indice = ref(-1)
+const teclas = computed(() => (indice.value < 0 ? [] : teclasAte(ctx.value, indice.value)))
+const modo = computed(() => jogo.modos.find(({ endereco }) => endereco === route.query.modo))
 /** null = ainda não abriu. Um pedido novo é uma partida nova. */
 const pedido = shallowRef<PedidoInicial | null>(null)
 const gravando = ref(false)
 const comecou = ref(false)
 /** Preenchido no fim: troca a área pelo resumo. */
 const fim = shallowRef<{
+  motivo: MotivoDoFim
   placar: Placar
   resultado: ResultadoSessao
   recordeAntes: number | null
 } | null>(null)
 const area = useTemplateRef('area')
+/** O que explicar do relógio, conforme o que o modo tem. */
+const rodape = computed(() => {
+  const inicio = modo.value?.regras.comecar(ctx.value)
+  if (!inicio || inicio.limiteMs === null) return null
+  return inicio.prazoMs === null ? TEXTOS.relogio : TEXTOS.anel
+})
 const emPartida = computed(() => pedido.value !== null && fim.value === null)
 
-watch(situacao, (agora) => {
+const titulo = computed(() =>
+  pedido.value && modo.value ? `${jogo.nome} · ${modo.value.nome}` : jogo.nome,
+)
+
+// Escolher um modo e voltar para a escolha só mudam o endereço: a tela é a mesma
+watch([situacao, modo], ([agora]) => {
   if (agora !== 'pronto') return
   indice.value = indiceEnsinado(ctx.value.etapas, progresso.aluno, progresso.aulas)
-  if (indice.value < 0 || !jogo.regras) void router.replace({ name: 'jogos' })
-  else novaPartida()
+  if (indice.value < 0) void router.replace({ name: 'jogos' })
+  else if (modo.value && modoAberto(modo.value, teclas.value)) novaPartida()
+  else pedido.value = null
 })
 
 function novaPartida() {
-  pedido.value = {
-    ctx: ctx.value,
-    aluno: progresso.aluno,
-    teclas: teclasAte(ctx.value, indice.value),
-  }
+  pedido.value = { ctx: ctx.value, aluno: progresso.aluno, teclas: teclas.value }
   comecou.value = false
   fim.value = null
 }
 
-function terminar({ digitacao, placar }: Partida) {
-  const recordeAntes = recordeDe(progresso.sessoes, props.id)
+function terminar(partida: Partida) {
+  const { digitacao, placar } = partida
+  const { regras } = modo.value!
+  const recordeAntes = recordeDe(progresso.sessoes, regras.id)
   const resultado = progresso.salvarSessao(ctx.value, digitacao.eventos, {
     tipo: 'jogo',
     nivelAjuda: 4, // sem teclado na tela, com a dica do dedo depois de errar seguido
     indice: indice.value,
-    jogo: { id: props.id, pontos: placar.pontos },
-    letrasSoltas: jogo.regras!.letrasSoltas,
+    jogo: { id: regras.id, pontos: placar.pontos },
+    letrasSoltas: regras.letrasSoltas,
   })
-  fim.value = { placar, resultado, recordeAntes }
+  fim.value = { motivo: regras.fim(ctx.value, partida)!, placar, resultado, recordeAntes }
 }
 </script>
 
 <template>
   <div>
     <CabecalhoTreino
-      :titulo="jogo.nome"
-      saida="jogos"
+      :titulo="titulo"
+      :saida="pedido ? jogo.id : 'jogos'"
       :gravando="gravando"
       :em-rodada="emPartida"
       :comecou="comecou"
@@ -95,22 +113,30 @@ function terminar({ digitacao, placar }: Partida) {
     />
     <div class="tela">
       <AvisoApi v-if="situacao === 'erro'" @tentar="carregar" />
-      <p v-else-if="!pedido || !jogo.regras" role="status">{{ TEXTOS.carregando }}</p>
-      <ResumoJogo v-else-if="fim" :config="ctx.config" v-bind="fim" @de-novo="novaPartida" />
+      <p v-else-if="indice < 0" role="status">{{ TEXTOS.carregando }}</p>
+      <EscolhaDoModo v-else-if="!pedido || !modo" :jogo="jogo" :teclas="teclas" />
+      <ResumoJogo
+        v-else-if="fim"
+        :config="ctx.config"
+        :jogo="jogo.id"
+        v-bind="fim"
+        @de-novo="novaPartida"
+      />
       <template v-else>
         <AreaJogo
+          :key="modo.endereco"
           ref="area"
           v-slot="{ partida }"
-          :jogo="jogo.regras"
+          :jogo="modo.regras"
           :pedido="pedido"
           @comecou="comecou = true"
           @gravando="gravando = $event"
           @terminou="terminar"
         >
-          <component :is="DESENHOS[id]" :ctx="ctx" :partida="partida" />
+          <component :is="DESENHOS[id]" :ctx="ctx" :jogo="modo.regras" :partida="partida" />
         </AreaJogo>
         <div class="rodape">
-          <p>{{ TEXTOS.relogio }}</p>
+          <p v-if="rodape">{{ rodape }}</p>
           <p>{{ TEXTOS.extra }}</p>
         </div>
       </template>

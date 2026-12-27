@@ -153,7 +153,7 @@ export const CONFIG_PADRAO = {
    */
   EVOLUCAO_DIAS_COMPARADOS: 3,
 
-  // --- Jogos (H23) ----------------------------------------------------------
+  // --- Jogos (H23 e H24) ----------------------------------------------------
   /** Quanto dura uma partida dos jogos com relógio. Pausado, o relógio para. */
   JOGO_DURACAO_MS: 120_000,
   /**
@@ -164,6 +164,36 @@ export const CONFIG_PADRAO = {
   JOGO_PONTOS_ERRO: 20,
   /** Quantas letras o Caça às letras pede ao gerador de cada vez. */
   CACA_LETRAS_POR_VEZ: 20,
+  /**
+   * O anel do Caça às letras: quanto tempo a letra tem para valer ponto. Acertou no tempo, ele
+   * aperta; errou ou demorou, ele afrouxa. Com estes dois fatores, o anel para onde a pessoa acerta
+   * no tempo umas 6 letras em cada 7, seja ela rápida ou devagar.
+   */
+  CACA_ANEL_INICIAL_MS: 3000,
+  CACA_ANEL_MINIMO_MS: 800,
+  CACA_ANEL_MAXIMO_MS: 6000,
+  CACA_ANEL_APERTA: 0.97,
+  CACA_ANEL_AFROUXA: 1.2,
+  /** Modo Relâmpago: quanto dura a partida. */
+  CACA_RELAMPAGO_MS: 30_000,
+  /**
+   * Modo Sobrevivência: o tempo do começo, o máximo que dá para juntar, quanto a certa devolve e
+   * quanto o erro tira (o dobro: P01). Cada certa devolve um pouco menos que a anterior: com 0,98, as
+   * certas somadas nunca passam de 100 segundos, então toda partida acaba.
+   */
+  CACA_FOLEGO_INICIAL_MS: 20_000,
+  CACA_FOLEGO_MAXIMO_MS: 30_000,
+  CACA_FOLEGO_ACERTO_MS: 2000,
+  CACA_FOLEGO_QUEDA: 0.98,
+  CACA_FOLEGO_ERRO_MS: 4000,
+  /** Modo Sem errar: com tantas certas seguidas, a pessoa zerou o modo. */
+  CACA_SEM_ERRAR_LETRAS: 200,
+  /** Modo Tranquilo: quantas letras tem a partida. */
+  CACA_TRANQUILO_LETRAS: 40,
+  /** Modo Só as difíceis: quantas teclas, as mais fracas. A sugestão do jogo olha para as mesmas. */
+  CACA_QTD_DIFICEIS: 3,
+  /** Modo Pisca: quanto tempo a letra fica na tela antes de sumir. */
+  CACA_PISCA_MS: 600,
 
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */

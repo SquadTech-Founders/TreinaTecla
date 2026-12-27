@@ -17,6 +17,7 @@ import CartaoTecla from '@/components/mapa/CartaoTecla.vue'
 import SimboloEstado from '@/components/mapa/SimboloEstado.vue'
 import TecladoVirtual from '@/components/teclado/TecladoVirtual.vue'
 import { useModulos } from '@/composables/useModulos'
+import { useRarasAtrasadas } from '@/composables/useRarasAtrasadas'
 import { COR_DO_ESTADO, ESTADOS, indiceEnsinado, nomeDoEstado } from '@/curso/mapa'
 import { formatarMs } from '@/formatos'
 import { mapaDeCalor, nomeTecla, teclasMaisFracas, transicoesMaisLentas } from '@/motor'
@@ -59,6 +60,9 @@ const tecla = computed(() => {
   const letras = teclas.value.filter((t) => t !== ' ')
   return teclasMaisFracas(ctx.value.config, progresso.aluno, letras, 1)[0]
 })
+
+/** Destas, o cartão também sugere o jogo. */
+const raras = useRarasAtrasadas(ctx, ensinadoAte)
 
 const lentas = computed(() => transicoesMaisLentas(ctx.value, progresso.aluno))
 
@@ -111,7 +115,7 @@ const titulo = useTemplateRef('titulo')
         </ul>
       </section>
       <aside>
-        <CartaoTecla :ctx="ctx" :tecla="tecla" />
+        <CartaoTecla :ctx="ctx" :tecla="tecla" :rara="raras.includes(tecla)" />
         <section class="painel lentas">
           <h2>{{ TEXTOS.lentas }}</h2>
           <template v-if="lentas.length > 0">
