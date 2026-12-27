@@ -16,6 +16,7 @@
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
 //   5. mapaDeCalor / nivelDeAjuda    o que mostrar na tela
 //      metaDoDia / calcularEmbalo    quanto falta hoje e há quanto tempo a pessoa vem treinando
+//      evolucaoPorDia                a precisão e o PPM de cada dia, para os gráficos
 
 export { CONFIG_PADRAO, type ConfigMotor } from './config'
 export {
@@ -31,11 +32,21 @@ export {
 export { analisarSessao } from './analise'
 export { aplicarObservacoes } from './metricas'
 export { classificarTecla, mapaDeCalor, ritmoDaTecla, transicoesMaisLentas } from './dominio'
+export {
+  compararComeco,
+  desempenho,
+  evolucaoPorDia,
+  type Desempenho,
+  type DiaDaEvolucao,
+  type SessaoMedida,
+} from './evolucao'
 export { criarEstado, teclasAte } from './estado'
 export {
   bateuNaUltima,
   calcularEmbalo,
   calcularMeta,
+  diasTreinados,
+  maiorEmbalo,
   metaDoDia,
   type MetaDoDia,
   type TempoTreinado,

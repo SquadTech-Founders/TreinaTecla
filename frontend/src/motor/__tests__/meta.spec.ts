@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { bateuNaUltima, calcularEmbalo, calcularMeta, metaDoDia, type TempoTreinado } from '../meta'
+import {
+  bateuNaUltima,
+  calcularEmbalo,
+  calcularMeta,
+  diasTreinados,
+  maiorEmbalo,
+  metaDoDia,
+  type TempoTreinado,
+} from '../meta'
 import { contextoCom, CTX, estadoTreinado, treinada } from './dados'
 
 const MINUTO = 60_000
@@ -123,6 +131,31 @@ describe('calcularEmbalo (critério da H36)', () => {
 
   it('um dia no futuro, de um relógio errado, fica de fora', () => {
     expect(embalo([batido(25), batido(26), treino('2030-01-01', 5)], 26)).toBe(2)
+  })
+})
+
+describe('maiorEmbalo', () => {
+  const maior = (sessoes: TempoTreinado[], hoje: number) =>
+    maiorEmbalo(CTX, sessoes, `2026-12-${hoje}`)
+
+  it('continua lá depois que o embalo desce', () => {
+    const sessoes = [10, 11, 12, 13, 20, 21].map(batido)
+    expect(calcularEmbalo(CTX, sessoes, '2026-12-21')).toBe(2)
+    expect(maior(sessoes, 21)).toBe(4)
+  })
+
+  it('sem nenhuma meta batida é zero, e um dia no futuro não conta', () => {
+    expect(maior([treino('2026-12-26', 4)], 26)).toBe(0)
+    expect(maior([batido(26), batido(27)], 26)).toBe(1)
+  })
+})
+
+describe('diasTreinados', () => {
+  it('só os dias com treino, na ordem, e se cada um bateu a meta', () => {
+    const dias = diasTreinados(CTX, [batido(24), treino('2026-12-20', 2), treino('2026-12-20', 1)])
+    expect([...dias.keys()]).toEqual(['2026-12-20', '2026-12-24'])
+    expect(dias.get('2026-12-20')).toEqual({ metaMin: 5, treinadoMs: 3 * MINUTO, bateu: false })
+    expect(dias.get('2026-12-24')?.bateu).toBe(true)
   })
 })
 

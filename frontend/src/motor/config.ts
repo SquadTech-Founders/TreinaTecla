@@ -146,6 +146,13 @@ export const CONFIG_PADRAO = {
   /** A meta para de crescer aqui. Treinar mais que ela pode sempre. */
   META_MAXIMA_MIN: 20,
 
+  // --- Evolução (tela Progresso, H22) ----------------------------------------
+  /**
+   * "+5 pontos": compara os primeiros dias treinados do período com os últimos, até tantos de cada
+   * lado. Com 3, um dia ruim sozinho não manda no número.
+   */
+  EVOLUCAO_DIAS_COMPARADOS: 3,
+
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
   HORA_VIRADA_DIA: 4,

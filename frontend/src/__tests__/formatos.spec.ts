@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatarHoras,
   formatarPpm,
   formatarPrazo,
   inicialDoNome,
@@ -40,6 +41,13 @@ describe('formatos', () => {
     expect(formatarTempo(102_000)).toBe('1:42')
     expect(formatarTempo(5_400)).toBe('0:05')
     expect(formatarTempo(59_700)).toBe('1:00')
+  })
+
+  it('horas de treino, em minutos inteiros', () => {
+    expect(formatarHoras(8_100_000)).toBe('2h 15min')
+    expect(formatarHoras(7_200_000)).toBe('2h')
+    expect(formatarHoras(3_599_999)).toBe('59 min')
+    expect(formatarHoras(0)).toBe('0 min')
   })
 
   it('quantos treinos', () => {

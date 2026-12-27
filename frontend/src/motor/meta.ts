@@ -9,7 +9,7 @@
 // O embalo não é guardado em lugar nenhum: ele sai das sessões. Assim dois computadores que juntam
 // o que têm chegam sempre no mesmo número.
 import { mapaDeCalor } from './dominio'
-import { diasEntre, soma } from './util'
+import { diasEntre, porDia, soma } from './util'
 import type { ContextoMotor, Dia, EstadoAluno } from './tipos'
 
 const MS_POR_MINUTO = 60_000
@@ -76,36 +76,48 @@ export function bateuNaUltima(ctx: SoConfig, sessoes: readonly TempoTreinado[]):
   return bateu && treinadoMs - ultima.duracaoMs < metaMin * MS_POR_MINUTO
 }
 
+/** Como foi cada dia com treino, do mais antigo ao mais novo. */
+export function diasTreinados(
+  ctx: SoConfig,
+  sessoes: readonly TempoTreinado[],
+): Map<Dia, MetaDoDia> {
+  return new Map(porDia(sessoes).map(([dia, doDia]) => [dia, fecharDia(ctx, doDia)]))
+}
+
 /** O embalo no dia dado. Hoje ainda não acabou: sem a meta batida, ele não sobe, mas não desce. */
 export function calcularEmbalo(
   ctx: SoConfig,
   sessoes: readonly TempoTreinado[],
   hoje: Dia,
 ): number {
-  const porDia = new Map<Dia, TempoTreinado[]>()
-  for (const sessao of sessoes) {
-    const doDia = porDia.get(sessao.dia)
-    if (doDia) doDia.push(sessao)
-    else porDia.set(sessao.dia, [sessao])
-  }
-  // Um dia depois de hoje só existe se o relógio de um dos computadores estiver errado
-  const batidos = [...porDia]
-    .filter(([dia, doDia]) => dia <= hoje && fecharDia(ctx, doDia).bateu)
-    .map(([dia]) => dia)
-    .sort()
+  const batidos = subidas(ctx, sessoes, hoje)
+  const ultimo = batidos[batidos.length - 1]
+  return ultimo ? descer(ultimo.embalo, ultimo.dia, hoje) : 0
+}
 
-  let embalo = 0
-  let anterior: Dia | null = null
-  for (const dia of batidos) {
-    embalo = descer(embalo, anterior, dia) + 1
-    anterior = dia
+/** O maior embalo que a pessoa já teve, até o dia dado. */
+export function maiorEmbalo(ctx: SoConfig, sessoes: readonly TempoTreinado[], hoje: Dia): number {
+  return Math.max(0, ...subidas(ctx, sessoes, hoje).map(({ embalo }) => embalo))
+}
+
+/** Os dias com a meta batida, na ordem, e em quanto o embalo ficou em cada um. */
+function subidas(
+  ctx: SoConfig,
+  sessoes: readonly TempoTreinado[],
+  hoje: Dia,
+): { dia: Dia; embalo: number }[] {
+  const lista: { dia: Dia; embalo: number }[] = []
+  for (const [dia, { bateu }] of diasTreinados(ctx, sessoes)) {
+    // Um dia depois de hoje só existe se o relógio de um dos computadores estiver errado
+    if (!bateu || dia > hoje) continue
+    const anterior = lista[lista.length - 1]
+    lista.push({ dia, embalo: (anterior ? descer(anterior.embalo, anterior.dia, dia) : 0) + 1 })
   }
-  return descer(embalo, anterior, hoje)
+  return lista
 }
 
 /** Tira 1 por dia perdido entre os dois, sem contar nenhum deles. */
-function descer(embalo: number, ultimoBatido: Dia | null, dia: Dia): number {
-  if (ultimoBatido === null) return embalo
+function descer(embalo: number, ultimoBatido: Dia, dia: Dia): number {
   const perdidos = Math.max(0, diasEntre(ultimoBatido, dia) - 1)
   return Math.max(0, embalo - perdidos)
 }

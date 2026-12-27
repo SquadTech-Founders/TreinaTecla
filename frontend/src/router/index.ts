@@ -48,6 +48,7 @@ const TesteView = () => import('@/views/TesteView.vue')
 const RevisaoView = () => import('@/views/RevisaoView.vue')
 const ConfiguracoesView = () => import('@/views/ConfiguracoesView.vue')
 const MapaCalorView = () => import('@/views/MapaCalorView.vue')
+const ProgressoView = () => import('@/views/ProgressoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -138,7 +139,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/progresso',
     name: 'progresso',
-    component: EmConstrucaoView,
+    component: ProgressoView,
     meta: { titulo: 'Progresso', area: 'app' },
   },
   {

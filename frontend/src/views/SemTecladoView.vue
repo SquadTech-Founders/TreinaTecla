@@ -15,10 +15,9 @@ import { ehTeclaFisica } from '@/teclado/fisico'
 
 const TEXTOS = {
   titulo: 'Opa, cadê o teclado?',
-  // Na H22, com a tela Progresso pronta: "dá pra espiar seu progresso" e "Ver meu progresso"
   explicacao:
-    'Esse curso é pra teclado físico de computador ou notebook. Pelo celular dá pra espiar os módulos, mas o treino não abre.',
-  verModulos: 'Ver os módulos do curso',
+    'Esse curso é pra teclado físico de computador ou notebook. Pelo celular dá pra espiar seu progresso, mas o treino não abre.',
+  verProgresso: 'Ver meu progresso',
   copiar: 'Copiar link pro computador',
   copiou: 'Link copiado! Manda pra você mesmo e abre no computador.',
   naoCopiou: 'Não deu pra copiar. O endereço é esse aqui:',
@@ -75,7 +74,7 @@ async function copiarLink() {
     <p class="explicacao">{{ TEXTOS.explicacao }}</p>
 
     <div class="botoes">
-      <BotaoAcao :to="{ name: 'jornada' }" grande>{{ TEXTOS.verModulos }}</BotaoAcao>
+      <BotaoAcao :to="{ name: 'progresso' }" grande>{{ TEXTOS.verProgresso }}</BotaoAcao>
       <BotaoAcao variante="secundario" grande @click="copiarLink">
         <svg
           viewBox="0 0 24 24"

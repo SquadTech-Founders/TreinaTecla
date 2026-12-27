@@ -25,8 +25,8 @@ manutenção) e a **H16** (recuperação depois de reprovar).
 link por e-mail), a **H33b** (a conta só nasce depois de confirmar o e-mail), a **H19** (o progresso
 sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo progresso em outro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
-**M4 — Visualização:** em andamento, com a **H21** (mapa de calor e treino de uma tecla só) e a **H36**
-(meta mínima diária e embalo).
+**M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
+(meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
 
 ---
 
@@ -52,6 +52,7 @@ TreinaTecla/
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo, onde o progresso está, a espera da conta),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido),
+│     │                 progresso/ (os gráficos por dia, os cartões e o quadro de dias treinados),
 │     │                 configuracoes/ (o perfil, mudar nome e senha, os sons e apagar o progresso)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
@@ -125,7 +126,8 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
 | `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
-| `meta.ts` | A meta mínima diária e o embalo |
+| `meta.ts` | A meta mínima diária, o embalo e o recorde dele |
+| `evolucao.ts` | A precisão e o PPM de cada dia, para os gráficos |
 | `estado.ts` / `util.ts` | Estado inicial, cópia do estado, teclas liberadas; datas e sorteios |
 
 Como o resto do app usa o motor:
@@ -468,6 +470,68 @@ Um mínimo por dia, sem limite máximo (DEC-033). O cartão **Meta de hoje** fic
 6. **O mesmo número em outro computador:** com a API rodando, entre na sua conta nesta janela e clique
    em **Levar pra minha conta**. Depois, entre nela em outro navegador: o embalo é o mesmo.
 
+### Progresso (`/progresso`)
+
+A evolução do aluno, com os dados das sessões dele. A precisão vem primeiro: a velocidade é
+consequência.
+
+- **Cartões:** precisão, velocidade e tempo seguem o período (7 dias, 30 dias ou Tudo). O embalo é o
+  de hoje, com o maior que a pessoa já teve (DEC-308).
+- **O que entra na precisão e na velocidade (DEC-309):** treino, teste, revisão e recuperação. A prática
+  da aula e o treino de uma tecla só contam no tempo treinado, mas ficam fora desses dois.
+- **Um ponto por dia treinado (DEC-310):** dia sem treino não abre buraco no gráfico. Ele aparece no
+  quadro **Dias treinados**, que mostra as últimas 4 semanas.
+- **M1, M2... (DEC-311):** uma linha em pé no primeiro dia de cada módulo. Chegam teclas novas, e é
+  normal cair um pouco ali.
+- **"+5 pontos":** compara os primeiros dias treinados do período com os últimos, até 3 de cada lado
+  (`EVOLUCAO_DIAS_COMPARADOS` [H]). Quem caiu vê o número em cinza, e não em vermelho.
+- **As contas somam teclas e tempo,** e não tiram a média das sessões: uma rodada grande pesa mais.
+- **Nada novo é guardado:** tudo sai das sessões que já ficam no navegador e na conta.
+- **Chart.js:** só as peças usadas, e só quem abre esta tela baixa a biblioteca. O canvas não entende
+  `var(--roxo)`, então o componente lê a cor do tema e desenha de novo quando ele muda.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/motor/evolucao.ts` | A precisão e o PPM de cada dia, e quanto mudou |
+| `src/motor/meta.ts` | `diasTreinados` e `maiorEmbalo` |
+| `src/curso/evolucao.ts` | Quais sessões entram, onde cada módulo começou e os textos |
+| `src/components/progresso/` | O gráfico, os cartões, o quadro de dias e o caminho dos módulos |
+| `src/views/ProgressoView.vue` | A tela |
+
+#### Conferir à mão (critério da H22)
+
+1. Numa **janela anônima**, use o atalho da H12b (em "O caminho do módulo") com `indice = 1` e, antes
+   de recarregar, cole também este. São 8 dias de treino, com o módulo 2 começando no quinto:
+
+   ```js
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   salvo.aulas.jklc = { partesFeitas: 9, concluida: true }
+   const treinos = [
+     [40, 90, 6], [20, 91, 7], [18, 94, 9], [15, 96, 12],
+     [6, 92, 9], [4, 95, 11], [2, 96, 13], [1, 97, 15],
+   ]
+   salvo.sessoes = treinos.map(([diasAtras, precisao, ppm], i) => {
+     const d = new Date(Date.now() - 4 * 3600000)
+     d.setDate(d.getDate() - diasAtras)
+     const dois = (n) => String(n).padStart(2, '0')
+     return {
+       tipo: 'treino', etapaId: i < 4 ? 'asdf' : 'jklc', iniciadaEm: d.toISOString(),
+       dia: `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`,
+       nivelAjuda: 3, usouAjuda: false, caracteres: ppm * 25, acertos: precisao, erros: 100 - precisao,
+       ppm, precisao: precisao / 100, taxaHesitacao: 0.02, duracaoMs: 5 * 60000, qualificou: false,
+       teclaFraca: false, dedoCerto: null,
+     }
+   })
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+2. Recarregue e abra **Progresso**. Em 30 dias, são 7 pontos em cada gráfico, e a linha **M2** fica no
+   dia em que a precisão caiu. O tempo diz **35 min em 7 dias**.
+3. Clique em **7 dias**: ficam 4 pontos e 20 min. Em **Tudo**, são 8 pontos, e aparece o **M1**.
+4. Passe o mouse num ponto: aparecem o dia e o número. Troque o tema: os gráficos mudam de cor.
+5. Na Jornada, faça uma rodada de treino e volte: o dia de hoje entrou nos gráficos e no quadro.
+6. Com o celular do F12 ligado, abra http://localhost:5173/treino e clique em **Ver meu progresso**.
+
 ### Revisões espaçadas (`/revisao`)
 
 A mão esquece o que não usa. Por isso, o módulo com `revisar` ligado no banco (hoje, só o 5) entra
@@ -626,7 +690,7 @@ do teclado e o treino não: no lugar deles aparece o aviso "Opa, cadê o teclado
 | Aparelho | O que acontece ao tentar treinar |
 |---|---|
 | Computador ou notebook | Nada muda: o aviso nem aparece |
-| Celular ou tablet | Aviso, com **Ver os módulos do curso** e **Copiar link pro computador** |
+| Celular ou tablet | Aviso, com **Ver meu progresso** e **Copiar link pro computador** |
 | Apertou uma tecla de verdade no aviso | Segue para a checagem do layout e, depois dela, para o treino |
 
 - **Como descobre:** o navegador não diz se há teclado. O app pergunta se o jeito principal de
@@ -1269,6 +1333,7 @@ importar.py ──► R__vocabulario.sql ──► Flyway ──► tabela palav
 | Vue | 3.5 | A 3.6 ainda está em release candidate |
 | Vite | 8 | |
 | Vue Router / Pinia | 5 / 4 | |
+| Chart.js | 4.6 | Os gráficos da tela Progresso (H22) |
 | TypeScript | 6.0 | Travado pelo create-vue 3.24.0 (compatível com o vue-tsc). O 7 fica para depois |
 | Vitest | 4.1 | Travado pelo create-vue 3.24.0. O 5 fica para depois |
 | ESLint / Oxlint / Prettier | 10 / 1.82 / 3.9 | |
@@ -1700,6 +1765,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Curso | `MapaCalorView.spec.ts`, `mapa.spec.ts` (`curso/`) | As cores seguem os 5 estados, e clicar leva para o treino da tecla (critério da H21); abre na mais fraca; a dica de cada caso; tecla sem aula fica de fora; computador novo espera a conta |
 | Curso | `FocoView.spec.ts` | A rodada só da tecla escolhida, a média antes e depois, a ajuda pela precisão dela, volta para o mapa quem não tem o que treinar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |
+| Curso | `ProgressoView.spec.ts`, `evolucao.spec.ts` (`curso/`), `grafico.spec.ts` | Os números e os gráficos saem das sessões do aluno (critério da H22); o período; o que fica de fora; onde cada módulo começou; o recorde do embalo; os dias treinados; trocar o tema desenha de novo. O Chart.js entra de mentira, porque o navegador dos testes não tem canvas |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
 | Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
@@ -1730,6 +1796,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Motor | `gerador.spec.ts` | RN01 (só teclas liberadas), exercício motor rotulado, 60/25/15, nada repetido em seguida, teste com 150 caracteres, achados 1 e 3, cota mínima por tecla (critério da H35); a recuperação mira as teclas fracas e leva elas para a meta (critério da H16); o treino de uma tecla só tem ela em todos os itens (H21) |
 | Motor | `progressao.spec.ts` | Treino não aprova, motivos, avanço (X testes em Y dias), ajuda no módulo 5, escada 1-3-7-14-30-60 e manutenção, um degrau por vez para cima e para baixo |
 | Motor | `meta.spec.ts` | Bater a meta soma 1 dia, e treinar menos não soma (critério da H36); cada dia perdido tira 1, nunca abaixo de zero; dois computadores com metas diferentes; sessão antiga sem meta |
+| Motor | `evolucao.spec.ts` | A soma das teclas e do tempo, um ponto por dia, e a comparação dos primeiros dias com os últimos (H22) |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
 | Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor, transições mais lentas |
 | Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas; níveis de ajuda; dia do aluno |
