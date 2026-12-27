@@ -10,18 +10,17 @@
 // sessão e o resultado (a tela que usa a área cuida disso, com os eventos que ela emite).
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 
-import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import AjudaVisual from '@/components/teclado/AjudaVisual.vue'
+import CaixaPausa from '@/components/treino/CaixaPausa.vue'
+import RecadoTecla from '@/components/treino/RecadoTecla.vue'
 import { useCapturaTeclas } from '@/composables/useCapturaTeclas'
+import { useRecado } from '@/composables/useRecado'
 import {
   digitarCaractere,
   errosSeguidos,
   iniciarDigitacao,
-  nomeTecla,
   pausarDigitacao,
-  semAcento,
   terminouDigitacao,
-  tipoDoErro,
   type Conteudo,
   type ContextoMotor,
   type Evento,
@@ -54,22 +53,7 @@ const emit = defineEmits<{
 }>()
 
 const TEXTOS = {
-  comecarTitulo: 'Bora começar?',
-  comecar: 'Clica aqui pra começar',
-  pausaTitulo: 'Pausado',
-  pausaTexto: 'Nenhuma tecla tá sendo gravada agora.',
-  continuar: 'Clica aqui pra continuar',
   legendaMotor: 'sublinhado pontilhado = exercício motor (não é palavra)',
-  capsLock: 'O Caps Lock tá ligado. Aperta ele de novo pra desligar.',
-  eraMinuscula: 'Aqui é letra minúscula: solta o Shift.',
-  eraMaiuscula: 'Aqui é letra maiúscula: segura o Shift.',
-  acentoEsperando: 'Isso aí é um acento: ele tá esperando a próxima letra.',
-  sobrouAcento: (letra: string) => `Saiu com acento, mas aqui é ${letra} sem acento.`,
-  faltouAcento: (letra: string) => `Faltou o acento: aqui é ${letra}.`,
-  // "Saiu S, mas aqui é D. O cursor espera."
-  saiu: 'Saiu',
-  masAquiE: ', mas aqui é',
-  cursorEspera: '. O cursor espera.',
 }
 
 // shallowRef: a digitação é trocada inteira a cada tecla, não precisa ser reativa por dentro
@@ -148,42 +132,7 @@ function chaveDaLetra(posicao: number) {
   return posicao === cursor && errado !== null ? `${posicao}-${eventos.length}` : posicao
 }
 
-/** O erro de agora: o que saiu, o que era para sair e de que tipo foi. */
-const erro = computed(() => {
-  const { alvos, posicao, errado } = digitacao.value
-  const esperado = alvos[posicao]
-  if (errado === null || esperado === undefined) return null
-  return {
-    saiu: nomeTecla(errado),
-    era: nomeTecla(esperado),
-    tipo: tipoDoErro(esperado, errado),
-  }
-})
-
-/** Apertou um acento numa letra que não pede acento: nada aparece, e parece que travou. */
-const acentoSemQuerer = computed(() => {
-  const { alvos, posicao } = digitacao.value
-  const esperado = alvos[posicao] ?? ''
-  return acentoEsperando.value && esperado === semAcento(esperado)
-})
-
-/** O dedo acertou a letra, mas sobrou ou faltou Shift, Caps Lock ou acento: explica o quê. */
-const aviso = computed(() => {
-  if (acentoSemQuerer.value) return TEXTOS.acentoEsperando
-  if (capsLock.value) return TEXTOS.capsLock
-  switch (erro.value?.tipo) {
-    case 'era_minuscula':
-      return TEXTOS.eraMinuscula
-    case 'era_maiuscula':
-      return TEXTOS.eraMaiuscula
-    case 'sobrou_acento':
-      return TEXTOS.sobrouAcento(erro.value.era)
-    case 'faltou_acento':
-      return TEXTOS.faltouAcento(erro.value.era)
-    default:
-      return null
-  }
-})
+const { erro, aviso } = useRecado(digitacao, capsLock, acentoEsperando)
 
 /** Errou seguido a mesma tecla: no nível 4, a dica do dedo aparece. */
 const travou = computed(
@@ -233,14 +182,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
         >
       </p>
 
-      <div v-if="!gravando && !terminou" class="pausa">
-        <div class="pausa-caixa">
-          <p class="pausa-titulo">{{ comecou ? TEXTOS.pausaTitulo : TEXTOS.comecarTitulo }}</p>
-          <p v-if="comecou" class="pausa-texto">{{ TEXTOS.pausaTexto }}</p>
-          <!-- Sem @click aqui: o clique sobe até a <section>, que devolve o foco ao campo -->
-          <BotaoAcao>{{ comecou ? TEXTOS.continuar : TEXTOS.comecar }}</BotaoAcao>
-        </div>
-      </div>
+      <CaixaPausa v-if="!gravando && !terminou" :comecou="comecou" />
     </div>
 
     <AjudaVisual
@@ -253,14 +195,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
       @pediu="emit('pediuAjuda')"
     >
       <template #recado>
-        <p class="recado" role="status">
-          <span v-if="aviso" class="aviso">{{ aviso }}</span>
-          <template v-else-if="erro">
-            {{ TEXTOS.saiu }} <kbd class="saiu">{{ erro.saiu }}</kbd
-            >{{ TEXTOS.masAquiE }} <kbd>{{ erro.era }}</kbd
-            >{{ TEXTOS.cursorEspera }}
-          </template>
-        </p>
+        <RecadoTecla :aviso="aviso" :erro="erro" />
       </template>
       <template #legenda>
         <p v-if="temMotor" class="legenda">{{ TEXTOS.legendaMotor }}</p>
@@ -375,66 +310,6 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   .atual.errada {
     animation: none;
   }
-}
-
-.pausa {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pausa-caixa {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 24px;
-  border-radius: var(--raio-g);
-  background: var(--painel);
-  text-align: center;
-}
-
-.pausa p {
-  margin: 0;
-}
-
-.pausa-titulo {
-  font-family: var(--fonte-titulo);
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.pausa-texto {
-  color: var(--texto2);
-  font-size: 14px;
-}
-
-.recado {
-  margin: 0;
-  color: var(--texto2);
-  font-size: 16px;
-}
-
-.recado kbd {
-  color: var(--texto);
-  font-family: var(--fonte-digitacao);
-  font-weight: 700;
-}
-
-.recado .saiu {
-  color: var(--erro);
-}
-
-.aviso {
-  display: inline-block;
-  padding: 8px 12px;
-  border-radius: var(--raio-p);
-  background: var(--aviso-fundo);
-  color: var(--aviso);
-  font-size: 14px;
-  font-weight: 700;
 }
 
 .legenda {

@@ -20,10 +20,11 @@ export const DIAS_DO_QUADRO = 28
 
 /**
  * Os gráficos juntam treino, teste, revisão e recuperação. Ficam de fora a prática da aula, que não
- * tem nota, e o treino de uma tecla só, que é exercício puro e sai mais lento.
+ * tem nota, o treino de uma tecla só, que é exercício puro e sai mais lento, e os jogos, que têm
+ * letra solta e a pressão do relógio.
  */
 export function entraNoGrafico({ tipo }: SessaoSalva): boolean {
-  return tipo !== 'aula' && tipo !== 'foco'
+  return tipo !== 'aula' && tipo !== 'foco' && tipo !== 'jogo'
 }
 
 /** Um dia depois de hoje só existe se o relógio de um dos computadores estiver errado. */

@@ -35,6 +35,24 @@ describe('analisarSessao', () => {
     expect(resumo.porUnidade.a).toEqual({ tentativas: 2, erros: 0, tempoMedioMs: 200 })
   })
 
+  it('letras soltas (jogos): só a precisão de cada tecla, sem tempo nem transição', () => {
+    const eventos: Evento[] = [
+      { esperado: 'k', digitado: 'k', t: 0 },
+      { esperado: 'f', digitado: 'j', t: 900 },
+      { esperado: 'f', digitado: 'f', t: 1200 },
+      { esperado: 'k', digitado: 'k', t: 2100 },
+    ]
+    const soltas = analisarSessao(CTX, eventos, { letrasSoltas: true })
+    expect(soltas.porUnidade).toEqual({
+      k: { tentativas: 2, erros: 0, tempoMedioMs: null },
+      f: { tentativas: 1, erros: 1, tempoMedioMs: null },
+    })
+    // O resto da sessão é medido igual: a duração conta para a meta do dia
+    const { observacoes: _o, porUnidade: _p, ...numeros } = analisarSessao(CTX, eventos)
+    expect(soltas).toMatchObject(numeros)
+    expect(numeros.duracaoMs).toBe(2100)
+  })
+
   it('pausa maior que 3 s fica fora das médias e conta no máximo 3 s na duração', () => {
     const eventos: Evento[] = [
       { esperado: 'a', digitado: 'a', t: 0 },

@@ -11,7 +11,20 @@ import type { ContextoMotor, Evento, MetricaSessaoUnidade, Observacao, ResumoSes
 const CARACTERES_POR_PALAVRA = 5
 const MS_POR_MINUTO = 60_000
 
-export function analisarSessao(ctx: ContextoMotor, eventos: readonly Evento[]): ResumoSessao {
+export interface OpcoesAnalise {
+  /**
+   * Cada letra só aparece depois da anterior, como no Caça às letras. O tempo mede quanto a pessoa
+   * levou para ler e reagir, e não o ritmo dela, e duas letras seguidas não são uma transição. Por
+   * isso só a precisão de cada tecla é observada: com o tempo junto, jogar deixaria a tecla "lenta".
+   */
+  letrasSoltas?: boolean
+}
+
+export function analisarSessao(
+  ctx: ContextoMotor,
+  eventos: readonly Evento[],
+  { letrasSoltas = false }: OpcoesAnalise = {},
+): ResumoSessao {
   const { PAUSA_MS, FATOR_HESITACAO } = ctx.config
   const observacoes: Observacao[] = []
   const intervalosValidos: number[] = []
@@ -32,7 +45,8 @@ export function analisarSessao(ctx: ContextoMotor, eventos: readonly Evento[]): 
 
     const alvo = ev.esperado
     // Bigrama = transição entre duas letras; o espaço não forma bigrama
-    const bigrama = anterior !== null && anterior !== ' ' && alvo !== ' ' ? anterior + alvo : null
+    const formaBigrama = !letrasSoltas && anterior !== null && anterior !== ' ' && alvo !== ' '
+    const bigrama = formaBigrama ? anterior + alvo : null
 
     if (ev.digitado === alvo) {
       if (!errouNesteAlvo) {
@@ -41,7 +55,7 @@ export function analisarSessao(ctx: ContextoMotor, eventos: readonly Evento[]): 
         if (tAnteriorCorreto !== null) {
           const dt = ev.t - tAnteriorCorreto
           if (dt <= PAUSA_MS) {
-            intervalo = dt
+            if (!letrasSoltas) intervalo = dt
             intervalosValidos.push(dt)
           }
         }

@@ -11,6 +11,7 @@
 //   1. gerarExercicio / gerarTeste   monta o texto (treino puxa as teclas fracas)
 //      gerarRecuperacao              o treino de quem reprovou, só com as teclas fracas
 //      gerarFoco                     o treino de uma tecla só, escolhida no mapa de calor
+//      gerarLetras                   letras soltas, para os jogos (src/jogos/)
 //   2. digitarCaractere              a cada tecla: cursor, erro e o evento (modo travado)
 //   3. registrarSessao               analisa, atualiza as médias e, no teste, decide se aprovou
 //   4. registrarRevisao              escada de revisões, no começo do dia (revisoesPendentes)
@@ -20,6 +21,7 @@
 
 export { CONFIG_PADRAO, type ConfigMotor } from './config'
 export {
+  continuarDigitacao,
   digitarCaractere,
   errosSeguidos,
   iniciarDigitacao,
@@ -67,6 +69,7 @@ export {
 export {
   gerarExercicio,
   gerarFoco,
+  gerarLetras,
   gerarPalavras,
   gerarPratica,
   gerarRecuperacao,
@@ -75,6 +78,7 @@ export {
   teclasMaisFracas,
   type OpcoesExercicio,
   type OpcoesFoco,
+  type OpcoesLetras,
   type OpcoesRecuperacao,
   type OpcoesTeste,
 } from './gerador'

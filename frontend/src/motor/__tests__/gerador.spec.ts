@@ -5,6 +5,7 @@ import { criarEstado, teclasAte } from '../estado'
 import {
   gerarExercicio,
   gerarFoco,
+  gerarLetras,
   gerarPalavras,
   gerarPratica,
   gerarRecuperacao,
@@ -585,5 +586,45 @@ describe('gerarFoco (o treino de uma tecla só, H21)', () => {
       tipo: 'treino',
     })
     expect(depois.unidades.k!.precisao).toBeGreaterThanOrEqual(CONFIG_PADRAO.PRECISAO_POR_TECLA)
+  })
+})
+
+describe('gerarLetras (jogos de letras soltas, H23)', () => {
+  it('uma letra por item, só ensinada, nunca o espaço nem a mesma em seguida (RN01, RN12)', () => {
+    for (const indice of MODULOS) {
+      const teclas = teclasAte(CTX, indice)
+      const itens = gerarLetras(CTX, noModulo(indice), {
+        teclas,
+        quantidade: 300,
+        rng: comSemente(indice + 1),
+      })
+      expect(itens).toHaveLength(300)
+      const letras = itens.map((item) => item.texto)
+      expect(new Set(letras)).toEqual(new Set(teclas.filter((tecla) => tecla !== ' ')))
+      expect(letras.some((letra, i) => letra === letras[i - 1])).toBe(false)
+      expect(itens.every((item) => item.tipo === 'motor')).toBe(true)
+    }
+  })
+
+  it('a primeira não repete a última que já tinha saído', () => {
+    for (let semente = 1; semente <= 50; semente++) {
+      const [primeira] = gerarLetras(CTX, noModulo(0), {
+        teclas: [...'asdf '],
+        quantidade: 1,
+        anterior: 'f',
+        rng: comSemente(semente),
+      })
+      expect(primeira!.texto).not.toBe('f')
+    }
+  })
+
+  it('puxa a tecla fraca, até o K, que não tem palavra', () => {
+    const estado = estadoTreinado(4)
+    const quantosK = (precisao: number) => {
+      estado.unidades.k = treinada({ precisao })
+      const opcoes = { teclas: teclasAte(CTX, 4), quantidade: 400, rng: comSemente(3) }
+      return gerarLetras(CTX, estado, opcoes).filter((item) => item.texto === 'k').length
+    }
+    expect(quantosK(0.7)).toBeGreaterThan(2 * quantosK(0.99))
   })
 })

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usarCelular } from '@/__tests__/aparelho'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
+import { JOGOS } from '@/jogos/catalogo'
 import { useTecladoStore } from '@/stores/teclado'
 import { criarRouter, rotas, tituloDaAba } from '..'
 
@@ -39,6 +40,7 @@ describe('rotas', () => {
       '/recuperacao',
       '/teste',
       '/revisao',
+      '/jogos/caca-letras',
       '/:caminho(.*)*',
     ])
   })
@@ -76,17 +78,37 @@ describe('rotas', () => {
       'recuperacao',
       'teste',
       'revisao',
+      'caca-letras',
     ])
   })
 
   it('só as telas que ainda não têm história pronta continuam em obra', () => {
-    const emObra = rotas.find((rota) => rota.name === 'jogos')!.component
+    const emObra = rotas.find((rota) => rota.name === 'missoes')!.component
     expect(rotas.filter((rota) => rota.component === emObra).map((rota) => rota.name)).toEqual([
       'sobre',
       'privacidade',
-      'jogos',
       'missoes',
     ])
+  })
+
+  it('jogo pronto tem rota com o nome dele, e pede o teclado conferido', () => {
+    for (const { id, nome } of JOGOS.filter((jogo) => jogo.regras)) {
+      const rota = rotas.find(({ name }) => name === id)
+      expect(rota).toMatchObject({
+        path: `/jogos/${id}`,
+        props: { id },
+        meta: { titulo: nome, area: 'treino', precisaTeclado: 'conferido' },
+      })
+    }
+  })
+
+  it('sem checagem, o jogo desvia pra ela e volta pro mesmo jogo', async () => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    const router = criarRouter(createMemoryHistory())
+    await router.push('/jogos/caca-letras')
+    expect(router.currentRoute.value.fullPath).toBe('/checar-teclado?depois=caca-letras')
+    expect(router.hasRoute('caca-letras')).toBe(true)
   })
 
   it('o onboarding tem dois passos: a checagem do teclado e o papo reto', () => {

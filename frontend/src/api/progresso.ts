@@ -27,7 +27,7 @@ export interface UnidadeDaApi extends MetricaUnidade {
 /** O resumo de uma sessão. Igual ao SessaoDto do backend. */
 export interface SessaoDaApi {
   codigo: string
-  tipo: 'treino' | 'teste' | 'revisao' | 'recuperacao' | 'foco' | 'aula'
+  tipo: 'treino' | 'teste' | 'revisao' | 'recuperacao' | 'foco' | 'aula' | 'jogo'
   etapaId: string | null
   iniciadaEm: string
   dia: Dia
@@ -44,6 +44,9 @@ export interface SessaoDaApi {
   qualificou: boolean
   teclaFraca: boolean
   dedoCerto: 'sim' | 'as-vezes' | 'nao-reparei' | null
+  /** Só no tipo 'jogo': qual foi e quantos pontos fez. */
+  jogo: string | null
+  pontos: number | null
   /** Na volta (GET), vem sempre vazio: quem guarda o tecla por tecla da sessão é o banco. */
   porUnidade: {
     unidade: string

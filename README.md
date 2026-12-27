@@ -27,6 +27,8 @@ sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo pro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
+**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos, tela Jogos e a primeira versão do Caça às
+letras).
 
 ---
 
@@ -39,6 +41,7 @@ TreinaTecla/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
 │     ├─ curso/         O roteiro das aulas, a situação de cada módulo, os números e os textos do resultado e o filtro do vocabulário
+│     ├─ jogos/         O motor de jogos: o contrato, a partida, as regras de cada jogo e o recorde
 │     ├─ progresso/     O formato do progresso salvo no navegador, juntar dois progressos, o que vai para a conta e o que chega dela
 │     ├─ som/           Os barulhinhos do treino, feitos na hora pelo navegador (sem arquivo de som)
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
@@ -53,6 +56,7 @@ TreinaTecla/
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido),
 │     │                 progresso/ (os gráficos por dia, os cartões e o quadro de dias treinados),
+│     │                 jogos/ (a área do jogo, o desenho de cada um e o resumo da partida),
 │     │                 configuracoes/ (o perfil, mudar nome e senha, os sons e apagar o progresso)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
@@ -64,7 +68,7 @@ TreinaTecla/
 │  │  ├─ treino/        Módulo "treino": o progresso guardado na conta
 │  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -124,7 +128,7 @@ TypeScript puro, sem tela e sem rede: roda inteiro no navegador.
 | `dominio.ts` | Estado de cada tecla (aquisição → consolidada), o mapa de calor e as transições mais lentas |
 | `progressao.ts` | Treino x teste, motivos de reprovação, avanço de módulo e revisões |
 | `resultado.ts` | Detalhes para a tela de resultado: cada tecla antes e depois, e as transições mais lentas |
-| `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
+| `gerador.ts` | Prática da aula, treino adaptativo, recuperação, treino de uma tecla só, letras soltas dos jogos e teste de conclusão (60% novo, 25% revisão, 15% reforço), com um mínimo de cada tecla |
 | `ajuda.ts` | Nível de ajuda visual (1 a 5) |
 | `meta.ts` | A meta mínima diária, o embalo e o recorde dele |
 | `evolucao.ts` | A precisão e o PPM de cada dia, para os gráficos |
@@ -423,7 +427,7 @@ Um mínimo por dia, sem limite máximo (DEC-033). O cartão **Meta de hoje** fic
 - **A meta:** 5 min, mais 1 min a cada 4 teclas dominadas (estáveis ou consolidadas), até 20 min.
   Os três números são [H] e ficam no `config.ts`: `META_BASE_MIN`, `META_TECLAS_POR_MINUTO` e
   `META_MAXIMA_MIN`. Na linha central inteira, são 11 teclas (com o espaço): a meta chega a 7 min.
-- **O que conta:** treino, teste, revisão, recuperação, treino de uma tecla só e a prática da aula
+- **O que conta:** treino, teste, revisão, recuperação, treino de uma tecla só, jogo e a prática da aula
   (DEC-302). É o tempo digitando: cada pausa conta no máximo 3 s.
 - **O embalo (DEC-301):** bateu a meta, sobe 1. Perdeu um dia, desce 1, sem voltar para o zero.
   Hoje só conta como perdido quando acaba, e o dia vira às 4h (RN16).
@@ -478,7 +482,7 @@ consequência.
 - **Cartões:** precisão, velocidade e tempo seguem o período (7 dias, 30 dias ou Tudo). O embalo é o
   de hoje, com o maior que a pessoa já teve (DEC-308).
 - **O que entra na precisão e na velocidade (DEC-309):** treino, teste, revisão e recuperação. A prática
-  da aula e o treino de uma tecla só contam no tempo treinado, mas ficam fora desses dois.
+  da aula, o treino de uma tecla só e os jogos contam no tempo treinado, mas ficam fora desses dois.
 - **Um ponto por dia treinado (DEC-310):** dia sem treino não abre buraco no gráfico. Ele aparece no
   quadro **Dias treinados**, que mostra as últimas 4 semanas.
 - **M1, M2... (DEC-311):** uma linha em pé no primeiro dia de cada módulo. Chegam teclas novas, e é
@@ -531,6 +535,58 @@ consequência.
 4. Passe o mouse num ponto: aparecem o dia e o número. Troque o tema: os gráficos mudam de cor.
 5. Na Jornada, faça uma rodada de treino e volte: o dia de hoje entrou nos gráficos e no quadro.
 6. Com o celular do F12 ligado, abra http://localhost:5173/treino e clique em **Ver meu progresso**.
+
+### Jogos (`/jogos`)
+
+Os jogos quebram a repetição do treino, cada um treinando uma habilidade. Todos rodam em cima do mesmo
+motor (`src/jogos/`): um jogo novo é só um desenho e um jeito de contar ponto.
+
+```
+gerador do motor ──► partida.ts ──► AreaJogo ──► store progresso
+(só tecla ensinada)  (modo travado,  (captura,     (registrarSessao: as médias
+                      placar)         relógio)      das teclas, nunca aprova)
+```
+
+- **O contrato (`tipos.ts`, doc 02 §9.5):** o que pedir ao gerador, quanto vale cada tecla e quando acaba.
+  Funções puras, como as do motor.
+- **Caça às letras:** aparece uma letra, e a pessoa acha a tecla sem olhar pro teclado. As mais fracas
+  aparecem mais, até o K, que não tem palavra na linha central. São 2 minutos (`JOGO_DURACAO_MS`): o
+  relógio começa na primeira tecla e para na pausa, com a letra escondida.
+- **Errar custa mais do que demorar (P01):** certa de primeira dá 10 pontos, e erro tira 20
+  (`JOGO_PONTOS_ACERTO` e `JOGO_PONTOS_ERRO`). Corrigir não devolve, e os pontos não ficam negativos.
+- **É um extra:** conta na meta do dia e na precisão das teclas, mas não aprova módulo, não conta como a
+  rodada de quem reprovou, não libera a revisão e fica fora dos gráficos de precisão e velocidade.
+- **O ritmo da tecla não muda:** numa letra solta, o tempo mede a reação, e não o ritmo de digitar. Se
+  entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor.
+- **O recorde** sai das sessões, que sobem para a conta. Dois computadores mostram o mesmo.
+- **Abrem depois da aula do Módulo 1.** No celular, a tela aparece, e jogar leva para o aviso de teclado.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/jogos/tipos.ts` | O contrato de todo jogo |
+| `src/jogos/partida.ts` | O motor de jogos: a partida, tecla por tecla |
+| `src/jogos/cacaLetras.ts` | As regras do Caça às letras |
+| `src/jogos/catalogo.ts` | Os cartões da tela Jogos e o recorde |
+| `src/components/jogos/` | A área, o desenho de cada jogo, a capa do cartão e o resumo |
+| `src/views/JogosView.vue`, `JogoView.vue` | A lista e a partida |
+
+#### Conferir à mão (critério da H23)
+
+1. Numa **janela anônima**, abra http://localhost:5173/jogos: aparece o aviso de que os jogos abrem depois da
+   aula do Módulo 1, e nenhum cartão tem o botão **Jogar**.
+2. Use o atalho da H12b (em "O caminho do módulo") com `indice = 1` e, antes de recarregar, cole também o da
+   H16 (em "Recuperação depois de reprovar"), que deixa o K fraco. Recarregue a Jornada: o cartão
+   **Bateu o tédio?** diz que o jogo ajuda no K.
+3. Clique em **Jogar Caça às letras**. O tempo fica em 2:00 até a primeira tecla. Só aparecem letras do ASDF
+   e do JKLÇ, e o K sai mais que as outras.
+4. Erre uma: a letra fica vermelha e espera, saem 20 pontos, e a sequência volta a zero. Erre de novo a
+   mesma: aparece a dica do dedo.
+5. Clique em **Pausar**: a letra some, e o tempo para. **Continuar** volta de onde estava.
+6. Espere o tempo acabar. O resumo mostra os pontos e como cada tecla ficou. Jogue de novo e passe: **Novo
+   recorde!**
+7. No **Mapa de calor**, a precisão do K mudou. Na tela Jogos, o recorde está no cartão.
+8. **O mesmo recorde em outro computador:** com a API rodando, entre na sua conta e clique em **Levar pra
+   minha conta**. Depois, entre nela em outro navegador e abra Jogos.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -697,7 +753,7 @@ do teclado e o treino não: no lugar deles aparece o aviso "Opa, cadê o teclado
   apontar é o dedo (`pointer: coarse`) e, se for, espera uma tecla com posição (`event.code`).
   O teclado da tela do celular não manda essa posição. O tamanho da janela não conta.
 - **Quem decide é o router:** cada rota diz em `meta.precisaTeclado` se precisa de um teclado
-  `'fisico'` ou já `'conferido'` (com a checagem feita). Os jogos e o teste vão usar o mesmo campo.
+  `'fisico'` ou já `'conferido'` (com a checagem feita). Os jogos e o teste usam o mesmo campo.
 - **Notebook com tela de toque:** alguns se apresentam como tablet, principalmente no Firefox
   do Windows. Basta apertar uma tecla, e depois da checagem o aviso não volta.
 - **Privacidade:** a tela só confere **se** chegou uma tecla. Não olha nem guarda qual foi.
@@ -833,8 +889,8 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   trouxe o `aulas`, a 3 (H13), o `dedoCerto`, a 4 (H15), as falhas da revisão e a sessão do tipo
   `revisao`, a 5 (H16), a sessão do tipo `recuperacao` e o `teclaFraca` (se sobrou tecla fraca no
   fim da sessão, sem dizer qual), a 6 (H19), o que o envio para a conta precisa, a 7 (H34), o
-  `recomecos`, a 8 (H21), a sessão do tipo `foco`, e a 9 (H36), a sessão do tipo `aula` e o `metaMin`
-  (a meta do dia de cada sessão).
+  `recomecos`, a 8 (H21), a sessão do tipo `foco`, a 9 (H36), a sessão do tipo `aula` e o `metaMin`
+  (a meta do dia de cada sessão), e a 10 (H23), a sessão do tipo `jogo`, com o jogo e os pontos.
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -1555,7 +1611,8 @@ coluna por coluna.
 
 Na volta, vêm todas as sessões, da mais antiga para a mais nova, com o `porUnidade` (o tecla por tecla de cada uma)
 sempre vazio: o navegador não usa. O `tipo` da sessão é `treino`, `teste`, `revisao`, `recuperacao`, `foco` (o
-treino de uma tecla só) ou `aula` (a prática da aula). O `metaMin` é a meta do dia dela, em minutos, ou `null` nas
+treino de uma tecla só), `aula` (a prática da aula) ou `jogo` (uma partida). Só nela, o `jogo` diz qual foi
+(`caca-letras`), e o `pontos`, quanto fez: nas outras, os dois são `null`. O `metaMin` é a meta do dia dela, em minutos, ou `null` nas
 sessões de antes da H36. Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
 dominar) e os testes aprovados (saem das sessões).
 
@@ -1678,7 +1735,7 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V10__descricao.sql`).
+`backend/src/main/resources/db/migration` com a próxima versão (`V11__descricao.sql`).
 A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
 quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
 importador.
@@ -1729,11 +1786,11 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V9 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V10 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
 | Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos. E mudar a senha estando logado (H34): pede a atual, limita os chutes, respeita o "Continuar conectado" |
-| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, e a prática da aula (H36), com a meta do dia |
+| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, e a partida de um jogo (H23), com os pontos |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
@@ -1764,6 +1821,9 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Curso | `RecuperacaoView.spec.ts`, `recuperacao.spec.ts` (`curso/`) | Reprovou, treinou, a recuperação mira as teclas fracas, e o teste libera (critério da H16); as três partes e o teclado que some; duas partes no módulo 1; para onde vai quem não precisa dela |
 | Curso | `MapaCalorView.spec.ts`, `mapa.spec.ts` (`curso/`) | As cores seguem os 5 estados, e clicar leva para o treino da tecla (critério da H21); abre na mais fraca; a dica de cada caso; tecla sem aula fica de fora; computador novo espera a conta |
 | Curso | `FocoView.spec.ts` | A rodada só da tecla escolhida, a média antes e depois, a ajuda pela precisão dela, volta para o mapa quem não tem o que treinar |
+| Jogos | `JogoView.spec.ts` | Uma partida inteira do Caça às letras (critério da H23): só tecla ensinada, as médias mudam, nada é aprovado; o relógio que espera e para, o recado e a dica do dedo, o recorde, a meta do dia |
+| Jogos | `partida.spec.ts`, `catalogo.spec.ts` (`jogos/`), `useCronometro.spec.ts` | O contrato, o placar em que errar pesa mais que demorar (P01), o conteúdo que nunca acaba, o recorde de cada jogo, o relógio |
+| Jogos | `JogosView.spec.ts` | Os três cartões, "Em breve", o recorde, o que falta para abrir, API fora do ar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |
 | Curso | `ProgressoView.spec.ts`, `evolucao.spec.ts` (`curso/`), `grafico.spec.ts` | Os números e os gráficos saem das sessões do aluno (critério da H22); o período; o que fica de fora; onde cada módulo começou; o recorde do embalo; os dias treinados; trocar o tema desenha de novo. O Chart.js entra de mentira, porque o navegador dos testes não tem canvas |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
@@ -1799,7 +1859,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Motor | `evolucao.spec.ts` | A soma das teclas e do tempo, um ponto por dia, e a comparação dos primeiros dias com os últimos (H22) |
 | Motor | `resultado.spec.ts` | Cada tecla antes e depois da sessão, as transições mais lentas |
 | Motor | `metricas.spec.ts`, `dominio.spec.ts` | Média móvel (achado 2), os 5 estados de cada tecla, mapa de calor, transições mais lentas |
-| Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas; níveis de ajuda; dia do aluno |
+| Motor | `analise.spec.ts`, `ajuda.spec.ts`, `util.spec.ts` | Erro duplo no mesmo alvo, pausa, bigrama, travadas, letras soltas sem tempo (H23); níveis de ajuda; dia do aluno |
 
 Os testes do motor leem o catálogo de módulos de
 `backend/src/test/resources/contratos/etapas.json`, o mesmo contrato que o backend
@@ -1902,7 +1962,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V10__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V11__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |

@@ -6,7 +6,7 @@
 //   - a posição que teve erro fica marcada, mesmo depois de corrigida (RN07).
 //
 // Aqui só existem caracteres e tempos. Quem escuta o teclado é o composable
-// useCapturaTeclas; quem desenha é a AreaTreino. Os jogos (M5) vão usar estas
+// useCapturaTeclas; quem desenha é a AreaTreino. Os jogos (src/jogos/) usam estas
 // mesmas funções, com outro desenho por cima.
 
 import type { ContextoMotor, Evento } from './tipos'
@@ -41,6 +41,11 @@ export function iniciarDigitacao(texto: string): Digitacao {
     voltandoDePausa: false,
     ajusteMs: 0,
   }
+}
+
+/** Mais texto no fim, sem mexer no que já foi digitado: num jogo, ninguém sabe quanto vai precisar. */
+export function continuarDigitacao(digitacao: Digitacao, texto: string): Digitacao {
+  return { ...digitacao, alvos: [...digitacao.alvos, ...texto.normalize('NFC')] }
 }
 
 export function terminouDigitacao(digitacao: Digitacao): boolean {

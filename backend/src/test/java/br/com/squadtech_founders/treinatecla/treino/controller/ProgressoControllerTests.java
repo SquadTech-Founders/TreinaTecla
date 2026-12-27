@@ -97,7 +97,7 @@ class ProgressoControllerTests {
 	private static SessaoDto semTeclas(SessaoDto s) {
 		return new SessaoDto(s.codigo(), s.tipo(), s.etapaId(), s.iniciadaEm(), s.dia(), s.nivelAjuda(), s.usouAjuda(),
 				s.caracteres(), s.acertos(), s.erros(), s.ppm(), s.precisao(), s.taxaHesitacao(), s.duracaoMs(),
-				s.metaMin(), s.qualificou(), s.teclaFraca(), s.dedoCerto(), List.of());
+				s.metaMin(), s.qualificou(), s.teclaFraca(), s.dedoCerto(), s.jogo(), s.pontos(), List.of());
 	}
 
 	private int quantos(String tabela) {
@@ -277,6 +277,23 @@ class ProgressoControllerTests {
 
 			assertThat(linhas("tipo, meta_min", "sessao ORDER BY iniciada_em")).containsExactly("teste | -", "aula | 6");
 			assertThat(busca(ana).sessoes()).extracting(SessaoDto::metaMin).containsExactly(null, 6);
+		}
+
+		@Test
+		@DisplayName("A partida de um jogo (H23) sobe e volta com o nome do jogo e os pontos, até de um que ainda não existe")
+		void aPartidaVoltaComOsPontos() {
+			String semPontos = sessao(UUID.randomUUID(), "asdf", 12, null).replace("2026-12-23T12:00", "2026-12-21T12:00");
+			String partida = sessao(UUID.randomUUID(), "asdf", 12, null).replace("\"teste\"", "\"jogo\"");
+			manda(ana, pedido("", "", String.join(",", semPontos,
+					partida.replace("\"dedoCerto\"", "\"jogo\": \"caca-letras\", \"pontos\": 1240, \"dedoCerto\""),
+					sessao(UUID.randomUUID(), "asdf", 12, null).replace("\"teste\"", "\"jogo\"")
+							.replace("2026-12-23T12:00", "2026-12-24T12:00")
+							.replace("\"dedoCerto\"", "\"jogo\": \"jogo-novo\", \"pontos\": 0, \"dedoCerto\""))));
+
+			assertThat(linhas("tipo, jogo, pontos", "sessao ORDER BY iniciada_em"))
+					.containsExactly("teste | - | -", "jogo | caca-letras | 1240", "jogo | jogo-novo | 0");
+			assertThat(busca(ana).sessoes()).extracting(SessaoDto::jogo).containsExactly(null, "caca-letras", "jogo-novo");
+			assertThat(busca(ana).sessoes()).extracting(SessaoDto::pontos).containsExactly(null, 1240, 0);
 		}
 
 		@Test
@@ -578,6 +595,8 @@ class ProgressoControllerTests {
 					contrato.replace("22222222-2222-4222-8222-222222222222", "não é um código"),
 					contrato.replace("\"tipo\": \"teste\"", "\"tipo\": \"prova\""),
 					contrato.replace("\"metaMin\": 5", "\"metaMin\": 0"),
+					contrato.replace("\"jogo\": null", "\"jogo\": \"<b>\""),
+					contrato.replace("\"pontos\": null", "\"pontos\": -1"),
 					contrato.replace("\"tentativas\": 120", "\"tentativas\": -1"),
 					contrato.replace("\"sessoes\"", "\"sessao\""),
 					contrato.replace("\"recomecos\": 0,", ""),

@@ -38,6 +38,8 @@ export interface OpcoesSessao {
    * de novo um módulo já dominado); o teste é sempre do módulo atual.
    */
   indice?: number
+  /** Jogo de letras soltas: só a precisão das teclas conta (OpcoesAnalise). */
+  letrasSoltas?: boolean
 }
 
 /**
@@ -140,11 +142,11 @@ export function registrarSessao(
   estado: EstadoAluno,
   eventos: readonly Evento[],
   dia: Dia,
-  { tipo = 'teste', usouAjuda = false, indice: indiceDoTreino }: OpcoesSessao = {},
+  { tipo = 'teste', usouAjuda = false, indice: indiceDoTreino, letrasSoltas }: OpcoesSessao = {},
 ): { estado: EstadoAluno; resultado: ResultadoSessao } {
   const indice = (tipo === 'treino' ? indiceDoTreino : undefined) ?? estado.etapaAtual
   const etapa = ctx.etapas[indice] // undefined = linha central já concluída
-  const { observacoes, ...dados } = analisarSessao(ctx, eventos)
+  const { observacoes, ...dados } = analisarSessao(ctx, eventos, { letrasSoltas })
   const novo = aplicarObservacoes(ctx, estado, observacoes)
   const detalhes = {
     porTecla: resumirTeclas(ctx, estado, novo, dados, indice),

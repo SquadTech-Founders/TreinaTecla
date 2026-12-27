@@ -290,6 +290,8 @@ describe('RevisaoView', () => {
       qualificou: false,
       teclaFraca: false,
       dedoCerto: null,
+      jogo: null,
+      pontos: null,
     })
     salvarProgresso({ ...base, sessoes: [sessao('revisao'), sessao('treino')] })
     expect((await revisar()).wrapper.find('.area').exists()).toBe(true)

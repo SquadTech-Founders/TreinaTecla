@@ -37,6 +37,8 @@ function sessao(mudancas: Partial<SessaoSalva> = {}): SessaoSalva {
     qualificou: false,
     teclaFraca: false,
     dedoCerto: null,
+    jogo: null,
+    pontos: null,
     porUnidade: { f: [30, 1, 412.4], fj: [2, 2, null] },
     ...mudancas,
   }
@@ -180,8 +182,10 @@ describe('lerProgresso', () => {
     },
   )
 
-  /** A sessão como era antes da H36, sem a meta do dia. */
-  const { metaMin: _meta, ...sessaoDaV8 } = sessao()
+  /** A sessão como era antes da H23, quando não havia jogo. */
+  const { jogo: _jogo, pontos: _pontos, ...sessaoDaV9 } = sessao()
+  /** Antes da H36, sem a meta do dia. */
+  const { metaMin: _meta, ...sessaoDaV8 } = sessaoDaV9
   /** Antes da H19, sem o que o envio para a conta precisa. */
   const { codigo: _codigo, mudanca: _mudanca, porUnidade: _porUnidade, ...sessaoDaV5 } = sessaoDaV8
   /** Antes da H16, sem dizer se sobrou tecla fraca. */
@@ -287,6 +291,32 @@ describe('lerProgresso', () => {
     expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
   })
 
+  it('versão 9 (H36): vira a atual, e as sessões antigas não são de jogo nenhum', () => {
+    const texto = JSON.stringify({ ...BASE, versao: 9, sessoes: [sessaoDaV9, 'torta'] })
+    expect(lerProgresso(texto)).toEqual({ tipo: 'ok', convertido: true, progresso: BASE })
+    const semLista = JSON.stringify({ ...BASE, versao: 9, sessoes: 'x' })
+    expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
+  })
+
+  it('lê a partida de um jogo, até de um que esta versão ainda não tem', () => {
+    const partida = (jogo: string) => sessao({ tipo: 'jogo', jogo, pontos: 0 })
+    const progresso = { ...BASE, sessoes: [partida('caca-letras'), partida('jogo-do-futuro')] }
+    expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
+  })
+
+  it.each([
+    ['partida sem dizer o jogo', { tipo: 'jogo', pontos: 10 }],
+    ['partida sem os pontos', { tipo: 'jogo', jogo: 'caca-letras' }],
+    ['pontos negativos', { tipo: 'jogo', jogo: 'caca-letras', pontos: -10 }],
+    ['nome de jogo estranho', { tipo: 'jogo', jogo: '<b>', pontos: 10 }],
+    ['nome de jogo comprido demais', { tipo: 'jogo', jogo: 'a'.repeat(31), pontos: 10 }],
+    ['treino com jogo', { jogo: 'caca-letras' }],
+    ['treino com pontos', { pontos: 10 }],
+  ] as const)('%s: a sessão fica de fora', (_nome, mudancas) => {
+    const texto = JSON.stringify({ ...BASE, sessoes: [sessao(mudancas), sessao()] })
+    expect(lerProgresso(texto)).toMatchObject({ tipo: 'ok', progresso: { sessoes: [sessao()] } })
+  })
+
   it.each(['revisao', 'recuperacao', 'foco', 'aula'] as const)('lê a sessão do tipo %s', (tipo) => {
     const progresso = { ...BASE, sessoes: [sessao({ tipo, teclaFraca: true })] }
     expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
@@ -338,7 +368,7 @@ describe('lerProgresso', () => {
   })
 
   it.each([
-    ['tipo que esta versão não conhece', 'tipo', 'jogo'],
+    ['tipo que esta versão não conhece', 'tipo', 'do-futuro'],
     ['nível de ajuda 7', 'nivelAjuda', 7],
     ['precisão de 200%', 'precisao', 2],
     ['começo que não é data', 'iniciadaEm', 'ontem à noite'],
@@ -444,8 +474,26 @@ describe('resumirSessao', () => {
       qualificou: false,
       teclaFraca: true, // só que sobrou, nunca qual
       dedoCerto: null, // a pergunta vem depois do teste
+      jogo: null,
+      pontos: null,
       porUnidade: { f: [30, 1, 410.3] }, // só a soma da sessão: nunca a ordem do que foi digitado
     })
+  })
+
+  it('a partida leva o nome do jogo e os pontos', () => {
+    const resumo = resumirSessao(
+      { ...resultado, tipo: 'jogo' },
+      {
+        fim: new Date(),
+        dia: '2026-12-19',
+        metaMin: 5,
+        nivelAjuda: 4,
+        usouAjuda: false,
+        mudanca: 1,
+        jogo: { id: 'caca-letras', pontos: 0 },
+      },
+    )
+    expect(resumo).toMatchObject({ tipo: 'jogo', jogo: 'caca-letras', pontos: 0 }) // zero é ponto
   })
 
   it('sem tecla para recuperar, não sobrou fraca', () => {

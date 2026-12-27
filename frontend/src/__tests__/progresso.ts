@@ -84,6 +84,8 @@ export const TESTE_REPROVADO: SessaoSalva = {
   qualificou: false,
   teclaFraca: false,
   dedoCerto: null,
+  jogo: null,
+  pontos: null,
   porUnidade: null,
 }
 
