@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Cabeçalho da aula, do treino e do teste (telas 08 a 10 dos mockups). Toma o lugar do menu
+// Cabeçalho da aula, do treino, do teste e dos jogos (telas 08 a 10 dos mockups). Toma o lugar do menu
 // principal, para nada distrair: sair, o nome do módulo, o aviso de gravação
 // (privacidade, doc 01, seção 17), pausar e o tema.
 import { computed } from 'vue'
@@ -11,8 +11,10 @@ const props = defineProps<{
   titulo: string
   /** As teclas estão sendo capturadas agora? */
   gravando: boolean
-  /** O botão que volta para a Jornada: "Sair", "Jornada", "Desistir". */
+  /** O texto do botão que volta: "Sair", "Jornada", "Desistir". */
   sair?: string
+  /** O nome da rota desse botão, quando não é a Jornada. */
+  saida?: string
   /** Há uma rodada em andamento (mostra o botão de pausar). O teste não tem esse botão. */
   emRodada: boolean
   /** Já digitou alguma coisa nesta rodada: o botão diz Continuar em vez de Começar. */
@@ -38,7 +40,7 @@ const textoDoBotao = computed(() => {
 
 <template>
   <header class="cabecalho">
-    <BotaoAcao :to="{ name: 'jornada' }" variante="secundario">
+    <BotaoAcao :to="{ name: saida ?? 'jornada' }" variante="secundario">
       <svg
         viewBox="0 0 24 24"
         fill="none"

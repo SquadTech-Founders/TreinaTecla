@@ -52,6 +52,15 @@ export interface OpcoesFoco {
   rng?: Aleatorio
 }
 
+export interface OpcoesLetras {
+  /** As teclas já ensinadas: nada fora delas aparece (RN01). O espaço fica de fora. */
+  teclas: readonly string[]
+  quantidade: number
+  /** A última letra que já saiu, para a primeira daqui não ser igual a ela. */
+  anterior?: string
+  rng?: Aleatorio
+}
+
 export interface OpcoesTeste {
   quantidade?: number
   rng?: Aleatorio
@@ -235,6 +244,30 @@ export function gerarFoco(
   ).map((texto) => ({ texto, tipo: 'motor' }))
   separarRepetidos(itens)
   return { texto: itens.map((item) => item.texto).join(' '), itens }
+}
+
+/**
+ * LETRAS SOLTAS, para os jogos de achar a tecla: cada item é uma letra só, e as mais fracas saem
+ * mais. Nunca a mesma duas vezes seguidas.
+ */
+export function gerarLetras(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  { teclas, quantidade, anterior, rng = Math.random }: OpcoesLetras,
+): ItemConteudo[] {
+  const referencia = medianaTempoDasTeclas(estado)
+  const letras = teclas.filter((tecla) => tecla !== ' ')
+  const itens: ItemConteudo[] = []
+  let ultima = anterior
+  while (itens.length < quantidade) {
+    const podem = letras.filter((letra) => letra !== ultima)
+    const pesos = podem.map((letra) =>
+      pesoDaUnidade(ctx.config, estado.unidades[letra], referencia),
+    )
+    ultima = sortearPonderado(podem, pesos, rng)
+    itens.push({ texto: ultima, tipo: 'motor' })
+  }
+  return itens
 }
 
 /** A última parte da recuperação, dividida por igual entre as teclas fracas. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { analisarSessao } from '../analise'
 import {
+  continuarDigitacao,
   digitarCaractere,
   errosSeguidos,
   iniciarDigitacao,
@@ -132,5 +133,15 @@ describe('errosSeguidos (a dica do nível 4)', () => {
     expect(errosSeguidos(digitarTudo(inicio, 'dd'))).toBe(2)
     expect(errosSeguidos(digitarTudo(inicio, 'dda'))).toBe(0)
     expect(errosSeguidos(digitarTudo(inicio, 'ddad'))).toBe(1) // letra nova, conta nova
+  })
+})
+
+describe('continuarDigitacao (jogos)', () => {
+  it('põe mais texto no fim sem mexer no que já foi digitado, erro no meio inclusive', () => {
+    const antes = digitarTudo(iniciarDigitacao('as'), 'ax')
+    const depois = continuarDigitacao(antes, 'fa\u0301')
+    expect(depois).toEqual({ ...antes, alvos: ['a', 's', 'f', '\u00E1'] }) // o acento vem junto
+    expect(antes.alvos).toHaveLength(2)
+    expect(terminouDigitacao(digitarTudo(depois, 's'))).toBe(false)
   })
 })

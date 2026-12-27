@@ -2,18 +2,25 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatarHoras,
+  formatarPontos,
   formatarPpm,
   formatarPrazo,
   inicialDoNome,
   listarTeclas,
   formatarPrecisao,
   formatarPrecisaoExata,
+  formatarSegundos,
   formatarTempo,
   formatarTravadas,
   formatarTreinos,
 } from '../formatos'
 
 describe('formatos', () => {
+  it('pontos e segundos, no padrão brasileiro', () => {
+    expect([0, 1, 1240].map(formatarPontos)).toEqual(['0 pontos', '1 ponto', '1.240 pontos'])
+    expect([612, 1000].map(formatarSegundos)).toEqual(['0,6s', '1,0s'])
+  })
+
   it('precisão em porcentagem inteira', () => {
     expect(formatarPrecisao(0.964)).toBe('96%')
     expect(formatarPrecisao(1)).toBe('100%')

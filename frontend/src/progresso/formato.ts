@@ -29,6 +29,7 @@
 //   versão 7 (H34)   entrou o recomecos
 //   versão 8 (H21)   entrou a sessão do tipo 'foco'
 //   versão 9 (H36)   entraram a sessão do tipo 'aula' e o metaMin em cada sessão
+//   versão 10 (H23)  entraram a sessão do tipo 'jogo', o jogo e os pontos em cada sessão
 import {
   criarEstado,
   type DadosSessao,
@@ -56,7 +57,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 9
+export const VERSAO_PROGRESSO = 10
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -79,7 +80,15 @@ export const RESPOSTAS_DEDO = ['sim', 'as-vezes', 'nao-reparei'] as const
 export type RespostaDedo = (typeof RESPOSTAS_DEDO)[number]
 
 /** Os mesmos da tabela sessao. */
-const TIPOS_DE_SESSAO = ['treino', 'teste', 'revisao', 'recuperacao', 'foco', 'aula'] as const
+const TIPOS_DE_SESSAO = [
+  'treino',
+  'teste',
+  'revisao',
+  'recuperacao',
+  'foco',
+  'aula',
+  'jogo',
+] as const
 
 /**
  * Como foi uma tecla ou uma transição numa sessão: [tentativas, erros, tempo médio em ms]. Uma
@@ -128,6 +137,12 @@ export interface SessaoSalva {
   teclaFraca: boolean
   /** A autoavaliação no fim do teste (doc 01, seção 15). null = não respondeu, ou não é teste. */
   dedoCerto: RespostaDedo | null
+  /**
+   * Qual jogo foi (IdDoJogo) e quantos pontos fez. null nas sessões que não são de jogo. É um texto
+   * qualquer, e não a lista dos jogos: um app antigo guarda a partida de um jogo que ele não conhece.
+   */
+  jogo: string | null
+  pontos: number | null
   /**
    * Só até a sessão chegar na conta: depois disso, quem guarda é o banco. null também nas sessões
    * de antes da versão 6, que não tinham isso.
@@ -225,6 +240,7 @@ export function lerProgresso(texto: string | null): Leitura {
     daVersao6,
     daVersao7,
     daVersao8,
+    daVersao9,
   ].reduce((anterior, converter) => converter(anterior), lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
@@ -341,6 +357,17 @@ function daVersao8(dados: Objeto): Objeto {
   return { ...dados, versao: 9, sessoes }
 }
 
+/** Versão 9 → 10: ainda não existia jogo nenhum. */
+function daVersao9(dados: Objeto): Objeto {
+  if (dados.versao !== 9) return dados
+  const sessoes = Array.isArray(dados.sessoes)
+    ? dados.sessoes.map((sessao) =>
+        ehObjeto(sessao) ? { ...sessao, jogo: null, pontos: null } : sessao,
+      )
+    : dados.sessoes
+  return { ...dados, versao: 10, sessoes }
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -367,6 +394,8 @@ export function resumirSessao(
     nivelAjuda: NivelAjuda
     usouAjuda: boolean
     mudanca: number
+    /** Só nas partidas. */
+    jogo?: { id: string; pontos: number }
   },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
@@ -390,6 +419,8 @@ export function resumirSessao(
     qualificou: resultado.qualificou,
     teclaFraca: resultado.paraRecuperar.length > 0,
     dedoCerto: null, // a pergunta vem depois, na tela de resultado
+    jogo: extras.jogo?.id ?? null,
+    pontos: extras.jogo?.pontos ?? null,
     porUnidade: Object.fromEntries(
       Object.entries(resultado.porUnidade).map(([unidade, m]) => [
         unidade,
@@ -511,6 +542,17 @@ function ehPorUnidade(valor: unknown): boolean {
   )
 }
 
+/** O nome do jogo e os pontos vêm juntos, e só numa partida. Os limites são os da API (SessaoDto). */
+function ehJogoDaSessao({ tipo, jogo, pontos }: Objeto): boolean {
+  if (tipo !== 'jogo') return jogo === null && pontos === null
+  return (
+    typeof jogo === 'string' &&
+    jogo.length <= 30 &&
+    /^[a-z]+(-[a-z]+)*$/.test(jogo) &&
+    ehInteiro(pontos)
+  )
+}
+
 function ehSessao(valor: unknown): valor is SessaoSalva {
   return (
     ehObjeto(valor) &&
@@ -519,6 +561,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     ehInteiro(valor.mudanca, 1) &&
     (valor.porUnidade === null || ehPorUnidade(valor.porUnidade)) &&
     TIPOS_DE_SESSAO.some((tipo) => tipo === valor.tipo) &&
+    ehJogoDaSessao(valor) &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
     typeof valor.iniciadaEm === 'string' &&
     !Number.isNaN(Date.parse(valor.iniciadaEm)) &&

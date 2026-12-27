@@ -68,6 +68,7 @@ describe('TreinoView', () => {
   it('monta uma rodada de 30 itens do módulo 1, só com as teclas dele', async () => {
     const { wrapper, texto } = await montarTreino()
     expect(wrapper.get('h1').text()).toBe('Módulo 1 · ASDF (mão esquerda) — Treino')
+    expect(wrapper.get('header a').attributes('href')).toBe('/jornada')
     expect(texto().split(' ')).toHaveLength(30)
     expect(texto()).toMatch(/^[asdf ]+$/)
   })

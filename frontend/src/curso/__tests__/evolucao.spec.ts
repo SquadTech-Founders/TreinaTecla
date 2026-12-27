@@ -23,8 +23,8 @@ const sessao = (dia: string, mudancas: Partial<SessaoSalva> = {}): SessaoSalva =
 })
 
 describe('quais sessões entram', () => {
-  it('a prática da aula e o treino de uma tecla ficam fora dos gráficos', () => {
-    const tipos = ['treino', 'teste', 'revisao', 'recuperacao', 'foco', 'aula'] as const
+  it('a prática da aula, o treino de uma tecla e os jogos ficam fora dos gráficos', () => {
+    const tipos = ['treino', 'teste', 'revisao', 'recuperacao', 'foco', 'aula', 'jogo'] as const
     expect(tipos.filter((tipo) => entraNoGrafico(sessao('2026-12-26', { tipo })))).toEqual([
       'treino',
       'teste',

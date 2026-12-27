@@ -5,13 +5,13 @@ import EmConstrucaoView from '../EmConstrucaoView.vue'
 
 describe('EmConstrucaoView', () => {
   it('mostra o nome da tela e avisa que ela está em obra', async () => {
-    const { wrapper } = await montarNaRota(EmConstrucaoView, '/jogos')
-    expect(wrapper.get('h1').text()).toBe('Jogos')
+    const { wrapper } = await montarNaRota(EmConstrucaoView, '/missoes')
+    expect(wrapper.get('h1').text()).toBe('Missões')
     expect(wrapper.text()).toContain('Essa tela ainda tá em obra')
   })
 
   it('numa tela do app, oferece os módulos do curso (Jornada)', async () => {
-    const { wrapper } = await montarNaRota(EmConstrucaoView, '/jogos')
+    const { wrapper } = await montarNaRota(EmConstrucaoView, '/missoes')
     expect(wrapper.get('a').attributes('href')).toBe('/jornada')
   })
 

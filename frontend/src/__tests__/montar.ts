@@ -31,6 +31,8 @@ export async function montarNaRota(
     stubs?: Record<string, boolean>
     /** Põe o componente no document, para os campos poderem receber foco. */
     naPagina?: boolean
+    /** O que a rota passaria para a tela. */
+    props?: Record<string, unknown>
   } = {},
 ) {
   // Como no main.ts, o Pinia vem antes: o router consulta a store do teclado
@@ -41,6 +43,7 @@ export async function montarNaRota(
   await router.isReady()
 
   const montagem: ComponentMountingOptions<Component> = {
+    props: opcoes.props,
     global: { plugins: [router, pinia], stubs: opcoes.stubs },
     attachTo: opcoes.naPagina ? document.body : undefined,
   }

@@ -484,12 +484,52 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     expect(progresso.treinosNoDia('asdf', diaDoAluno(CTX))).toBe(0)
   })
 
-  it('o foco não tira a recuperação do caminho, mesmo se terminou sem tecla fraca', () => {
-    const progresso = comSFraco([
-      REPROVADO_COM_FRACA,
-      { ...REPROVADO_COM_FRACA, tipo: 'foco', teclaFraca: false },
-    ])
+  it.each([{ tipo: 'foco' }, { tipo: 'jogo', jogo: 'caca-letras', pontos: 10 }] as const)(
+    '$tipo não tira a recuperação do caminho, mesmo se terminou sem tecla fraca',
+    (extra) => {
+      const progresso = comSFraco([
+        REPROVADO_COM_FRACA,
+        { ...REPROVADO_COM_FRACA, teclaFraca: false, ...extra },
+      ])
+      expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+    },
+  )
+
+  /** Uma partida de letras soltas, uma por segundo. */
+  const jogar = (progresso: ReturnType<typeof useProgressoStore>, pontos: number) =>
+    progresso.salvarSessao(CTX, digitar('fsafds', 1000), {
+      tipo: 'jogo',
+      nivelAjuda: 4,
+      indice: 0,
+      jogo: { id: 'caca-letras', pontos },
+      letrasSoltas: true,
+    })
+
+  it('a partida (H23) mexe na precisão das teclas e não no ritmo, e não é passo do caminho', () => {
+    const progresso = comSFraco([REPROVADO_COM_FRACA])
+    const antes = progresso.aluno.unidades
+    expect(jogar(progresso, 60)).toMatchObject({ tipo: 'treino', qualificou: false })
+    expect(progresso.aluno.unidades.s!.precisao).toBeGreaterThan(antes.s!.precisao)
+    expect(progresso.aluno.unidades.f!.tentativas).toBe(antes.f!.tentativas + 2)
+    // Uma letra por segundo é o ritmo de quem procura: não pode deixar a tecla "lenta"
+    expect(progresso.aluno.unidades.f!.tempoMs).toBe(antes.f!.tempoMs)
+    expect(progresso.aluno.unidades.fs).toBeUndefined()
+
+    expect(progressoSalvo()?.sessoes[1]).toMatchObject({
+      tipo: 'jogo',
+      jogo: 'caca-letras',
+      pontos: 60,
+      etapaId: 'asdf',
+      duracaoMs: 5000, // conta na meta do dia
+    })
     expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+    expect(progresso.treinosNoDia('asdf', diaDoAluno(CTX))).toBe(0)
+  })
+
+  it('jogar no lugar da recuperação não libera o teste', () => {
+    const progresso = comSFraco([REPROVADO_COM_FRACA, { ...REPROVADO_COM_FRACA, tipo: 'treino' }])
+    jogar(progresso, 60)
+    expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['recuperacao'])
   })
 
   it('rever a aula (H36) também não é passo do caminho, nem treino', () => {
@@ -500,14 +540,21 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     expect(progresso.treinosEsperando).toBe(1) // só o teste
   })
 
-  it('o foco também não libera a revisão que não passou', () => {
+  it('o foco e o jogo também não liberam a revisão que não passou', () => {
     const { aluno, aulas } = comRevisao({ nivel: 1, proxima: '2026-12-20', falhas: 1 })
     const revisao: SessaoSalva = { ...TESTE_REPROVADO, tipo: 'revisao', etapaId: 'linha_central' }
     const precisa = (...tipos: SessaoSalva['tipo'][]) => {
-      salvarProgresso({ aluno, aulas, sessoes: tipos.map((tipo) => ({ ...revisao, tipo })) })
+      const partida = { jogo: 'caca-letras', pontos: 10 }
+      const sessoes = tipos.map((tipo) => ({
+        ...revisao,
+        ...(tipo === 'jogo' ? partida : {}),
+        tipo,
+      }))
+      salvarProgresso({ aluno, aulas, sessoes })
       return abrirDeNovo().precisaTreinarParaRevisar('linha_central')
     }
     expect(precisa('revisao', 'foco')).toBe(true)
+    expect(precisa('revisao', 'jogo')).toBe(true)
     expect(precisa('revisao', 'foco', 'treino')).toBe(false)
   })
 })

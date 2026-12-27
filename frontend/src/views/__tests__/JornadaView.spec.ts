@@ -610,3 +610,27 @@ describe('JornadaView: com conta (H19)', () => {
     })
   })
 })
+
+describe('JornadaView: o convite pro jogo (H23)', () => {
+  it('sem nenhuma aula, não aparece', async () => {
+    const { wrapper } = await montarJornada()
+    expect(wrapper.find('.tedio').exists()).toBe(false)
+  })
+
+  it('diz em qual letra o jogo ajuda; o espaço não cai nele', async () => {
+    const aluno = estadoTreinado(0)
+    aluno.unidades[' '] = treinada({ precisao: 0.8 })
+    aluno.unidades.s = treinada({ precisao: 0.9 })
+    const { wrapper } = await montarJornada({ aulas: AULA_FEITA, aluno })
+    expect(wrapper.get('.tedio p').text()).toBe(
+      'Joga uma partida. Conta na meta do dia e ajuda no S.',
+    )
+    expect(wrapper.get('.tedio a').attributes('href')).toBe('/jogos/caca-letras')
+    expect(wrapper.get('.tedio a').classes()).toContain('contorno') // o roxo é do próximo passo
+  })
+
+  it('sem letra fraca, só convida', async () => {
+    const { wrapper } = await montarJornada({ aulas: AULA_FEITA, aluno: estadoTreinado(0) })
+    expect(wrapper.get('.tedio p').text()).toBe('Joga uma partida. Conta na meta do dia.')
+  })
+})

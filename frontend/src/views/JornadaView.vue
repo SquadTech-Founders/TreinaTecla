@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Jornada (tela 06 dos mockups): onde o aluno está no curso e o próximo passo dele.
 //
-// Só mostra o que já tem dado de verdade. Os jogos (H23) entram na coluna do lado, na história deles.
+// Só mostra o que já tem dado de verdade.
 //
-// Em tela larga são duas colunas: o caminho do curso e, do lado, a meta do dia e as teclas que dão
-// trabalho. Na estreita vira uma só, com a meta antes dos módulos e as teclas no fim.
+// Em tela larga são duas colunas: o caminho do curso e, do lado, a meta do dia, as teclas que dão
+// trabalho e o convite para um jogo, que só aparece quando dá para jogar. Na estreita vira uma só, com a meta antes dos módulos e o resto no fim.
 //
 // As revisões vêm antes de tudo (RN19). Elas não trancam nada: só ficam com o botão roxo.
 //
@@ -29,6 +29,7 @@ import FaixaProgresso from '@/components/jornada/FaixaProgresso.vue'
 import CartaoMeta from '@/components/meta/CartaoMeta.vue'
 import { useAgora } from '@/composables/useAgora'
 import { useModulos } from '@/composables/useModulos'
+import { indiceEnsinado } from '@/curso/mapa'
 import { cursoConcluido, indiceDaVez, nomeCurto, situacaoDoModulo } from '@/curso/modulos'
 import { formatarPrecisao } from '@/formatos'
 import { diaDoAluno, nomeTecla, revisoesPendentes, teclasInstaveis } from '@/motor'
@@ -45,6 +46,10 @@ const TEXTOS = {
   aprendendo: 'ainda aprendendo',
   quaseLa: 'quase lá',
   verMapa: 'Ver o mapa de calor',
+  tedio: 'Bateu o tédio?',
+  jogue: (tecla: string | undefined) =>
+    `Joga uma partida. Conta na meta do dia${tecla ? ` e ajuda no ${tecla}` : ''}.`,
+  jogar: 'Jogar Caça às letras',
   modulo0: 'Módulo 0 · Posicionamento das mãos',
   concluido: 'Concluído. F e J já são de casa.',
   rever: 'Rever',
@@ -150,6 +155,15 @@ const dandoTrabalho = computed(() => {
     })
 })
 
+/** Os jogos abrem depois da primeira aula. */
+const podeJogar = computed(
+  () => indiceEnsinado(ctx.value.etapas, progresso.aluno, progresso.aulas) >= 0,
+)
+/** O jogo ajuda na letra mais fraca. O espaço não cai nele. */
+const letraFraca = computed(
+  () => dandoTrabalho.value.find(({ tecla }) => tecla !== nomeTecla(' '))?.tecla,
+)
+
 /** O botão que tinha o foco sumiu junto com o cartão: o foco vai para o começo da tela. */
 const titulo = useTemplateRef('titulo')
 
@@ -249,6 +263,13 @@ function recarregar() {
           <RouterLink :to="{ name: 'mapa-de-calor' }" class="ver-mapa">
             {{ TEXTOS.verMapa }}
           </RouterLink>
+        </section>
+        <section v-if="podeJogar" class="tedio" aria-labelledby="titulo-tedio">
+          <h2 id="titulo-tedio">{{ TEXTOS.tedio }}</h2>
+          <p>{{ TEXTOS.jogue(letraFraca) }}</p>
+          <BotaoAcao :to="{ name: 'caca-letras' }" variante="contorno">{{
+            TEXTOS.jogar
+          }}</BotaoAcao>
         </section>
       </div>
 
@@ -407,6 +428,24 @@ function recarregar() {
   background: var(--painel);
 }
 
+.tedio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+.tedio p {
+  margin: 0;
+  color: var(--texto2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tedio h2,
 .trabalho h2 {
   margin: 0;
   font-size: 19px;
@@ -537,12 +576,13 @@ h1:focus {
     flex-direction: column;
   }
 
-  /* As duas caixas do lado se separam: a meta fica antes dos módulos, e as teclas vão para o fim */
+  /* As duas caixas do lado se separam: a meta fica antes dos módulos, e o resto vai para o fim */
   .lado {
     display: contents;
   }
 
-  .trabalho {
+  .trabalho,
+  .tedio {
     order: 1;
   }
 }

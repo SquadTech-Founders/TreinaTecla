@@ -133,8 +133,8 @@ describe('progressoDaConta: o que veio da API vira o progresso deste navegador',
 
   it('app aberto há dias, servidor atualizado: a sessão que ele não conhece fica de fora', () => {
     const [treino, teste] = DA_CONTA.sessoes
-    const jogo = { ...treino!, tipo: 'jogo' as 'treino' }
-    const progresso = progressoDaConta({ ...DA_CONTA, sessoes: [jogo, teste!] }, ETAPAS)
+    const doFuturo = { ...treino!, tipo: 'do-futuro' as 'treino' }
+    const progresso = progressoDaConta({ ...DA_CONTA, sessoes: [doFuturo, teste!] }, ETAPAS)
     expect(progresso.sessoes.map((s) => s.codigo)).toEqual([teste!.codigo])
   })
 

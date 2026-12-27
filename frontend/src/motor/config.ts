@@ -153,6 +153,18 @@ export const CONFIG_PADRAO = {
    */
   EVOLUCAO_DIAS_COMPARADOS: 3,
 
+  // --- Jogos (H23) ----------------------------------------------------------
+  /** Quanto dura uma partida dos jogos com relógio. Pausado, o relógio para. */
+  JOGO_DURACAO_MS: 120_000,
+  /**
+   * Um erro tira o que 2 acertos dão. Assim, quem vai na metade da velocidade sem errar passa quem
+   * corre e erra 1 em cada 5 (P01).
+   */
+  JOGO_PONTOS_ACERTO: 10,
+  JOGO_PONTOS_ERRO: 20,
+  /** Quantas letras o Caça às letras pede ao gerador de cada vez. */
+  CACA_LETRAS_POR_VEZ: 20,
+
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */
   HORA_VIRADA_DIA: 4,

@@ -29,5 +29,5 @@ export const COMO_FUNCIONA_O_EMBALO =
 
 export function comoFuncionaAMeta(config: ConfigMotor): string {
   const { META_TECLAS_POR_MINUTO, META_MAXIMA_MIN } = config
-  return `A meta cresce 1 min a cada ${META_TECLAS_POR_MINUTO} teclas que você domina (até ${META_MAXIMA_MIN} min). Aula, treino, teste e revisão contam.`
+  return `A meta cresce 1 min a cada ${META_TECLAS_POR_MINUTO} teclas que você domina (até ${META_MAXIMA_MIN} min). Aula, treino, teste, revisão e jogo contam.`
 }

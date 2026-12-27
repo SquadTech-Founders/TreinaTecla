@@ -3,6 +3,10 @@ import { nomeTecla, type Dia, type NivelAjuda } from '@/motor'
 
 const porcentagem = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 const umaCasa = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
+const umaCasaDecimal = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
 const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 
 /** 0.964 → "96%" */
@@ -65,6 +69,21 @@ export function formatarPrazo(minutos: number): string {
 /** 1 → "1 treino", 14 → "14 treinos" */
 export function formatarTreinos(quantos: number): string {
   return quantos === 1 ? '1 treino' : `${inteiro.format(quantos)} treinos`
+}
+
+/** 1240 → "1.240" */
+export function formatarNumero(numero: number): string {
+  return inteiro.format(numero)
+}
+
+/** 1 → "1 ponto", 1240 → "1.240 pontos" */
+export function formatarPontos(quantos: number): string {
+  return quantos === 1 ? '1 ponto' : `${inteiro.format(quantos)} pontos`
+}
+
+/** 612 → "0,6s" */
+export function formatarSegundos(ms: number): string {
+  return `${umaCasaDecimal.format(ms / 1000)}s`
 }
 
 /** 1 → "1 dia", 4 → "4 dias" */

@@ -14,7 +14,7 @@ declare module 'vue-router' {
     titulo: string
     /**
      * 'app': cabeçalho com o menu principal. 'publica': cabeçalho simples.
-     * 'treino': aula, treino, foco, recuperação, teste e revisão. A tela traz o próprio cabeçalho, sem menu para não distrair.
+     * 'treino': aula, treino, foco, recuperação, teste, revisão e jogos. A tela traz o próprio cabeçalho, sem menu para não distrair.
      */
     area: 'app' | 'publica' | 'treino'
     /**
@@ -49,6 +49,8 @@ const RevisaoView = () => import('@/views/RevisaoView.vue')
 const ConfiguracoesView = () => import('@/views/ConfiguracoesView.vue')
 const MapaCalorView = () => import('@/views/MapaCalorView.vue')
 const ProgressoView = () => import('@/views/ProgressoView.vue')
+const JogosView = () => import('@/views/JogosView.vue')
+const JogoView = () => import('@/views/JogoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -127,7 +129,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/jogos',
     name: 'jogos',
-    component: EmConstrucaoView,
+    component: JogosView,
     meta: { titulo: 'Jogos', area: 'app' },
   },
   {
@@ -199,6 +201,16 @@ export const rotas: RouteRecordRaw[] = [
     name: 'revisao',
     component: RevisaoView,
     meta: { titulo: 'Revisão', area: 'treino', precisaTeclado: 'conferido' },
+  },
+
+  // Um endereço por jogo, com o nome igual ao id dele (src/jogos/tipos.ts). Não é /jogos/:id porque o
+  // "depois" da checagem do teclado guarda só o nome da rota
+  {
+    path: '/jogos/caca-letras',
+    name: 'caca-letras',
+    component: JogoView,
+    props: { id: 'caca-letras' },
+    meta: { titulo: 'Caça às letras', area: 'treino', precisaTeclado: 'conferido' },
   },
 
   // Qualquer outro endereço

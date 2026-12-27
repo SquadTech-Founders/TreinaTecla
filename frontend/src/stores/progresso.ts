@@ -79,21 +79,25 @@ export type PassoDeVolta = 'treino' | 'recuperacao'
 
 export interface OpcoesSalvarSessao {
   /**
-   * A recuperação e o foco (o treino de uma tecla só) são treinos para o motor: mexem nas médias e
-   * nunca aprovam.
+   * A recuperação, o foco (o treino de uma tecla só) e o jogo são treinos para o motor: mexem nas
+   * médias e nunca aprovam.
    */
-  tipo: TipoSessao | 'recuperacao' | 'foco'
+  tipo: TipoSessao | 'recuperacao' | 'foco' | 'jogo'
   /** O nível de ajuda em que a sessão foi feita. */
   nivelAjuda: NivelAjuda
   /** Pediu ajuda ou fez o teste com o teclado visível (doc 02, seção 10). */
   usouAjuda?: boolean
   /** O módulo da sessão (índice no catálogo). Padrão: o atual do aluno. */
   indice?: number
+  /** Só com o tipo 'jogo': qual foi e quantos pontos fez. */
+  jogo?: { id: string; pontos: number }
+  /** Jogo de letras soltas: só a precisão das teclas conta (OpcoesAnalise, no motor). */
+  letrasSoltas?: boolean
 }
 
 /** Mexe no tempo do dia, mas não é passo de caminho nenhum. */
 function ehExtra({ tipo }: SessaoSalva): boolean {
-  return tipo === 'foco' || tipo === 'aula'
+  return tipo === 'foco' || tipo === 'aula' || tipo === 'jogo'
 }
 
 export const useProgressoStore = defineStore('progresso', () => {
@@ -535,7 +539,7 @@ export const useProgressoStore = defineStore('progresso', () => {
   function salvarSessao(
     ctx: ContextoMotor,
     eventos: readonly Evento[],
-    { tipo: pedido, nivelAjuda, usouAjuda = false, indice }: OpcoesSalvarSessao,
+    { tipo: pedido, nivelAjuda, usouAjuda = false, indice, jogo, letrasSoltas }: OpcoesSalvarSessao,
   ): ResultadoSessao {
     sincronizar()
     const mudouDeModulo = indice !== undefined && indice !== aluno.value.etapaAtual
@@ -547,6 +551,7 @@ export const useProgressoStore = defineStore('progresso', () => {
       tipo,
       usouAjuda,
       indice,
+      letrasSoltas,
     })
     aluno.value = registro.estado
     mudancas.value++
@@ -554,7 +559,7 @@ export const useProgressoStore = defineStore('progresso', () => {
       ...sessoes.value,
       resumirSessao(
         { ...registro.resultado, tipo: pedido === 'teste' ? tipo : pedido },
-        { fim, dia, metaMin, nivelAjuda, usouAjuda, mudanca: mudancas.value },
+        { fim, dia, metaMin, nivelAjuda, usouAjuda, mudanca: mudancas.value, jogo },
       ),
     ]
     gravar()
@@ -635,8 +640,8 @@ export const useProgressoStore = defineStore('progresso', () => {
    * O caminho nunca fica maior do que a tela do resultado prometeu: só há recuperação se já havia
    * tecla fraca no fim do teste. E a rodada que resolve todas libera o teste de vez.
    *
-   * O treino de uma tecla só, do mapa de calor, é um extra: não conta como passo (DEC-294). A prática
-   * da aula também não: quem reprovou pode rever a aula, mas ela não é treino.
+   * O treino de uma tecla só, do mapa de calor, é um extra: não conta como passo (DEC-294). O jogo e a
+   * prática da aula também não: quem reprovou pode jogar ou rever a aula, mas isso não é treino.
    */
   function caminhoDeVolta(ctx: ContextoMotor, indice: number): PassoDeVolta[] {
     const doModulo = sessoes.value.filter(
