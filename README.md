@@ -27,8 +27,8 @@ sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo pro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
-**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos, tela Jogos e a primeira versão do Caça às
-letras).
+**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos) e a **H24** (Caça às letras
+completo: 8 modos, o anel de tempo e a sugestão de hoje).
 
 ---
 
@@ -41,7 +41,7 @@ TreinaTecla/
 │     ├─ motor/         O motor de digitação: regras do curso em TypeScript puro (sem tela, sem rede)
 │     ├─ teclado/       O teclado ABNT2: desenho das teclas, dedo de cada uma, acentos, se há teclado físico e o layout
 │     ├─ curso/         O roteiro das aulas, a situação de cada módulo, os números e os textos do resultado e o filtro do vocabulário
-│     ├─ jogos/         O motor de jogos: o contrato, a partida, as regras de cada jogo e o recorde
+│     ├─ jogos/         O motor de jogos: o contrato, a partida, os modos de cada jogo, o recorde e a sugestão de hoje
 │     ├─ progresso/     O formato do progresso salvo no navegador, juntar dois progressos, o que vai para a conta e o que chega dela
 │     ├─ som/           Os barulhinhos do treino, feitos na hora pelo navegador (sem arquivo de som)
 │     ├─ assets/        identidade.css (cores, fontes, raios), base.css e o logo da SquadTech
@@ -56,7 +56,7 @@ TreinaTecla/
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido),
 │     │                 progresso/ (os gráficos por dia, os cartões e o quadro de dias treinados),
-│     │                 jogos/ (a área do jogo, o desenho de cada um e o resumo da partida),
+│     │                 jogos/ (a escolha do modo, a área do jogo, o desenho de cada um e o resumo da partida),
 │     │                 configuracoes/ (o perfil, mudar nome e senha, os sons e apagar o progresso)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
@@ -549,44 +549,76 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
 
 - **O contrato (`tipos.ts`, doc 02 §9.5):** o que pedir ao gerador, quanto vale cada tecla e quando acaba.
   Funções puras, como as do motor.
+- **Todo jogo tem modos (H24):** cada modo é um contrato, com o seu id e o seu recorde. O id vai no campo
+  `jogo` da sessão, então modo novo não pede migração. O endereço diz o modo
+  (`/jogos/caca-letras?modo=relampago`); sem ele, a tela é a da escolha.
 - **Caça às letras:** aparece uma letra, e a pessoa acha a tecla sem olhar pro teclado. As mais fracas
-  aparecem mais, até o K, que não tem palavra na linha central. São 2 minutos (`JOGO_DURACAO_MS`): o
-  relógio começa na primeira tecla e para na pausa, com a letra escondida.
+  aparecem mais, até o K, que não tem palavra na linha central. O relógio começa na primeira tecla e para
+  na pausa, com a letra escondida.
+
+  | Modo | O que muda | Configuração |
+  |---|---|---|
+  | Contra o relógio | 2 minutos, com o anel | `JOGO_DURACAO_MS` |
+  | Relâmpago | 30 segundos, com o anel | `CACA_RELAMPAGO_MS` |
+  | Sobrevivência | A certa dá tempo, e o erro tira o dobro. O anel é o fôlego | `CACA_FOLEGO_*` |
+  | Sem errar | O primeiro erro acaba com a partida; 200 certas zeram o modo | `CACA_SEM_ERRAR_LETRAS` |
+  | Tranquilo | 40 letras, sem relógio e sem anel | `CACA_TRANQUILO_LETRAS` |
+  | Só as difíceis | Só as 3 teclas mais fracas, com o anel | `CACA_QTD_DIFICEIS` |
+  | Pisca | A letra some depois de 0,6 s, e volta para quem errou | `CACA_PISCA_MS` |
+  | Duas mãos | Uma letra de cada mão. Abre depois da aula do Módulo 2 | |
+
+- **O anel (`CACA_ANEL_*`)** é o tempo da letra. Acertou no tempo, ele aperta 3%; errou ou demorou, afrouxa
+  20%. Assim ele para onde a pessoa acerta no tempo umas 6 letras em cada 7, seja ela rápida ou devagar.
+  Acabou o anel: a letra não dá ponto, mas fica até a certa, e a sequência não quebra.
+- **A Sobrevivência sempre acaba:** cada certa devolve 2% menos que a anterior, então nem quem nunca erra
+  passa de 2 minutos.
+- **Sugestão de hoje (`sugestao.ts`):** aparece na tela Jogos quando uma tecla rara (menos de 3 palavras:
+  `MIN_PALAVRAS_POR_TECLA`) está entre as mais fracas e abaixo da precisão que o teste cobra. No mapa de
+  calor, o cartão dessa tecla ganha um botão para o jogo. Os dois levam para o modo Só as difíceis.
 - **Errar custa mais do que demorar (P01):** certa de primeira dá 10 pontos, e erro tira 20
   (`JOGO_PONTOS_ACERTO` e `JOGO_PONTOS_ERRO`). Corrigir não devolve, e os pontos não ficam negativos.
 - **É um extra:** conta na meta do dia e na precisão das teclas, mas não aprova módulo, não conta como a
   rodada de quem reprovou, não libera a revisão e fica fora dos gráficos de precisão e velocidade.
 - **O ritmo da tecla não muda:** numa letra solta, o tempo mede a reação, e não o ritmo de digitar. Se
   entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor.
-- **O recorde** sai das sessões, que sobem para a conta. Dois computadores mostram o mesmo.
+- **O recorde** é de cada modo e sai das sessões, que sobem para a conta. Dois computadores mostram o
+  mesmo.
 - **Abrem depois da aula do Módulo 1.** No celular, a tela aparece, e jogar leva para o aviso de teclado.
 
 | Arquivo | O que faz |
 |---|---|
 | `src/jogos/tipos.ts` | O contrato de todo jogo |
 | `src/jogos/partida.ts` | O motor de jogos: a partida, tecla por tecla |
-| `src/jogos/cacaLetras.ts` | As regras do Caça às letras |
-| `src/jogos/catalogo.ts` | Os cartões da tela Jogos e o recorde |
-| `src/components/jogos/` | A área, o desenho de cada jogo, a capa do cartão e o resumo |
-| `src/views/JogosView.vue`, `JogoView.vue` | A lista e a partida |
+| `src/jogos/cacaLetras.ts` | As regras do Caça às letras e o que cada modo muda |
+| `src/jogos/catalogo.ts` | Os cartões da tela Jogos, os modos e o recorde |
+| `src/jogos/sugestao.ts` | Qual tecla rara ficou para trás |
+| `src/components/jogos/` | A escolha do modo, a área, o desenho de cada jogo, a capa do cartão e o resumo |
+| `src/views/JogosView.vue`, `JogoView.vue` | A lista, e a escolha do modo com a partida |
 
-#### Conferir à mão (critério da H23)
+#### Conferir à mão (critérios da H23 e da H24)
 
 1. Numa **janela anônima**, abra http://localhost:5173/jogos: aparece o aviso de que os jogos abrem depois da
    aula do Módulo 1, e nenhum cartão tem o botão **Jogar**.
 2. Use o atalho da H12b (em "O caminho do módulo") com `indice = 1` e, antes de recarregar, cole também o da
    H16 (em "Recuperação depois de reprovar"), que deixa o K fraco. Recarregue a Jornada: o cartão
    **Bateu o tédio?** diz que o jogo ajuda no K.
-3. Clique em **Jogar Caça às letras**. O tempo fica em 2:00 até a primeira tecla. Só aparecem letras do ASDF
-   e do JKLÇ, e o K sai mais que as outras.
+3. Clique em **Jogar Caça às letras**: aparecem os 8 modos. Escolha **Contra o relógio**. O tempo fica em
+   2:00 até a primeira tecla. Só aparecem letras do ASDF e do JKLÇ, e o K sai mais que as outras.
 4. Erre uma: a letra fica vermelha e espera, saem 20 pontos, e a sequência volta a zero. Erre de novo a
    mesma: aparece a dica do dedo.
 5. Clique em **Pausar**: a letra some, e o tempo para. **Continuar** volta de onde estava.
 6. Espere o tempo acabar. O resumo mostra os pontos e como cada tecla ficou. Jogue de novo e passe: **Novo
    recorde!**
-7. No **Mapa de calor**, a precisão do K mudou. Na tela Jogos, o recorde está no cartão.
-8. **O mesmo recorde em outro computador:** com a API rodando, entre na sua conta e clique em **Levar pra
-   minha conta**. Depois, entre nela em outro navegador e abra Jogos.
+7. **O anel:** acerte umas dez seguidas, e ele fecha mais rápido. Deixe um esvaziar e só então acerte: não dá
+   ponto, a sequência continua, e o próximo vem mais folgado.
+8. Clique em **Trocar de modo** e passe por todos. Na Sobrevivência, o tempo sobe na certa e desce no erro. No
+   Sem errar, o primeiro erro acaba. No Tranquilo, o placar conta as letras que faltam. No Pisca, a letra vira
+   "?". O recorde aparece no cartão do modo que você jogou.
+9. **A sugestão:** abra **Jogos**. A caixa **Sugestão de hoje** cita o K, e o botão abre o Só as difíceis. No
+   **Mapa de calor**, escolha o K: embaixo de **Treinar só o K** tem **Caçar o K num jogo**. Jogue até o K
+   passar de 95%, e as duas somem.
+10. **O mesmo recorde em outro computador:** com a API rodando, entre na sua conta e clique em **Levar pra
+    minha conta**. Depois, entre nela em outro navegador e abra o Caça às letras.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -1821,9 +1853,10 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Curso | `RecuperacaoView.spec.ts`, `recuperacao.spec.ts` (`curso/`) | Reprovou, treinou, a recuperação mira as teclas fracas, e o teste libera (critério da H16); as três partes e o teclado que some; duas partes no módulo 1; para onde vai quem não precisa dela |
 | Curso | `MapaCalorView.spec.ts`, `mapa.spec.ts` (`curso/`) | As cores seguem os 5 estados, e clicar leva para o treino da tecla (critério da H21); abre na mais fraca; a dica de cada caso; tecla sem aula fica de fora; computador novo espera a conta |
 | Curso | `FocoView.spec.ts` | A rodada só da tecla escolhida, a média antes e depois, a ajuda pela precisão dela, volta para o mapa quem não tem o que treinar |
-| Jogos | `JogoView.spec.ts` | Uma partida inteira do Caça às letras (critério da H23): só tecla ensinada, as médias mudam, nada é aprovado; o relógio que espera e para, o recado e a dica do dedo, o recorde, a meta do dia |
-| Jogos | `partida.spec.ts`, `catalogo.spec.ts` (`jogos/`), `useCronometro.spec.ts` | O contrato, o placar em que errar pesa mais que demorar (P01), o conteúdo que nunca acaba, o recorde de cada jogo, o relógio |
-| Jogos | `JogosView.spec.ts` | Os três cartões, "Em breve", o recorde, o que falta para abrir, API fora do ar |
+| Jogos | `JogoView.spec.ts` | Uma partida inteira do Caça às letras (critério da H23): só tecla ensinada, as médias mudam, nada é aprovado; o relógio que espera e para, o recado e a dica do dedo, o recorde, a meta do dia. A escolha do modo e uma partida de vários deles (H24) |
+| Jogos | `cacaLetras.spec.ts`, `sugestao.spec.ts` (`jogos/`) | Critério da H24: o anel aperta e afrouxa, e se ajusta à pessoa; cada modo com a sua regra; em todos, só tecla ensinada (RN01), errar pesa mais que demorar (P01) e a partida acaba; qual tecla rara sugerir |
+| Jogos | `partida.spec.ts`, `catalogo.spec.ts` (`jogos/`), `useCronometro.spec.ts` | O contrato, quanto a pessoa levou em cada letra, o conteúdo que nunca acaba, os modos, o recorde de cada um, o relógio |
+| Jogos | `JogosView.spec.ts` | Os três cartões, "Em breve", os modos, a sugestão de hoje (DEC-204), o que falta para abrir, API fora do ar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |
 | Curso | `ProgressoView.spec.ts`, `evolucao.spec.ts` (`curso/`), `grafico.spec.ts` | Os números e os gráficos saem das sessões do aluno (critério da H22); o período; o que fica de fora; onde cada módulo começou; o recorde do embalo; os dias treinados; trocar o tema desenha de novo. O Chart.js entra de mentira, porque o navegador dos testes não tem canvas |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |

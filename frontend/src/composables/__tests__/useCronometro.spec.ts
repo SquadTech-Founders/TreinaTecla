@@ -13,16 +13,21 @@ afterEach(() => {
 
 function montar(ligado = false) {
   const rodando = ref(ligado)
-  let passou!: Readonly<ReturnType<typeof useCronometro>>
+  let relogio!: ReturnType<typeof useCronometro>
   const wrapper = mount(
     defineComponent({
       setup() {
-        passou = useCronometro(rodando)
+        relogio = useCronometro(rodando)
         return () => null
       },
     }),
   )
-  return { rodando, wrapper, passou: () => Math.round(passou.value) }
+  return {
+    rodando,
+    wrapper,
+    passou: () => Math.round(relogio.passou.value),
+    atualizar: () => relogio.atualizar(),
+  }
 }
 
 describe('useCronometro', () => {
@@ -45,6 +50,20 @@ describe('useCronometro', () => {
     const { passou } = montar(true)
     vi.advanceTimersByTime(300)
     expect(passou()).toBe(300)
+  })
+
+  it('atualizar põe o número em dia sem esperar, e parado não faz nada', () => {
+    const { rodando, passou, atualizar } = montar(true)
+    vi.advanceTimersByTime(150)
+    expect(passou()).toBe(100)
+    atualizar()
+    expect(passou()).toBe(150)
+    vi.advanceTimersByTime(50)
+    expect(passou()).toBe(200) // o mesmo pedaço não conta duas vezes
+    rodando.value = false
+    vi.advanceTimersByTime(5000)
+    atualizar()
+    expect(passou()).toBe(200)
   })
 
   it('saiu da tela: não sobra relógio ligado', () => {

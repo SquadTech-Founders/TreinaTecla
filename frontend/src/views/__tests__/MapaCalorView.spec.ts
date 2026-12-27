@@ -72,6 +72,19 @@ describe('MapaCalorView', () => {
     expect(wrapper.get('.tecla.destaque').text()).toBe('K')
   })
 
+  it('tecla rara que ficou pra trás: o cartão também leva pro jogo (DEC-204)', async () => {
+    salvarProgresso({ aulas: aulasFeitasAte(2), aluno: umaEmCadaEstado() })
+    const { wrapper, botao } = await abrir()
+    const links = () =>
+      wrapper.findAll('.cartao a').map((a) => [a.text(), a.attributes('href')] as const)
+    expect(links()).toEqual([
+      ['Treinar só o K', '/foco?tecla=k'],
+      ['Caçar o K num jogo', '/jogos/caca-letras?modo=dificeis'],
+    ])
+    await botao('S').trigger('click') // fraca também, mas tem palavra de sobra
+    expect(links()).toHaveLength(1)
+  })
+
   it('os botões fazem o mesmo que o desenho, e dizem o estado pro leitor de tela', async () => {
     salvarProgresso({ aulas: aulasFeitasAte(2), aluno: umaEmCadaEstado() })
     const { botao, cartao } = await abrir()

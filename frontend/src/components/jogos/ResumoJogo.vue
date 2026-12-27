@@ -6,11 +6,14 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import TeclaPorTecla from '@/components/resultado/TeclaPorTecla.vue'
 import { formatarNumero, formatarPrecisaoExata } from '@/formatos'
-import type { Placar } from '@/jogos/tipos'
+import type { IdDoJogo, MotivoDoFim, Placar } from '@/jogos/tipos'
 import type { ConfigMotor, ResultadoSessao } from '@/motor'
 
 const props = defineProps<{
   config: ConfigMotor
+  /** Para voltar para a escolha do modo. */
+  jogo: IdDoJogo
+  motivo: MotivoDoFim
   placar: Placar
   resultado: ResultadoSessao
   /** O recorde antes desta partida. null = foi a primeira. */
@@ -20,7 +23,9 @@ const emit = defineEmits<{ deNovo: [] }>()
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
-  titulo: 'Acabou o tempo! \u{1F3AE}',
+  tempo: 'Acabou o tempo! \u{1F3AE}',
+  erro: 'Errou, acabou! \u{1F3AE}',
+  letras: 'Você fez todas! \u{1F389}',
   recorde: 'Novo recorde! \u{1F3C6}',
   pontos: 'Pontos',
   seuRecorde: 'Seu recorde',
@@ -28,7 +33,7 @@ const TEXTOS = {
   sequencia: 'Melhor sequência',
   extra: 'Conta na meta do dia e no mapa de calor, mas não aprova módulo.',
   deNovo: 'Jogar de novo',
-  outros: 'Ver os jogos',
+  outroModo: 'Trocar de modo',
 }
 
 /** Na primeira partida não há o que bater, e zero ponto não é recorde de ninguém. */
@@ -56,7 +61,7 @@ onMounted(() => titulo.value?.focus())
 <template>
   <section class="resumo" aria-labelledby="titulo-resumo">
     <h2 id="titulo-resumo" ref="titulo" tabindex="-1">
-      {{ bateu ? TEXTOS.recorde : TEXTOS.titulo }}
+      {{ bateu ? TEXTOS.recorde : TEXTOS[motivo] }}
     </h2>
     <dl>
       <div v-for="[rotulo, valor] in numeros" :key="rotulo">
@@ -69,7 +74,7 @@ onMounted(() => titulo.value?.focus())
     <p>{{ TEXTOS.extra }}</p>
     <div class="botoes">
       <BotaoAcao @click="emit('deNovo')">{{ TEXTOS.deNovo }}</BotaoAcao>
-      <BotaoAcao :to="{ name: 'jogos' }" variante="secundario">{{ TEXTOS.outros }}</BotaoAcao>
+      <BotaoAcao :to="{ name: jogo }" variante="secundario">{{ TEXTOS.outroModo }}</BotaoAcao>
     </div>
   </section>
 </template>

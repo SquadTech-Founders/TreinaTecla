@@ -26,12 +26,16 @@ export function iniciarPartida(jogo: Jogo, pedido: PedidoInicial): Partida {
   return {
     digitacao: iniciarDigitacao(juntar(itens)),
     ultimoItem: ultimo(itens),
-    placar: { pontos: 0, sequencia: 0, melhorSequencia: 0 },
+    placar: jogo.comecar(pedido.ctx),
     tempoMs: 0,
+    letraDesdeMs: 0,
   }
 }
 
-/** A pessoa digitou um caractere no instante t (event.timeStamp). */
+/**
+ * A pessoa digitou um caractere no instante t (event.timeStamp). O relógio da partida tem que estar
+ * em dia (passarTempo): é ele que diz se a letra saiu no prazo.
+ */
 export function teclarNaPartida(
   jogo: Jogo,
   pedido: PedidoInicial,
@@ -40,8 +44,14 @@ export function teclarNaPartida(
   t: number,
 ): Partida {
   const digitacao = digitarCaractere(pedido.ctx, partida.digitacao, caractere, t)
-  const placar = jogo.aoTeclar(pedido.ctx, partida.placar, jogadaDe(partida.digitacao, digitacao))
-  const nova = { ...partida, digitacao, placar }
+  const { tempoMs } = partida
+  const placar = jogo.aoTeclar(pedido.ctx, partida.placar, {
+    jogada: jogadaDe(partida.digitacao, digitacao),
+    levouMs: tempoMs - partida.letraDesdeMs,
+    tempoMs,
+  })
+  const letraDesdeMs = digitacao.errado === null ? tempoMs : partida.letraDesdeMs
+  const nova = { ...partida, digitacao, placar, letraDesdeMs }
   if (digitacao.alvos.length - digitacao.posicao > FALTANDO) return nova
 
   const itens = jogo.pedirConteudo({ ...pedido, anterior: partida.ultimoItem })

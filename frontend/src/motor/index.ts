@@ -76,6 +76,7 @@ export {
   gerarTeste,
   palavrasDoModulo,
   teclasMaisFracas,
+  temDuasMaos,
   type OpcoesExercicio,
   type OpcoesFoco,
   type OpcoesLetras,

@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { analisarSessao, criarEstado, pausarDigitacao, type ItemConteudo } from '@/motor'
-import { comSemente, contextoCom, CTX } from '@/motor/__tests__/dados'
-import { cacaLetras } from '../cacaLetras'
+import { criarEstado, type ItemConteudo } from '@/motor'
+import { CTX } from '@/motor/__tests__/dados'
 import { iniciarPartida, passarTempo, teclarNaPartida, type PedidoInicial } from '../partida'
-import type { Jogada, Jogo, Partida, PedidoDeConteudo } from '../tipos'
+import type { Jogo, Lance, Partida, PedidoDeConteudo } from '../tipos'
 
 const PEDIDO: PedidoInicial = { ctx: CTX, aluno: criarEstado(), teclas: [...'asdf '] }
 
 /** Um jogo que anota o que o motor de jogos pede e conta para ele. */
 function jogoDeMentira(texto = 'asdfasdf') {
   const pedidos: PedidoDeConteudo[] = []
-  const jogadas: Jogada[] = []
+  const lances: Lance[] = []
   const jogo: Jogo = {
     id: 'caca-letras',
     habilidade: 'localizacao',
@@ -20,22 +19,37 @@ function jogoDeMentira(texto = 'asdfasdf') {
       pedidos.push(pedido)
       return [...texto].map((letra): ItemConteudo => ({ texto: letra, tipo: 'motor' }))
     },
-    aoTeclar(_ctx, placar, jogada) {
-      jogadas.push(jogada)
+    comecar: () => ({
+      pontos: 0,
+      sequencia: 0,
+      melhorSequencia: 0,
+      certas: 0,
+      limiteMs: null,
+      prazoMs: null,
+    }),
+    aoTeclar(_ctx, placar, lance) {
+      lances.push(lance)
       return { ...placar, pontos: placar.pontos + 1 }
     },
-    terminou: () => false,
+    fim: () => null,
+    faltam: () => null,
   }
   const teclar = (partida: Partida, letras: string) =>
     [...letras].reduce((p, letra, i) => teclarNaPartida(jogo, PEDIDO, p, letra, i * 300), partida)
-  return { jogo, pedidos, jogadas, teclar }
+  return { jogo, pedidos, lances, teclar }
 }
 
 describe('motor de jogos', () => {
   it('conta para o jogo o que cada tecla foi', () => {
-    const { jogo, jogadas, teclar } = jogoDeMentira()
+    const { jogo, lances, teclar } = jogoDeMentira()
     const partida = teclar(iniciarPartida(jogo, PEDIDO), 'axxsd')
-    expect(jogadas).toEqual(['certa', 'erro', 'repetido', 'corrigida', 'certa'])
+    expect(lances.map((lance) => lance.jogada)).toEqual([
+      'certa',
+      'erro',
+      'repetido',
+      'corrigida',
+      'certa',
+    ])
     expect(partida.placar.pontos).toBe(5)
     expect(partida.digitacao.posicao).toBe(3)
   })
@@ -51,77 +65,24 @@ describe('motor de jogos', () => {
     expect(pedidos[1]).toMatchObject({ teclas: PEDIDO.teclas, anterior: { texto: 'f' } })
   })
 
+  it('conta quanto a pessoa levou em cada letra; no erro, a conta continua até a certa', () => {
+    const { jogo, lances } = jogoDeMentira()
+    let partida = iniciarPartida(jogo, PEDIDO)
+    const lancesDados: [string, number][] = [
+      ['a', 0],
+      ['s', 700],
+      ['x', 1000],
+      ['d', 1900],
+      ['f', 2000],
+    ]
+    for (const [letra, ms] of lancesDados) {
+      partida = teclarNaPartida(jogo, PEDIDO, passarTempo(partida, ms), letra, ms)
+    }
+    expect(lances.map((lance) => lance.levouMs)).toEqual([0, 700, 300, 1200, 100])
+    expect(lances.map((lance) => lance.tempoMs)).toEqual([0, 700, 1000, 1900, 2000])
+  })
+
   it('jogo sem conteúdo é erro de quem escreveu o jogo', () => {
     expect(() => iniciarPartida(jogoDeMentira('').jogo, PEDIDO)).toThrow('conteúdo')
-  })
-})
-
-describe('Caça às letras', () => {
-  const pedido: PedidoInicial = { ...PEDIDO, rng: comSemente(1) }
-
-  /** Joga um segundo por tecla. acerta(n) diz se a n-ésima letra sai certa de primeira. */
-  function jogar(quantas: number, acerta: (n: number) => boolean) {
-    let partida = iniciarPartida(cacaLetras, pedido)
-    let t = 0
-    for (let n = 0; n < quantas; n++) {
-      const letra = partida.digitacao.alvos[partida.digitacao.posicao]!
-      const errada = letra === 'a' ? 's' : 'a'
-      for (const tecla of acerta(n) ? [letra] : [errada, letra]) {
-        partida = teclarNaPartida(cacaLetras, pedido, partida, tecla, (t += 1000))
-      }
-    }
-    return partida
-  }
-
-  it('acertar de primeira dá ponto e aumenta a sequência', () => {
-    expect(jogar(3, () => true).placar).toEqual({ pontos: 30, sequencia: 3, melhorSequencia: 3 })
-  })
-
-  it('errar tira ponto e quebra a sequência; corrigir não devolve', () => {
-    expect(jogar(6, (n) => n !== 4).placar).toEqual({
-      pontos: 5 * 10 - 20,
-      sequencia: 1,
-      melhorSequencia: 4,
-    })
-  })
-
-  it('os pontos nunca ficam negativos', () => {
-    expect(jogar(4, () => false).placar).toMatchObject({ pontos: 0, sequencia: 0 })
-  })
-
-  it('errar pesa mais que demorar (P01): metade das letras sem erro ganha do dobro errando 1 em 5', () => {
-    const calma = jogar(50, () => true).placar.pontos
-    const correria = jogar(100, (n) => n % 5 !== 0).placar.pontos
-    expect(calma).toBeGreaterThan(correria)
-  })
-
-  it('apertar tudo até acertar não rende nada', () => {
-    let partida = iniciarPartida(cacaLetras, pedido)
-    for (let i = 0; i < 400; i++) {
-      partida = teclarNaPartida(cacaLetras, pedido, partida, 'asdf'[i % 4]!, i * 50)
-    }
-    expect(partida.placar.pontos).toBeLessThan(50)
-  })
-
-  it('critério da H23: só letra ensinada, nunca a mesma em seguida, e os eventos são os do motor', () => {
-    const { digitacao } = jogar(200, (n) => n % 10 !== 0)
-    expect(digitacao.alvos.every((letra) => 'asdf'.includes(letra))).toBe(true)
-    expect(digitacao.alvos.some((letra, i) => letra === digitacao.alvos[i - 1])).toBe(false)
-    expect(analisarSessao(CTX, digitacao.eventos)).toMatchObject({ acertos: 180, erros: 20 })
-  })
-
-  it('acaba no tempo da configuração, e não antes', () => {
-    const ctx = contextoCom({ JOGO_DURACAO_MS: 5000 })
-    const partida = iniciarPartida(cacaLetras, pedido)
-    expect(cacaLetras.terminou(ctx, passarTempo(partida, 4999))).toBe(false)
-    expect(cacaLetras.terminou(ctx, passarTempo(partida, 5000))).toBe(true)
-  })
-
-  it('a pausa não estraga a partida', () => {
-    const partida = jogar(2, () => true)
-    const pausada = { ...partida, digitacao: pausarDigitacao(partida.digitacao) }
-    const letra = pausada.digitacao.alvos[2]!
-    const { placar } = teclarNaPartida(cacaLetras, pedido, pausada, letra, 2500)
-    expect(placar.sequencia).toBe(3)
   })
 })

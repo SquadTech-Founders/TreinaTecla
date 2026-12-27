@@ -1,18 +1,24 @@
 <script setup lang="ts">
 // Os detalhes da tecla escolhida no mapa de calor (mockup "Mapa de calor"): o estado, os números, o
-// que falta e o botão para treinar só ela.
+// que falta e o botão para treinar só ela. A tecla rara que ficou para trás também ganha o do jogo.
 import { computed } from 'vue'
 
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import SimboloEstado from '@/components/mapa/SimboloEstado.vue'
 import { COR_DO_ESTADO, dicaDaTecla, nomeDoEstado, ritmoEmTexto } from '@/curso/mapa'
+import { MODO_DIFICEIS } from '@/jogos/catalogo'
 import { formatarMs, formatarPrecisaoExata } from '@/formatos'
 import { classificarTecla, nomeTecla, ritmoDaTecla, type ContextoMotor } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
 import { codigoDoCaractere } from '@/teclado/abnt2'
 import { dedoDaTecla, descreverDedo } from '@/teclado/dedos'
 
-const props = defineProps<{ ctx: ContextoMotor; tecla: string }>()
+const props = defineProps<{
+  ctx: ContextoMotor
+  tecla: string
+  /** Quase não tem palavra e ficou para trás: sugere o Caça às letras (DEC-204). */
+  rara: boolean
+}>()
 
 const TEXTOS = {
   precisao: 'Precisão média',
@@ -70,6 +76,13 @@ const numeros = computed(() => {
     <p class="dica">{{ dicaDaTecla(ctx, progresso.aluno, tecla) }}</p>
     <p v-if="tecla === ' '" class="dica">{{ TEXTOS.espaco }}</p>
     <BotaoAcao v-else :to="{ name: 'foco', query: { tecla } }">Treinar só o {{ nome }}</BotaoAcao>
+    <BotaoAcao
+      v-if="rara"
+      :to="{ name: 'caca-letras', query: { modo: MODO_DIFICEIS } }"
+      variante="contorno"
+    >
+      Caçar o {{ nome }} num jogo
+    </BotaoAcao>
   </section>
 </template>
 

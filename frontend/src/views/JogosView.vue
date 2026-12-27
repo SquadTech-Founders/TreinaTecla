@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Jogos (mockup): um cartão por jogo, com o que ele treina e o recorde.
+// Jogos (mockup): um cartão por jogo, com o que ele treina e quantos modos tem. Em cima, a sugestão de
+// hoje, que só aparece quando uma tecla rara ficou para trás (DEC-204).
 //
 // Abrem depois da aula do Módulo 1, porque um jogo só usa tecla já ensinada (RN01). No celular a tela
 // aparece inteira, e o botão Jogar leva para o aviso de teclado.
@@ -10,9 +11,10 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import EsperaDaConta from '@/components/jornada/EsperaDaConta.vue'
 import CapaDoJogo from '@/components/jogos/CapaDoJogo.vue'
 import { useModulos } from '@/composables/useModulos'
+import { useRarasAtrasadas } from '@/composables/useRarasAtrasadas'
 import { indiceEnsinado } from '@/curso/mapa'
-import { formatarPontos } from '@/formatos'
-import { JOGOS, NOME_DA_HABILIDADE, recordeDe } from '@/jogos/catalogo'
+import { JOGOS, MODO_DIFICEIS, NOME_DA_HABILIDADE } from '@/jogos/catalogo'
+import { nomeTecla } from '@/motor'
 import { useEnvioStore } from '@/stores/envio'
 import { useProgressoStore } from '@/stores/progresso'
 
@@ -22,7 +24,11 @@ const TEXTOS = {
   explicacao:
     'Cada jogo treina uma coisa diferente e só usa as teclas que você já aprendeu. Conta na meta do dia e no mapa de calor, mas não aprova módulo.',
   carregando: 'Arrumando os jogos… \u23F3',
-  recorde: 'Seu recorde:',
+  modos: (quantos: number) => `${quantos} modos, cada um com o seu recorde.`,
+  sugestao: 'Sugestão de hoje:',
+  motivo: (tecla: string) =>
+    `Caça às letras. Funciona com tecla solta, então é perfeito pro ${tecla}, que quase não aparece em palavra.`,
+  jogarSugestao: 'Jogar só as difíceis',
   jogar: 'Jogar',
   emBreve: 'Em breve',
   trancado: 'Os jogos abrem depois da aula do Módulo 1: eles só usam tecla que você já conhece.',
@@ -34,12 +40,11 @@ const progresso = useProgressoStore()
 const envio = useEnvioStore()
 const { situacao, ctx, carregar } = useModulos()
 
-const abertos = computed(
-  () => indiceEnsinado(ctx.value.etapas, progresso.aluno, progresso.aulas) >= 0,
+const ensinadoAte = computed(() =>
+  indiceEnsinado(ctx.value.etapas, progresso.aluno, progresso.aulas),
 )
-const jogos = computed(() =>
-  JOGOS.map((jogo) => ({ ...jogo, recorde: recordeDe(progresso.sessoes, jogo.id) })),
-)
+const abertos = computed(() => ensinadoAte.value >= 0)
+const raras = useRarasAtrasadas(ctx, ensinadoAte)
 
 /** O botão clicado sumiu (EsperaDaConta): o foco vai para o começo da tela. */
 const titulo = useTemplateRef('titulo')
@@ -60,17 +65,37 @@ const titulo = useTemplateRef('titulo')
         <p>{{ TEXTOS.trancado }}</p>
         <BotaoAcao :to="{ name: 'jornada' }">{{ TEXTOS.irPraJornada }}</BotaoAcao>
       </section>
+      <section v-else-if="raras[0]" class="sugestao">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z" />
+        </svg>
+        <p>
+          <strong>{{ TEXTOS.sugestao }}</strong> {{ TEXTOS.motivo(nomeTecla(raras[0])) }}
+        </p>
+        <BotaoAcao :to="{ name: 'caca-letras', query: { modo: MODO_DIFICEIS } }">
+          {{ TEXTOS.jogarSugestao }}
+        </BotaoAcao>
+      </section>
       <ul>
-        <li v-for="jogo in jogos" :key="jogo.id" :class="{ pronto: jogo.regras && abertos }">
+        <li
+          v-for="jogo in JOGOS"
+          :key="jogo.id"
+          :class="{ pronto: jogo.modos.length > 0 && abertos }"
+        >
           <CapaDoJogo :jogo="jogo.id" />
           <div class="sobre">
             <span class="habilidade">{{ NOME_DA_HABILIDADE[jogo.habilidade] }}</span>
             <h2>{{ jogo.nome }}</h2>
             <p class="descricao">{{ jogo.descricao }}</p>
-            <p v-if="jogo.recorde !== null">
-              {{ TEXTOS.recorde }} <strong>{{ formatarPontos(jogo.recorde) }}</strong>
-            </p>
-            <p v-if="!jogo.regras" class="em-breve">{{ TEXTOS.emBreve }}</p>
+            <p v-if="jogo.modos.length > 0">{{ TEXTOS.modos(jogo.modos.length) }}</p>
+            <p v-if="jogo.modos.length === 0" class="em-breve">{{ TEXTOS.emBreve }}</p>
             <BotaoAcao
               v-else-if="abertos"
               :to="{ name: jogo.id }"
@@ -118,7 +143,8 @@ p {
   line-height: 1.5;
 }
 
-.trancado {
+.trancado,
+.sugestao {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -129,7 +155,15 @@ p {
   background: var(--roxo-fundo);
 }
 
-.trancado p {
+.sugestao svg {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--roxo);
+}
+
+.trancado p,
+.sugestao p {
   flex: 1 1 300px;
   color: var(--texto);
 }
