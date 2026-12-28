@@ -72,6 +72,23 @@ export interface OpcoesPalavrasSoltas {
   rng?: Aleatorio
 }
 
+export interface OpcoesMistura {
+  /** As que podem sair, só com teclas já ensinadas (RN01). Menos de duas: só sai exercício. */
+  palavras: readonly string[]
+  /** As teclas já ensinadas, para os exercícios. */
+  teclas: readonly string[]
+  quantidade: number
+  /** De 0 a 1: a chance de cada item ser exercício motor. */
+  fracaoMotor: number
+  /** Todo exercício traz uma destas teclas. */
+  alvos?: readonly string[]
+  /** No exercício, uma letra de cada mão, sempre trocando. */
+  alternarMaos?: boolean
+  /** O que já saiu, na ordem: os últimos não voltam logo. */
+  anteriores?: readonly ItemConteudo[]
+  rng?: Aleatorio
+}
+
 export interface OpcoesTeste {
   quantidade?: number
   rng?: Aleatorio
@@ -311,6 +328,53 @@ export function gerarPalavrasSoltas(
     saiu.push(sortearPonderado(podem, pesos, rng))
   }
   return saiu.slice(anteriores.length).map((texto) => ({ texto, tipo: 'palavra' }))
+}
+
+/**
+ * MISTURA de palavras e exercícios motores, para os jogos de sequência: "sala kjç falsa". As teclas mais
+ * fracas saem mais nos dois, e o exercício traz as que quase não têm palavra (o K). Nenhum item volta
+ * antes de JOGO_SEM_REPETIR outros, a não ser que falte palavra.
+ */
+export function gerarMistura(
+  ctx: ContextoMotor,
+  estado: EstadoAluno,
+  opcoes: OpcoesMistura,
+): ItemConteudo[] {
+  const { palavras, teclas, quantidade, fracaoMotor, alvos, alternarMaos } = opcoes
+  const { anteriores = [], rng = Math.random } = opcoes
+  const c = ctx.config
+  const letras = teclas.filter((tecla) => tecla !== ' ')
+  const saiu = [...anteriores]
+  const recentes = () => saiu.slice(-c.JOGO_SEM_REPETIR).map((item) => item.texto)
+
+  const exercicio = (): ItemConteudo => {
+    const jaSairam = recentes()
+    let texto: string
+    do {
+      texto = alvos
+        ? sequenciaAlternada(c, sortear(alvos, rng), letras, rng)
+        : gerarLetras(ctx, estado, { teclas, quantidade: tamanhoMotor(c, rng), alternarMaos, rng })
+            .map((item) => item.texto)
+            .join('')
+    } while (jaSairam.includes(texto))
+    return { texto, tipo: 'motor' }
+  }
+
+  while (saiu.length < anteriores.length + quantidade) {
+    if (palavras.length < 2 || rng() < fracaoMotor) saiu.push(exercicio())
+    else {
+      const anterioresTexto = saiu.map((item) => item.texto)
+      saiu.push(
+        ...gerarPalavrasSoltas(ctx, estado, {
+          palavras,
+          quantidade: 1,
+          anteriores: anterioresTexto,
+          rng,
+        }),
+      )
+    }
+  }
+  return saiu.slice(anteriores.length)
 }
 
 /** A última parte da recuperação, dividida por igual entre as teclas fracas. */

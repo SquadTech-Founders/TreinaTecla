@@ -40,6 +40,8 @@ const TEXTOS = {
   erros: 'Erros',
   palavras: 'Palavras',
   precisao: 'Precisão',
+  andares: 'Andares',
+  perfeitas: 'Perfeitas seguidas',
   tempo: 'Tempo',
   faltam: 'Faltam',
   vidas: 'Vidas',
@@ -116,7 +118,7 @@ const travou = computed(
 const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 
 const placar = computed(() => {
-  const { pontos, sequencia, palavras } = partida.value.placar
+  const { pontos, sequencia, palavras, altura } = partida.value.placar
   const { erros, precisao } = analisarSessao(props.pedido.ctx, digitacao.value.eventos)
   const numeros: Record<NumeroDoPlacar, { valor: string; classe?: string }> = {
     sequencia: { valor: String(sequencia), classe: 'certa' },
@@ -124,6 +126,8 @@ const placar = computed(() => {
     palavras: { valor: formatarNumero(palavras) },
     // Antes da primeira tecla não há o que medir
     precisao: { valor: comecou.value ? formatarPrecisao(precisao) : '-' },
+    andares: { valor: String(altura?.andares ?? 0) },
+    perfeitas: { valor: String(altura?.perfeitas ?? 0), classe: 'certa' },
   }
   return [
     { rotulo: TEXTOS.pontos, valor: formatarNumero(pontos) },
@@ -133,7 +137,7 @@ const placar = computed(() => {
 })
 const vidas = computed(() => partida.value.placar.vidas)
 
-/** O último quadro do placar: o tempo que resta ou, sem relógio, quantas letras ou palavras faltam. */
+/** O último quadro do placar: o tempo que resta ou, sem relógio, quantas letras, palavras ou sequências faltam. */
 function quantoFalta(agora: Partida) {
   const { limiteMs } = agora.placar
   if (limiteMs !== null) {

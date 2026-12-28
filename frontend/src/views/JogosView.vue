@@ -30,7 +30,6 @@ const TEXTOS = {
     `Caça às letras. Funciona com tecla solta, então é perfeito pro ${tecla}, que quase não aparece em palavra.`,
   jogarSugestao: 'Jogar só as difíceis',
   jogar: 'Jogar',
-  emBreve: 'Em breve',
   trancado: 'Os jogos abrem depois da aula do Módulo 1: eles só usam tecla que você já conhece.',
   irPraJornada: 'Ir pra Jornada',
   mais: 'Mais jogos chegam depois.',
@@ -84,20 +83,15 @@ const titulo = useTemplateRef('titulo')
         </BotaoAcao>
       </section>
       <ul>
-        <li
-          v-for="jogo in JOGOS"
-          :key="jogo.id"
-          :class="{ pronto: jogo.modos.length > 0 && abertos }"
-        >
+        <li v-for="jogo in JOGOS" :key="jogo.id" :class="{ pronto: abertos }">
           <CapaDoJogo :jogo="jogo.id" />
           <div class="sobre">
             <span class="habilidade">{{ NOME_DA_HABILIDADE[jogo.habilidade] }}</span>
             <h2>{{ jogo.nome }}</h2>
             <p class="descricao">{{ jogo.descricao }}</p>
-            <p v-if="jogo.modos.length > 0">{{ TEXTOS.modos(jogo.modos.length) }}</p>
-            <p v-if="jogo.modos.length === 0" class="em-breve">{{ TEXTOS.emBreve }}</p>
+            <p>{{ TEXTOS.modos(jogo.modos.length) }}</p>
             <BotaoAcao
-              v-else-if="abertos"
+              v-if="abertos"
               :to="{ name: jogo.id }"
               :aria-label="`${TEXTOS.jogar} ${jogo.nome}`"
             >
@@ -220,15 +214,6 @@ h2 {
 
 strong {
   color: var(--texto);
-}
-
-.em-breve {
-  padding: 11px;
-  border: 1px dashed var(--borda);
-  border-radius: var(--raio-m);
-  font-size: 15px;
-  font-weight: 700;
-  text-align: center;
 }
 
 @media (max-width: 640px) {

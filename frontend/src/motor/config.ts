@@ -248,6 +248,51 @@ export const CONFIG_PADRAO = {
   CHUVA_MARE_QUEDA: 0.12,
   CHUVA_MARE_BAIXA: 0.02,
   CHUVA_MARE_FIM: 0.6,
+  /** Quantas sequências tem uma partida da Torre de precisão. */
+  TORRE_SEQUENCIAS: 12,
+  /**
+   * O tamanho da sequência, em teclas: começa em TORRE_TECLAS_INICIAL e ganha TORRE_TECLAS_POR_ANDAR a
+   * cada andar da torre, até TORRE_TECLAS_MAXIMO. Ela nunca corta uma palavra, então passa um pouco disso.
+   */
+  TORRE_TECLAS_INICIAL: 6,
+  TORRE_TECLAS_POR_ANDAR: 1,
+  TORRE_TECLAS_MAXIMO: 30,
+  /**
+   * O prêmio da sequência perfeita: TORRE_BONUS vezes quantas perfeitas seguidas já são, até
+   * TORRE_BONUS_MAXIMO vezes.
+   */
+  TORRE_BONUS: 20,
+  TORRE_BONUS_MAXIMO: 10,
+  /** Quantas palavras e exercícios a Torre pede ao gerador de cada vez. */
+  TORRE_ITENS_POR_VEZ: 40,
+  /** De cada item da sequência, a chance de ser exercício motor no lugar de palavra. */
+  TORRE_FRACAO_MOTOR: 0.33,
+  /** Modo Rapidinha: quantas sequências. */
+  TORRE_RAPIDINHA_SEQUENCIAS: 5,
+  /** Modo Arranha-céu: tantas sequências com erro acabam com a partida. Sem elas, vai até o fim. */
+  TORRE_ARRANHA_CEU_VIDAS: 3,
+  TORRE_ARRANHA_CEU_SEQUENCIAS: 40,
+  /** Modo Sem errar: com tantas sequências, a pessoa zerou o modo. */
+  TORRE_SEM_ERRAR_SEQUENCIAS: 25,
+  /** Modo Só as difíceis: quantas teclas, as mais fracas. */
+  TORRE_QTD_DIFICEIS: 3,
+  /** Modo De cabeça: a sequência não passa disto, porque mais que isso ninguém guarda. */
+  TORRE_DE_CABECA_MAXIMO: 12,
+  /**
+   * Modo Torre torta, em graus: quanto o erro entorta, quanto a sequência perfeita endireita e com
+   * quanto a torre tomba. Um erro custa o que duas perfeitas devolvem (P01).
+   */
+  TORRE_TORTA_ERRO: 4,
+  TORRE_TORTA_ENDIREITA: 2,
+  TORRE_TORTA_FIM: 16,
+  /** Modo Andares compridos: quantas sequências e o tamanho da primeira. */
+  TORRE_COMPRIDOS_SEQUENCIAS: 6,
+  TORRE_COMPRIDOS_TECLAS: 20,
+  /**
+   * Com menos palavras do que isto, elas se repetiriam demais: a sequência é só de exercícios, e o modo Só
+   * palavras fica trancado.
+   */
+  TORRE_MIN_PALAVRAS: 8,
 
   // --- Dia do aluno ---------------------------------------------------------
   /** O "dia" vira às 4h: treino à 1h da manhã conta para o dia anterior (RN16). */

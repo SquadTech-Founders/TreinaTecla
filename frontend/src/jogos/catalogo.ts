@@ -16,6 +16,7 @@ import {
   tranquilo,
 } from './cacaLetras'
 import * as chuva from './chuva'
+import * as torre from './torre'
 import type { Habilidade, IdDoJogo, IdDoModo, Jogo, PedidoDeConteudo } from './tipos'
 
 export interface ModoDoCatalogo {
@@ -35,7 +36,6 @@ export interface JogoDoCatalogo {
   nome: string
   habilidade: Habilidade
   descricao: string
-  /** Nenhum = ainda não ficou pronto: o cartão aparece com "Em breve". */
   modos: readonly ModoDoCatalogo[]
 }
 
@@ -45,6 +45,11 @@ export const MODO_DIFICEIS = 'dificeis'
 // Os números dos textos saem da configuração: mudou lá, o texto acompanha
 const MINUTOS = CONFIG_PADRAO.JOGO_DURACAO_MS / 60_000
 const RELAMPAGO_S = CONFIG_PADRAO.CACA_RELAMPAGO_MS / 1000
+
+const COM_DUAS_MAOS: ModoDoCatalogo['trava'] = {
+  abre: ({ teclas }) => temDuasMaos(teclas),
+  aviso: 'Abre depois da aula do Módulo 2, com a mão direita.',
+}
 
 const MODOS_DA_CACA: readonly ModoDoCatalogo[] = [
   {
@@ -94,10 +99,7 @@ const MODOS_DA_CACA: readonly ModoDoCatalogo[] = [
     nome: 'Duas mãos',
     descricao: 'Uma letra de cada mão, sempre trocando.',
     regras: duasMaos,
-    trava: {
-      abre: ({ teclas }) => temDuasMaos(teclas),
-      aviso: 'Abre depois da aula do Módulo 2, com a mão direita.',
-    },
+    trava: COM_DUAS_MAOS,
   },
 ]
 
@@ -201,6 +203,102 @@ const MODOS_DA_CHUVA: readonly ModoDoCatalogo[] = [
   },
 ]
 
+const SEQUENCIAS = CONFIG_PADRAO.TORRE_SEQUENCIAS
+const RODAPE_DA_TORRE =
+  'Errou uma tecla? A torre cai um andar. Aqui não tem relógio: vai no seu tempo.'
+
+const MODOS_DA_TORRE: readonly ModoDoCatalogo[] = [
+  {
+    endereco: 'classica',
+    nome: 'Clássica',
+    descricao: `${SEQUENCIAS} sequências, cada vez mais compridas. Quantos andares ficam de pé?`,
+    regras: torre.classica,
+    rodape: RODAPE_DA_TORRE,
+  },
+  {
+    endereco: 'rapidinha',
+    nome: 'Rapidinha',
+    descricao: `A mesma torre em ${CONFIG_PADRAO.TORRE_RAPIDINHA_SEQUENCIAS} sequências. Cabe em qualquer intervalo.`,
+    regras: torre.rapidinha,
+    rodape: RODAPE_DA_TORRE,
+  },
+  {
+    endereco: 'arranha-ceu',
+    nome: 'Arranha-céu',
+    descricao: `Sobe sem parar. Na ${CONFIG_PADRAO.TORRE_ARRANHA_CEU_VIDAS}ª queda, a obra acaba.`,
+    regras: torre.arranhaCeu,
+    rodape: 'Cada sequência com erro derruba um andar e gasta uma vida.',
+  },
+  {
+    endereco: 'sem-errar',
+    nome: 'Sem errar',
+    descricao: 'Errou uma tecla, a torre inteira vem abaixo e acabou.',
+    regras: torre.semErrar,
+    rodape: 'Sem relógio e sem segunda chance. Vai com calma.',
+  },
+  {
+    endereco: 'tranquila',
+    nome: 'Tranquila',
+    descricao: `${SEQUENCIAS} sequências, e nada cai. Errou, só não sobe.`,
+    regras: torre.tranquila,
+    rodape: 'Aqui a torre nunca cai: a sequência com erro só não sobe andar.',
+  },
+  {
+    endereco: MODO_DIFICEIS,
+    nome: 'Só as difíceis',
+    descricao: 'Sequências feitas com as teclas que mais te dão trabalho.',
+    regras: torre.soAsDificeis,
+    rodape: RODAPE_DA_TORRE,
+  },
+  {
+    endereco: 'de-cabeca',
+    nome: 'De cabeça',
+    descricao: 'Lê a sequência com calma: na primeira tecla certa, ela some.',
+    regras: torre.deCabeca,
+    rodape: 'Leia a sequência inteira antes de começar. Se errar, ela aparece de novo.',
+  },
+  {
+    endereco: 'duas-maos',
+    nome: 'Duas mãos',
+    descricao: 'Palavras das duas mãos e exercícios que trocam de mão a cada tecla.',
+    regras: torre.duasMaos,
+    rodape: RODAPE_DA_TORRE,
+    trava: COM_DUAS_MAOS,
+  },
+  {
+    endereco: 'torta',
+    nome: 'Torre torta',
+    descricao: 'Errar não derruba, entorta. Sequência perfeita endireita. Entortou demais, tomba.',
+    regras: torre.torta,
+    rodape: `Cada erro entorta ${CONFIG_PADRAO.TORRE_TORTA_ERRO} graus. Com ${CONFIG_PADRAO.TORRE_TORTA_FIM}, a torre tomba.`,
+  },
+  {
+    endereco: 'compridos',
+    nome: 'Andares compridos',
+    descricao: `Só ${CONFIG_PADRAO.TORRE_COMPRIDOS_SEQUENCIAS} sequências, mas já começam grandes.`,
+    regras: torre.compridos,
+    rodape: RODAPE_DA_TORRE,
+  },
+  {
+    endereco: 'domino',
+    nome: 'Dominó',
+    descricao: 'A 1ª queda derruba um andar, a 2ª derruba dois, a 3ª derruba três…',
+    regras: torre.domino,
+    rodape: 'Cada queda derruba um andar a mais que a anterior. Segura os erros.',
+  },
+  {
+    endereco: 'so-palavras',
+    nome: 'Só palavras',
+    descricao: 'Nada de exercício: a torre inteira feita de palavras de verdade.',
+    regras: torre.soPalavras,
+    rodape: RODAPE_DA_TORRE,
+    trava: {
+      abre: ({ ctx, palavras }) => palavras.length >= ctx.config.TORRE_MIN_PALAVRAS,
+      aviso: 'Abre quando você tiver mais palavras liberadas.',
+    },
+  },
+]
+
 export const JOGOS: readonly JogoDoCatalogo[] = [
   {
     id: 'caca-letras',
@@ -224,7 +322,7 @@ export const JOGOS: readonly JogoDoCatalogo[] = [
     habilidade: 'precisao',
     descricao:
       'Cada sequência sem erro sobe um andar. Errou, a torre cai um. Aqui ninguém tem pressa.',
-    modos: [],
+    modos: MODOS_DA_TORRE,
   },
 ]
 

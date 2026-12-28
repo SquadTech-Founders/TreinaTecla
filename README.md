@@ -28,7 +28,8 @@ computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
 **M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos), a **H24** (Caça às letras
-completo: 8 modos, o anel de tempo e a sugestão de hoje) e a **H25** (Chuva de palavras, com 10 modos).
+completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos) e a
+**H26** (Torre de precisão, com 12 modos).
 
 ---
 
@@ -597,6 +598,30 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
   Gotas grandes abrem depois da aula do Módulo 2.
 - **Não se repete:** uma palavra só volta depois de 4 outras (`JOGO_SEM_REPETIR`), e jogar de novo nunca começa
   com as mesmas palavras.
+- **Torre de precisão (H26):** cada sequência inteira sem erro sobe um andar, e o espaço do fim confirma.
+  Errou, a torre cai um andar na hora, uma vez só por sequência: a pessoa termina ela, que não sobe mais, e
+  vem outra. Nenhum modo tem relógio.
+
+  | Modo | O que muda | Configuração |
+  |---|---|---|
+  | Clássica | 12 sequências | `TORRE_SEQUENCIAS` |
+  | Rapidinha | 5 sequências | `TORRE_RAPIDINHA_SEQUENCIAS` |
+  | Arranha-céu | Vai até a 3ª queda, ou até 40 sequências | `TORRE_ARRANHA_CEU_*` |
+  | Sem errar | O primeiro erro derruba a torre inteira e acaba; 25 sequências zeram o modo | `TORRE_SEM_ERRAR_SEQUENCIAS` |
+  | Tranquila | O erro não derruba, só não deixa subir | |
+  | Só as difíceis | Só sequências com as 3 teclas mais fracas | `TORRE_QTD_DIFICEIS` |
+  | De cabeça | Na primeira tecla certa o resto some, e volta para quem errou | `TORRE_DE_CABECA_MAXIMO` |
+  | Duas mãos | Palavras das duas mãos e exercícios que trocam a cada tecla. Abre depois da aula do Módulo 2 | |
+  | Torre torta | O erro entorta 4 graus, a sequência perfeita endireita 2, e com 16 ela tomba | `TORRE_TORTA_*` |
+  | Andares compridos | 6 sequências, que já começam grandes | `TORRE_COMPRIDOS_*` |
+  | Dominó | Cada queda derruba um andar a mais que a anterior | |
+  | Só palavras | Sem exercício motor. Abre com 8 palavras | `TORRE_MIN_PALAVRAS` |
+
+- **A sequência se ajusta (`TORRE_TECLAS_*`):** ela começa com umas 6 teclas e ganha uma a cada andar. A torre
+  caiu, a próxima é mais curta. De cada 3 itens, mais ou menos 1 é exercício motor (`TORRE_FRACAO_MOTOR`),
+  com sublinhado pontilhado: é ele que traz o K.
+- **O bônus da Torre (`TORRE_BONUS`):** a sequência perfeita dá 20 pontos, a segunda seguida dá 40, a terceira
+  60, até 200. Um erro volta a conta para o começo.
 - **Sugestão de hoje (`sugestao.ts`):** aparece na tela Jogos quando uma tecla rara (menos de 3 palavras:
   `MIN_PALAVRAS_POR_TECLA`) está entre as mais fracas e abaixo da precisão que o teste cobra. No mapa de
   calor, o cartão dessa tecla ganha um botão para o jogo. Os dois levam para o modo Só as difíceis.
@@ -605,7 +630,7 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
 - **É um extra:** conta na meta do dia e na precisão das teclas, mas não aprova módulo, não conta como a
   rodada de quem reprovou, não libera a revisão e fica fora dos gráficos de precisão e velocidade.
 - **No Caça às letras, o ritmo da tecla não muda:** numa letra solta, o tempo mede a reação, e não o ritmo de digitar. Se
-  entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor. Na Chuva, com palavras, ele conta.
+  entrasse na média, jogar deixaria a tecla "lenta" no mapa de calor. Na Chuva e na Torre, com texto de verdade, ele conta.
 - **O recorde** é de cada modo e sai das sessões, que sobem para a conta. Dois computadores mostram o
   mesmo.
 - **Abrem depois da aula do Módulo 1.** No celular, a tela aparece, e jogar leva para o aviso de teclado.
@@ -617,6 +642,7 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
 | `src/jogos/pontos.ts` | Quanto vale a certa e quanto tira o erro, igual em todos |
 | `src/jogos/cacaLetras.ts` | As regras do Caça às letras e o que cada modo muda |
 | `src/jogos/chuva.ts` | As regras da Chuva de palavras: a queda, o ajuste do ritmo e o que cada modo muda |
+| `src/jogos/torre.ts` | As regras da Torre de precisão: a sequência, a queda, o bônus e o que cada modo muda |
 | `src/jogos/catalogo.ts` | Os cartões da tela Jogos, os modos e o recorde |
 | `src/jogos/sugestao.ts` | Qual tecla rara ficou para trás |
 | `src/components/jogos/` | A escolha do modo, a área, o desenho de cada jogo, a capa do cartão e o resumo |
@@ -661,6 +687,19 @@ gerador do motor ──► partida.ts ──► AreaJogo ──► store progres
    vira pontinhos. Na Maré, a água sobe a cada erro.
 9. Termine uma partida: o resumo mostra as palavras, e o recorde aparece no cartão do modo. **Jogar de novo**
    começa com outras palavras.
+
+#### Conferir à mão (critério da H26)
+
+1. Com a aula do Módulo 1 feita (como na H25), abra **Jogos** e clique em **Jogar** na Torre de precisão: são
+   12 modos, e só o **Duas mãos** diz que abre depois do Módulo 2.
+2. Abra a **Clássica** e digite a sequência inteira, com o espaço do fim: sobe um andar, e o placar ganha os
+   pontos das teclas mais 20 de bônus. Na segunda perfeita, o bônus é 40.
+3. Suba uns quatro andares: as sequências ficam mais compridas. As sublinhadas com pontinhos são exercício.
+4. Erre uma tecla: a torre cai um andar na hora, saem 20 pontos, e a tela avisa que essa não sobe mais. Erre
+   outra na mesma sequência: não cai de novo. Termine ela, e vem outra.
+5. Faça as 12: o resumo mostra os andares de pé e a torre mais alta da partida.
+6. Passe pelos outros modos. No Arranha-céu, a 3ª queda acaba. No De cabeça, o texto some na primeira tecla
+   certa e volta no erro. Na Torre torta, o desenho inclina. No Dominó, cada queda derruba mais.
 
 ### Revisões espaçadas (`/revisao`)
 
@@ -1898,8 +1937,9 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Jogos | `JogoView.spec.ts` | Uma partida inteira do Caça às letras (critério da H23): só tecla ensinada, as médias mudam, nada é aprovado; o relógio que espera e para, o recado e a dica do dedo, o recorde, a meta do dia. A escolha do modo e uma partida de vários deles (H24) |
 | Jogos | `cacaLetras.spec.ts`, `sugestao.spec.ts` (`jogos/`) | Critério da H24: o anel aperta e afrouxa, e se ajusta à pessoa; cada modo com a sua regra; em todos, só tecla ensinada (RN01), errar pesa mais que demorar (P01) e a partida acaba; qual tecla rara sugerir |
 | Jogos | `chuva.spec.ts` (`jogos/`), `JogoChuva.spec.ts` | Critério da H25: só palavra liberada, e a velocidade da queda se adapta; a palavra que cai, as vidas e a tecla que já vinha; cada modo com a sua regra; em todos, errar pesa mais que demorar (P01) e a partida acaba. Partidas pela tela, e jogar de novo com outras palavras |
+| Jogos | `torre.spec.ts` (`jogos/`), `JogoTorre.spec.ts` | Critério da H26: o erro derruba a torre, e a sequência perfeita dá bônus; a sequência que cresce e encolhe com a altura; cada modo com a sua regra; em todos, só tecla ensinada (RN01), errar tira pontos (P01) e a partida acaba. Partidas pela tela |
 | Jogos | `partida.spec.ts`, `catalogo.spec.ts` (`jogos/`), `useCronometro.spec.ts` | O contrato, quanto a pessoa levou em cada letra, o conteúdo que nunca acaba, os modos, o recorde de cada um, o relógio |
-| Jogos | `JogosView.spec.ts` | Os três cartões, "Em breve", os modos, a sugestão de hoje (DEC-204), o que falta para abrir, API fora do ar |
+| Jogos | `JogosView.spec.ts` | Os três cartões, os modos, a sugestão de hoje (DEC-204), o que falta para abrir, API fora do ar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |
 | Curso | `ProgressoView.spec.ts`, `evolucao.spec.ts` (`curso/`), `grafico.spec.ts` | Os números e os gráficos saem das sessões do aluno (critério da H22); o período; o que fica de fora; onde cada módulo começou; o recorde do embalo; os dias treinados; trocar o tema desenha de novo. O Chart.js entra de mentira, porque o navegador dos testes não tem canvas |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |

@@ -16,6 +16,7 @@ import CacaLetras from '@/components/jogos/CacaLetras.vue'
 import ChuvaPalavras from '@/components/jogos/ChuvaPalavras.vue'
 import EscolhaDoModo from '@/components/jogos/EscolhaDoModo.vue'
 import ResumoJogo from '@/components/jogos/ResumoJogo.vue'
+import TorrePrecisao from '@/components/jogos/TorrePrecisao.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
 import { useCurso } from '@/composables/useCurso'
 import { indiceEnsinado } from '@/curso/mapa'
@@ -28,9 +29,10 @@ import { useProgressoStore } from '@/stores/progresso'
 const props = defineProps<{ id: IdDoJogo }>()
 
 /** O desenho de cada jogo. Recebe o ctx, as regras do modo e a partida. */
-const DESENHOS: Partial<Record<IdDoJogo, Component>> = {
+const DESENHOS: Record<IdDoJogo, Component> = {
   'caca-letras': CacaLetras,
   'chuva-palavras': ChuvaPalavras,
+  'torre-precisao': TorrePrecisao,
 }
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns

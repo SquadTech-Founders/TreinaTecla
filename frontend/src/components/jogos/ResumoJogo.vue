@@ -31,10 +31,14 @@ const TEXTOS = {
   vidas: 'Acabaram as vidas! \u{1F327}\uFE0F',
   queda: 'Caiu uma, acabou! \u{1F327}\uFE0F',
   agua: 'A água tomou conta! \u{1F30A}',
+  pronta: 'Torre pronta! \u{1F389}',
+  desabou: 'A torre não aguentou! \u{1F9F1}',
   recorde: 'Novo recorde! \u{1F3C6}',
   pontos: 'Pontos',
   seuRecorde: 'Seu recorde',
   palavras: 'Palavras',
+  andares: 'Andares de pé',
+  maior: 'Torre mais alta',
   certas: 'Certas de primeira',
   sequencia: 'Melhor sequência',
   extra: 'Conta na meta do dia e no mapa de calor, mas não aprova módulo.',
@@ -49,13 +53,20 @@ const bateu = computed(
 
 const numeros = computed(() => {
   const { acertos, erros, precisao } = props.resultado
-  const { pontos, melhorSequencia, palavras } = props.placar
+  const { pontos, melhorSequencia, palavras, altura } = props.placar
   return [
     [TEXTOS.pontos, formatarNumero(pontos)],
     [TEXTOS.seuRecorde, formatarNumero(Math.max(pontos, props.recordeAntes ?? 0))],
     ...(props.comPalavras ? [[TEXTOS.palavras, formatarNumero(palavras)] as const] : []),
+    ...(altura
+      ? [
+          [TEXTOS.andares, String(altura.andares)] as const,
+          [TEXTOS.maior, String(altura.maior)] as const,
+        ]
+      : []),
     [TEXTOS.certas, `${acertos} de ${acertos + erros} (${formatarPrecisaoExata(precisao)})`],
-    [TEXTOS.sequencia, formatarNumero(melhorSequencia)],
+    // Na Torre, "sequência" é outra coisa
+    ...(altura ? [] : [[TEXTOS.sequencia, formatarNumero(melhorSequencia)] as const]),
   ] as const
 })
 

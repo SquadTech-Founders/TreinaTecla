@@ -8,6 +8,7 @@ export const PLACAR_ZERADO: Placar = {
   melhorSequencia: 0,
   certas: 0,
   palavras: 0,
+  altura: null,
   vidas: null,
   limiteMs: null,
   prazoMs: null,
