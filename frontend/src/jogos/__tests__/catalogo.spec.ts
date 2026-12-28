@@ -15,17 +15,16 @@ const partida = (jogo: string, pontos: number): SessaoSalva => ({
 })
 
 describe('catálogo dos jogos', () => {
-  const prontos = JOGOS.filter((jogo) => jogo.modos.length > 0)
-  const modos = prontos.flatMap((jogo) => jogo.modos.map((modo) => ({ jogo, modo })))
+  const modos = JOGOS.flatMap((jogo) => jogo.modos.map((modo) => ({ jogo, modo })))
 
   const modosDe = (id: IdDoJogo) => JOGOS.find((jogo) => jogo.id === id)!.modos
 
-  it('o Caça às letras tem 8 modos, a Chuva tem 10, e a Torre ainda não ficou pronta', () => {
-    expect(JOGOS.map((jogo) => jogo.modos.length)).toEqual([8, 10, 0])
+  it('o Caça às letras tem 8 modos, a Chuva tem 10 e a Torre tem 12', () => {
+    expect(JOGOS.map((jogo) => jogo.modos.length)).toEqual([8, 10, 12])
   })
 
   it('cada modo tem endereço e id só dele, e o id cabe na API', () => {
-    for (const jogo of prontos) {
+    for (const jogo of JOGOS) {
       expect(new Set(jogo.modos.map((modo) => modo.endereco)).size).toBe(jogo.modos.length)
     }
     expect(new Set(modos.map(({ modo }) => modo.regras.id)).size).toBe(modos.length)
@@ -38,7 +37,7 @@ describe('catálogo dos jogos', () => {
   })
 
   it('o endereço e as regras são do mesmo modo', () => {
-    for (const { id, modos } of prontos) {
+    for (const { id, modos } of JOGOS) {
       const [primeiro, ...outros] = modos
       expect(primeiro!.regras.id).toBe(id)
       for (const { endereco, regras } of outros) expect(regras.id).toBe(`${id}-${endereco}`)
@@ -58,6 +57,13 @@ describe('catálogo dos jogos', () => {
     expect(texto('tempestade', 'chuva-palavras')).toContain('com 3 vidas?')
     expect(texto('garoa', 'chuva-palavras')).toContain('20 palavras')
     expect(texto('grandes', 'chuva-palavras')).toContain('5 letras')
+    expect(texto('classica', 'torre-precisao')).toContain('12 sequências')
+    expect(texto('rapidinha', 'torre-precisao')).toContain('5 sequências')
+    expect(texto('arranha-ceu', 'torre-precisao')).toContain('Na 3ª queda')
+    expect(texto('tranquila', 'torre-precisao')).toContain('12 sequências')
+    expect(texto('compridos', 'torre-precisao')).toContain('Só 6 sequências')
+    const torta = modosDe('torre-precisao').find((modo) => modo.endereco === 'torta')!
+    expect(torta.rodape).toBe('Cada erro entorta 4 graus. Com 16, a torre tomba.')
   })
 
   describe('o que ainda não abre', () => {
@@ -79,6 +85,14 @@ describe('catálogo dos jogos', () => {
         'grandes',
       ])
       expect(fechados('chuva-palavras', 'asdfjklç ', PALAVRAS_EXEMPLO)).toEqual([])
+    })
+
+    it('na Torre, só o Duas mãos espera a mão direita, e só o Só palavras espera palavra', () => {
+      expect(fechados('torre-precisao', 'asdf ', PALAVRAS_MODULO_1)).toEqual(['duas-maos'])
+      expect(fechados('torre-precisao', 'asdfjklç ', PALAVRAS_MODULO_1.slice(0, 8))).toEqual([])
+      expect(fechados('torre-precisao', 'asdfjklç ', PALAVRAS_MODULO_1.slice(0, 7))).toEqual([
+        'so-palavras',
+      ])
     })
 
     it('com menos de 8 palavras, a Chuva inteira espera', () => {

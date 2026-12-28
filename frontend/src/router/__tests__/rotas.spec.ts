@@ -42,6 +42,7 @@ describe('rotas', () => {
       '/revisao',
       '/jogos/caca-letras',
       '/jogos/chuva-palavras',
+      '/jogos/torre-precisao',
       '/:caminho(.*)*',
     ])
   })
@@ -81,6 +82,7 @@ describe('rotas', () => {
       'revisao',
       'caca-letras',
       'chuva-palavras',
+      'torre-precisao',
     ])
   })
 

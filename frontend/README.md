@@ -24,7 +24,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `motor/` | O motor de digitação: as regras do curso em TypeScript puro (ver o `README.md` da raiz) |
 | `teclado/` | O teclado ABNT2: desenho das teclas (`abnt2.ts`), o dedo de cada uma (`dedos.ts`), acentos (`acentos.ts`), se há teclado físico (`fisico.ts`) e a regra da checagem do layout (`checagem.ts`) |
 | `curso/` | O conteúdo do curso, fora do motor: `modulo0.ts` (as teclas e a ordem do "Testa a casa"), `aula.ts` (o roteiro da aula de cada módulo), `modulos.ts` (a situação de cada módulo na Jornada, em qual o aluno treina e o módulo pedido no endereço), `motivos.ts` (o que faltou no teste, em português), `numeros.ts` (os números ao vivo e os do teste, cada um com a meta), `recuperacao.ts` (o nome da recuperação e onde cada parte acaba), `mapa.ts` (o nome, a cor e a dica de cada estado do mapa de calor), `meta.ts` (os textos da meta do dia e do embalo), `evolucao.ts` (quais sessões entram na tela Progresso, o começo de cada módulo e os textos), `dias.ts` (o que a tela diz nos módulos que pedem dias diferentes), `revisao.ts` (os carimbos e a data das revisões) e `vocabulario.ts` (o bit de cada tecla e as palavras que o aluno já pode digitar, pela máscara: RN01) |
-| `jogos/` | O motor de jogos: `tipos.ts` (o contrato de todo jogo), `partida.ts` (a partida, tecla por tecla), `cacaLetras.ts` (as regras do Caça às letras e os seus 8 modos), `chuva.ts` (as da Chuva de palavras e os seus 10), `pontos.ts` (quanto vale cada tecla, igual em todos), `catalogo.ts` (os cartões da tela Jogos, os modos e o recorde) e `sugestao.ts` (a tecla rara que ficou para trás) |
+| `jogos/` | O motor de jogos: `tipos.ts` (o contrato de todo jogo), `partida.ts` (a partida, tecla por tecla), `cacaLetras.ts` (as regras do Caça às letras e os seus 8 modos), `chuva.ts` (as da Chuva de palavras e os seus 10), `torre.ts` (as da Torre de precisão e os seus 12), `pontos.ts` (quanto vale cada tecla, igual em todos), `catalogo.ts` (os cartões da tela Jogos, os modos e o recorde) e `sugestao.ts` (a tecla rara que ficou para trás) |
 | `progresso/` | O formato do progresso salvo no navegador (`formato.ts`): a versão, a conferência do que vem do `localStorage`, a conversão das versões antigas e o resumo de cada sessão. Juntar dois progressos (`juntar.ts`), montar o que falta mandar para a conta (`envio.ts`) e entender o que chega dela (`chegada.ts`) |
 | `som/` | `sintetizador.ts`: o som de tecla e o de erro, feitos na hora com Web Audio |
 | `assets/` | `identidade.css` (a identidade visual inteira: cores, fontes, raios), `base.css` (estilos globais) e o logo da SquadTech |
@@ -36,7 +36,7 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `components/aula/` | `TeclaNova` (a apresentação de uma tecla) e `PassosDoModulo` (o topo da aula) |
 | `components/jornada/` | `CartaoModulo`: um módulo na Jornada. `CartaoRevisao`: a escada de revisões, no topo. `CartaoLevar`: "Esses treinos são seus?". `FaixaProgresso`: onde o progresso está. `EsperaDaConta`: o computador novo, enquanto o progresso não chega |
 | `components/meta/` | `CartaoMeta` (a meta de hoje, na Jornada) e `FestaDaMeta` (no fim da sessão que bateu a meta) |
-| `components/jogos/` | `EscolhaDoModo` (um cartão por modo, com o recorde), `AreaJogo` (captura, relógio, placar e recado, igual para todos), `CacaLetras` e `ChuvaPalavras` (o desenho de cada jogo), `CapaDoJogo` (o desenho do cartão) e `ResumoJogo` |
+| `components/jogos/` | `EscolhaDoModo` (um cartão por modo, com o recorde), `AreaJogo` (captura, relógio, placar e recado, igual para todos), `CacaLetras`, `ChuvaPalavras` e `TorrePrecisao` (o desenho de cada jogo), `CapaDoJogo` (o desenho do cartão) e `ResumoJogo` |
 | `components/mapa/` | `CartaoTecla` (os detalhes da tecla escolhida) e `SimboloEstado` (o símbolo de cada estado) |
 | `components/progresso/` | `GraficoPorDia` (com a configuração do Chart.js em `grafico.ts`), `CartaoNumero`, `QuadroDeDias` e `CaminhoDosModulos` |
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho: neutro, na cor dos dedos ou na dos estados), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
@@ -78,6 +78,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/jogos` | Jogos: um cartão por jogo e a sugestão de hoje | com o menu do app |
 | `/jogos/caca-letras` | A escolha do modo do Caça às letras e, com `?modo=`, a partida; sem nenhuma aula feita, vai para a tela Jogos | próprio, sem menu |
 | `/jogos/chuva-palavras` | O mesmo, para a Chuva de palavras | próprio, sem menu |
+| `/jogos/torre-precisao` | O mesmo, para a Torre de precisão | próprio, sem menu |
 | `/missoes` | Em construção | com o menu do app |
 | `/sobre`, `/privacidade` | Em construção | público |
 | qualquer outro | Página não encontrada | público |

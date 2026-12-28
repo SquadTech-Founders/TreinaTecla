@@ -32,6 +32,18 @@ export type IdDoModo =
   | 'chuva-palavras-duas-maos'
   | 'chuva-palavras-mare'
   | 'chuva-palavras-grandes'
+  | 'torre-precisao'
+  | 'torre-precisao-rapidinha'
+  | 'torre-precisao-arranha-ceu'
+  | 'torre-precisao-sem-errar'
+  | 'torre-precisao-tranquila'
+  | 'torre-precisao-dificeis'
+  | 'torre-precisao-de-cabeca'
+  | 'torre-precisao-duas-maos'
+  | 'torre-precisao-torta'
+  | 'torre-precisao-compridos'
+  | 'torre-precisao-domino'
+  | 'torre-precisao-so-palavras'
 
 export type Habilidade = 'localizacao' | 'coordenacao' | 'palavras' | 'precisao' | 'fluidez'
 
@@ -49,6 +61,16 @@ export interface PedidoDeConteudo {
   rng?: Aleatorio
 }
 
+/** A torre da Torre de precisão. */
+export interface Altura {
+  /** Quantos andares estão de pé. */
+  andares: number
+  /** O mais alto que ela chegou na partida. */
+  maior: number
+  /** Sequências sem erro, uma atrás da outra. */
+  perfeitas: number
+}
+
 export interface Placar {
   /** Nunca fica abaixo de zero. */
   pontos: number
@@ -57,8 +79,10 @@ export interface Placar {
   melhorSequencia: number
   /** Quantas letras saíram certas de primeira. */
   certas: number
-  /** Quantas palavras a pessoa terminou. Em jogo de letra solta, zero. */
+  /** Quantas palavras a pessoa terminou. Zero em jogo que não conta palavras. */
   palavras: number
+  /** null = o jogo não tem torre. */
+  altura: Altura | null
   /** null = o modo não tem vidas. */
   vidas: { restam: number; total: number } | null
   /** Com quanto tempo de partida ela acaba. null = sem relógio. */
@@ -101,12 +125,15 @@ export interface Partida {
 
 /**
  * 'tempo' = o relógio zerou · 'erro' = o modo não perdoa · 'todas' = fez todas as letras ou palavras ·
- * 'vidas' = acabaram · 'queda' = caiu uma, e o modo não perdoa · 'agua' = a maré subiu demais.
+ * 'vidas' = acabaram · 'queda' = caiu uma, e o modo não perdoa · 'agua' = a maré subiu demais ·
+ * 'pronta' = fez todas as sequências da torre · 'desabou' = a torre não aguentou os erros.
  */
-export type MotivoDoFim = 'tempo' | 'erro' | 'todas' | 'vidas' | 'queda' | 'agua'
+export type MotivoDoFim =
+  'tempo' | 'erro' | 'todas' | 'vidas' | 'queda' | 'agua' | 'pronta' | 'desabou'
 
 /** O que o placar mostra depois dos pontos. O tempo, o que falta e as vidas entram quando existem. */
-export type NumeroDoPlacar = 'sequencia' | 'erros' | 'palavras' | 'precisao'
+export type NumeroDoPlacar =
+  'sequencia' | 'erros' | 'palavras' | 'precisao' | 'andares' | 'perfeitas'
 
 /** As regras de um modo. */
 export interface Jogo {
@@ -131,6 +158,6 @@ export interface Jogo {
   aoPassarTempo?(ctx: ContextoMotor, partida: Partida, tempoMs: number): Partida
   /** Por que acabou. null = ainda não. */
   fim(ctx: ContextoMotor, partida: Partida): MotivoDoFim | null
-  /** Sem relógio, o placar mostra quantas letras ou palavras faltam. null = não conta. */
+  /** Sem relógio, o placar mostra quantas letras, palavras ou sequências faltam. null = não conta. */
   faltam(ctx: ContextoMotor, partida: Partida): number | null
 }

@@ -7,6 +7,7 @@ import {
   gerarFoco,
   gerarLetras,
   gerarPalavras,
+  gerarMistura,
   gerarPalavrasSoltas,
   gerarPratica,
   gerarRecuperacao,
@@ -640,6 +641,70 @@ describe('gerarLetras (jogos de letras soltas, H23)', () => {
     }
     expect(temDuasMaos(teclasAte(CTX, 0))).toBe(false)
     expect(temDuasMaos(teclasAte(CTX, 1))).toBe(true)
+  })
+})
+
+describe('gerarMistura (jogos)', () => {
+  const gerar = (opcoes: Partial<Parameters<typeof gerarMistura>[2]> = {}, estado = noModulo(4)) =>
+    gerarMistura(CTX, estado, {
+      palavras: PALAVRAS_EXEMPLO,
+      teclas: teclasAte(CTX, 4),
+      quantidade: 400,
+      fracaoMotor: 0.33,
+      rng: comSemente(5),
+      ...opcoes,
+    })
+  const quantosMotor = (itens: ItemConteudo[]) => itens.filter((i) => i.tipo === 'motor').length
+
+  it('na quantidade pedida, com a fração de exercícios pedida', () => {
+    expect(gerar()).toHaveLength(400)
+    expect(quantosMotor(gerar()) / 400).toBeCloseTo(0.33, 1)
+    expect(quantosMotor(gerar({ fracaoMotor: 0 }))).toBe(0)
+    expect(quantosMotor(gerar({ fracaoMotor: 1 }))).toBe(400)
+  })
+
+  it('RN01: palavra só da lista, e exercício só com as teclas ensinadas, sem o espaço', () => {
+    const certo = ({ tipo, texto }: ItemConteudo) =>
+      tipo === 'palavra' ? PALAVRAS_EXEMPLO.includes(texto) : /^[asdf]{2,5}$/.test(texto)
+    expect(gerar({ teclas: [...'asdf '] }).filter((item) => !certo(item))).toEqual([])
+  })
+
+  it('nenhum exercício repete a letra em seguida', () => {
+    for (const { texto } of gerar({ fracaoMotor: 1 })) expect(texto).not.toMatch(/(.)\1/)
+    for (const { texto } of gerar({ fracaoMotor: 1, alvos: ['k'] })) {
+      expect(texto).not.toMatch(/(.)\1/)
+      expect(texto).toContain('k')
+    }
+  })
+
+  it('nada volta antes de 4 outros, contando o que já tinha saído', () => {
+    const anteriores = gerar({ quantidade: 4 })
+    // Três letras: sem a regra, "as" voltaria toda hora
+    const novos = gerar({ anteriores, teclas: [...'asd '], palavras: PALAVRAS_EXEMPLO.slice(0, 7) })
+    expect(novos).toHaveLength(400)
+    const saiu = [...anteriores, ...novos].map((item) => item.texto)
+    for (const [i, texto] of saiu.entries()) {
+      expect(saiu.slice(Math.max(0, i - 4), i)).not.toContain(texto)
+    }
+  })
+
+  it('sem palavra para revezar, sai só exercício', () => {
+    expect(quantosMotor(gerar({ palavras: [], fracaoMotor: 0 }))).toBe(400)
+    expect(quantosMotor(gerar({ palavras: ['asa'], fracaoMotor: 0 }))).toBe(400)
+    expect(quantosMotor(gerar({ palavras: ['asa', 'das'], fracaoMotor: 0 }))).toBe(0)
+  })
+
+  it('puxa a tecla fraca nos dois', () => {
+    const quantos = (precisao: number) => {
+      const estado = estadoTreinado(4)
+      estado.unidades.h = treinada({ precisao })
+      const comH = gerar({}, estado).filter((item) => item.texto.includes('h'))
+      return { motor: quantosMotor(comH), palavra: comH.length - quantosMotor(comH) }
+    }
+    const fraca = quantos(0.7)
+    const forte = quantos(0.99)
+    expect(fraca.motor).toBeGreaterThan(forte.motor * 1.5)
+    expect(fraca.palavra).toBeGreaterThan(forte.palavra * 1.5)
   })
 })
 
