@@ -10,9 +10,10 @@ describe('RodapeApp', () => {
     expect(wrapper.get('.assinatura img').attributes('src')).toContain('squadtech')
   })
 
-  it('tem os links de Sobre e Privacidade', async () => {
+  it('tem os links de Sobre, Privacidade e Termos', async () => {
     const { wrapper } = await montarNaRota(RodapeApp, '/')
     expect(wrapper.get('a[href="/sobre"]').text()).toBe('Sobre')
     expect(wrapper.get('a[href="/privacidade"]').text()).toBe('Privacidade')
+    expect(wrapper.get('a[href="/termos"]').text()).toBe('Termos')
   })
 })

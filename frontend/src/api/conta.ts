@@ -1,5 +1,5 @@
 // Criar conta, login, "Esqueci minha senha" (/api/auth/...) e o que quem está logado muda na própria
-// conta: o nome e a senha.
+// conta: o nome, a senha, e excluir ela.
 //
 // Quem mantém a pessoa logada é um cookie que o JavaScript não consegue ler: o navegador
 // guarda e manda sozinho. A API também devolve um token de acesso, que vale 15 minutos e
@@ -45,6 +45,8 @@ export interface PedidoContaNova {
   senha: string
   /** false = sai ao fechar o navegador. */
   continuarConectado: boolean
+  /** Com qual texto dos termos a pessoa concordou (VERSAO_TERMOS). null = não marcou a caixinha. */
+  termosVersao: string | null
 }
 
 /** O que a tela "Criar a senha nova" manda. Igual ao PedidoNovaSenhaDto do backend. */
@@ -193,4 +195,11 @@ export async function mudarSenha(token: string, pedido: PedidoMudarSenha): Promi
   const resposta = await mandar('POST', '/api/auth/senha/mudar', pedido, token)
   if (resposta.status === 401) throw new TokenVencido()
   return acessoDa(resposta)
+}
+
+/** Exclui a conta de quem está logado, com tudo o que é dela. Senha errada: o erro vem no campo "senha". */
+export async function excluirConta(token: string, senha: string): Promise<void> {
+  const resposta = await mandar('POST', '/api/me/excluir', { senha }, token)
+  if (resposta.status === 401) throw new TokenVencido()
+  if (!resposta.ok) throw await erroDa(resposta)
 }

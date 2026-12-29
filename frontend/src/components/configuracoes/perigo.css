@@ -1,0 +1,35 @@
+/* Apagar o progresso, excluir a conta e tirar ela do navegador: o mesmo desenho */
+.apagar,
+.excluir,
+.tirar,
+form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+form {
+  align-self: stretch;
+  align-items: stretch;
+}
+
+p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.dica {
+  color: var(--texto2);
+  font-size: 13px;
+}
+
+.pronto {
+  font-size: 15px;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

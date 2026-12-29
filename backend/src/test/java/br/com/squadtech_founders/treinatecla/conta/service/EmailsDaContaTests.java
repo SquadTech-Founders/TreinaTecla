@@ -22,7 +22,8 @@ class EmailsDaContaTests {
 
 	static Stream<Email> todos() {
 		return Stream.of(EmailsDaConta.terminarConta(LINK, Duration.ofHours(24)), EmailsDaConta.jaTemConta(LINK),
-				EmailsDaConta.linkDeSenha(LINK, 30), EmailsDaConta.senhaMudou(LINK));
+				EmailsDaConta.linkDeSenha(LINK, 30), EmailsDaConta.senhaMudou(LINK),
+				EmailsDaConta.contaExcluida(LINK));
 	}
 
 	@Test

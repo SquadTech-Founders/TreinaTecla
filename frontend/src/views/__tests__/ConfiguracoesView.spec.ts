@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acessoDe, ANA, recusa, semInternet, usarLoginDeMentira } from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
+import { CHAVE_PROGRESSO } from '@/progresso/formato'
 import { tocar } from '@/som/sintetizador'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import { useMaosStore } from '@/stores/maos'
@@ -306,5 +307,169 @@ describe('ConfiguracoesView: apagar o progresso', () => {
     await flushPromises()
     expect(tela.wrapper.get('.apagar').text()).toContain('Pronto, tudo apagado')
     expect(progressoSalvo(ANA.id)).toMatchObject({ sessoes: [], recomecos: 1 })
+  })
+})
+
+describe('ConfiguracoesView: excluir a conta (H29)', () => {
+  const ABRIR = 'Excluir minha conta'
+  const excluida = () => new Response(null, { status: 204 })
+
+  async function abrirFormulario(respostas: Respostas = {}) {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], enviadas: 2 }, ANA.id)
+    const tela = await montarLogado(respostas)
+    await tela.botao(ABRIR).trigger('click')
+    const enviar = async () => {
+      await tela.wrapper.get('.excluir form').trigger('submit')
+      await flushPromises()
+    }
+    const pediu = () => tela.pedidos.filter(({ endereco }) => endereco === '/api/me/excluir')
+    return { ...tela, enviar, pediu }
+  }
+
+  it('sem conta, não aparece. Os dois textos estão à mão', async () => {
+    const { wrapper } = await montar()
+    expect(wrapper.text()).not.toContain(ABRIR)
+    expect(wrapper.findAll('.textos a').map((link) => link.attributes('href'))).toEqual([
+      '/privacidade',
+      '/termos',
+    ])
+  })
+
+  it('critério da H29: com a palavra e a senha, a conta some daqui também, e a tela vira a de convidado', async () => {
+    const { wrapper, router, campo, enviar, pediu } = await abrirFormulario({
+      '/api/me/excluir': excluida,
+    })
+    expect(document.activeElement).toBe(campo('confirmaExcluir').element)
+    expect(campo('senhaExcluir').attributes('autocomplete')).toBe('current-password')
+    await campo('senhaExcluir').setValue('o gato comeu')
+    for (const quase of ['', 'EXCLUI', 'APAGAR']) {
+      await campo('confirmaExcluir').setValue(quase)
+      expect(
+        wrapper.get<HTMLButtonElement>('.excluir button[type="submit"]').element.disabled,
+      ).toBe(true)
+      await enviar()
+    }
+    expect(pediu()).toEqual([])
+
+    await campo('confirmaExcluir').setValue(' excluir ')
+    await enviar()
+    expect(pediu()).toEqual([{ endereco: '/api/me/excluir', corpo: { senha: 'o gato comeu' } }])
+    expect(wrapper.get('.excluir [role="status"]').text()).toContain('Pronto, conta excluída')
+    expect(document.activeElement).toBe(wrapper.get('.excluir .pronto').element)
+    expect(wrapper.get('.perfil').text()).toContain('Você tá como convidado')
+    expect(progressoSalvo(ANA.id)).toBeNull()
+    await wrapper.get('.excluir a').trigger('click')
+    await esperarRota(router, 'inicio')
+  })
+
+  it('senha errada: o recado e o foco vão para o campo dela, e a palavra continua escrita', async () => {
+    const { wrapper, campo, enviar } = await abrirFormulario({
+      '/api/me/excluir': () => recusa(400, 'Confere.', { senha: 'Essa não é a sua senha.' }),
+    })
+    await campo('confirmaExcluir').setValue('EXCLUIR')
+    await campo('senhaExcluir').setValue('chute')
+    await enviar()
+    expect(wrapper.get('.excluir form').text()).toContain('Essa não é a sua senha.')
+    expect(wrapper.find('.excluir [role="alert"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(campo('senhaExcluir').element)
+    expect(campo('confirmaExcluir').element.value).toBe('EXCLUIR')
+    expect(useContaStore().usuario).toEqual(ANA)
+  })
+
+  it.each([
+    ['sem internet', semInternet, 'Não deu pra falar com o servidor'],
+    ['muitas tentativas', () => recusa(429, 'Muitas tentativas seguidas.'), 'Muitas tentativas'],
+  ])('%s: a frase aparece embaixo, e nada é apagado', async (_, resposta, frase) => {
+    const { wrapper, campo, enviar } = await abrirFormulario({ '/api/me/excluir': resposta })
+    await campo('confirmaExcluir').setValue('EXCLUIR')
+    await enviar()
+    expect(wrapper.get('.excluir [role="alert"]').text()).toContain(frase)
+    expect(progressoSalvo(ANA.id)?.sessoes).toHaveLength(1)
+  })
+
+  it('clicar duas vezes manda um pedido só', async () => {
+    const { wrapper, campo, enviar, pediu } = await abrirFormulario({
+      '/api/me/excluir': () => new Promise<Response>(() => {}),
+    })
+    await campo('confirmaExcluir').setValue('EXCLUIR')
+    await enviar()
+    await enviar()
+    expect(wrapper.get('.excluir button[type="submit"]').text()).toBe('Excluindo...')
+    expect(pediu()).toHaveLength(1)
+  })
+
+  it('desistiu com Esc: fecha, e nem a palavra nem a senha ficam escritas', async () => {
+    const { wrapper, botao, campo } = await abrirFormulario()
+    await campo('confirmaExcluir').setValue('EXCLUIR')
+    await campo('senhaExcluir').setValue('o gato comeu')
+    await campo('senhaExcluir').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper.find('.excluir form').exists()).toBe(false)
+    expect(document.activeElement).toBe(botao(ABRIR).element)
+    await botao(ABRIR).trigger('click')
+    expect(campo('confirmaExcluir').element.value + campo('senhaExcluir').element.value).toBe('')
+  })
+})
+
+describe('ConfiguracoesView: tirar a conta deste navegador (H29)', () => {
+  const ABRIR = 'Tirar a conta deste navegador'
+
+  async function comLoginVencido(enviadas: number) {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], enviadas }, ANA.id)
+    localStorage.setItem(CHAVE_CONTA, 'sim')
+    localStorage.setItem(CHAVE_DONO, '7')
+    const tela = await montar({ refresh: () => new Response(null, { status: 401 }) })
+    await useContaStore().continuar()
+    await flushPromises()
+    return tela
+  }
+
+  it('só aparece com o login vencido: sem conta, logado ou sem servidor, não', async () => {
+    expect((await montar()).wrapper.text()).not.toContain(ABRIR)
+    expect((await montarLogado()).wrapper.text()).not.toContain(ABRIR)
+    localStorage.setItem(CHAVE_CONTA, 'sim')
+    localStorage.setItem(CHAVE_DONO, '7')
+    const { wrapper } = await montar({ refresh: semInternet })
+    await useContaStore().continuar()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain(ABRIR)
+  })
+
+  it('enquanto confere o login, ainda não: ele pode estar valendo', async () => {
+    localStorage.setItem(CHAVE_CONTA, 'sim')
+    localStorage.setItem(CHAVE_DONO, '7')
+    const { wrapper } = await montar({ refresh: () => new Promise<Response>(() => {}) })
+    void useContaStore().continuar()
+    await flushPromises()
+    expect(useContaStore().conferindo).toBe(true)
+    expect(wrapper.text()).not.toContain(ABRIR)
+  })
+
+  it('excluiu a conta em outro computador: a cópia daqui sai, e a pessoa volta a ser convidada', async () => {
+    const { wrapper, botao } = await comLoginVencido(2)
+    expect(wrapper.get('.tirar').text()).not.toContain('se perder')
+    await botao(ABRIR).trigger('click')
+    expect(progressoSalvo(ANA.id)).not.toBeNull() // o primeiro clique só pergunta
+    expect(document.activeElement).toBe(botao('Tirar mesmo').element)
+    await botao('Tirar mesmo').trigger('click')
+    await flushPromises()
+    expect(progressoSalvo(ANA.id)).toBeNull()
+    expect(Object.keys(localStorage).filter((chave) => chave.startsWith(CHAVE_PROGRESSO))).toEqual(
+      [],
+    )
+    expect(wrapper.get('.perfil').text()).toContain('Você tá como convidado')
+    expect(document.activeElement).toBe(wrapper.get('.tirar .pronto').element)
+  })
+
+  it('com treino que não subiu, avisa que ele se perde. Cancelar não mexe em nada', async () => {
+    const { wrapper, botao } = await comLoginVencido(0)
+    expect(wrapper.get('.tirar').text()).toContain(
+      '1 treino ainda não subiu pra conta e vai se perder.',
+    )
+    await botao(ABRIR).trigger('click')
+    await botao('Cancelar').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(botao(ABRIR).element)
+    expect(progressoSalvo(ANA.id)?.sessoes).toHaveLength(1)
   })
 })

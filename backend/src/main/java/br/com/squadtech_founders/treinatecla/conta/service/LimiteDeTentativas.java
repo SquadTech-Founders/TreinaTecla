@@ -42,6 +42,11 @@ public class LimiteDeTentativas {
 		this.duracao = propriedades.janelaDeTentativas();
 	}
 
+	/** A chave de quem está logado e digita a senha atual, para mudar ela ou para excluir a conta. */
+	static String chaveDaSenhaAtual(long alunoId) {
+		return "senha-atual|" + alunoId;
+	}
+
 	/** Conta uma tentativa. Se a chave já chegou no máximo, recusa o pedido (429). */
 	public void contar(String chave, int maximo) {
 		Instant agora = relogio.instant();
@@ -71,10 +76,19 @@ public class LimiteDeTentativas {
 		janelas.remove(chave);
 	}
 
+	/** Esquece as janelas que já acabaram. A chave delas tem o e-mail ou o endereço de rede de alguém. */
+	public void esquecerVencidas() {
+		tirarVencidas(relogio.instant());
+	}
+
 	private void faxina(Instant agora) {
 		if (janelas.size() > TAMANHO_PARA_FAXINA) {
-			janelas.values().removeIf(janela -> !agora.isBefore(janela.fim()));
+			tirarVencidas(agora);
 		}
+	}
+
+	private void tirarVencidas(Instant agora) {
+		janelas.values().removeIf(janela -> !agora.isBefore(janela.fim()));
 	}
 
 }

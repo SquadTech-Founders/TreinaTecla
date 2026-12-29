@@ -10,6 +10,7 @@ import {
   usarLoginDeMentira,
 } from '@/__tests__/apiDaConta'
 import { esperarRota, montarNaRota } from '@/__tests__/montar'
+import { VERSAO_TERMOS } from '@/legal'
 import { useContaStore } from '@/stores/conta'
 import { flushPromises } from '@vue/test-utils'
 import TerminarContaView from '../TerminarContaView.vue'
@@ -62,6 +63,7 @@ describe('TerminarContaView: o link vale', () => {
       'cadastro/concluir': () => acessoDe(ANA, 201),
     })
     await campo('continuarConectado').setValue(true)
+    await campo('termosVersao').setValue(true)
     await criar('Ana', 'o gato comeu')
     await esperarRota(router, 'jornada')
     expect(useContaStore().usuario).toEqual(ANA)
@@ -73,6 +75,7 @@ describe('TerminarContaView: o link vale', () => {
           nome: 'Ana',
           senha: 'o gato comeu',
           continuarConectado: true,
+          termosVersao: VERSAO_TERMOS,
         },
       },
     ])
@@ -102,6 +105,31 @@ describe('TerminarContaView: o link vale', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     await criar('Ana', 'o gato comeu')
     await esperarRota(router, 'jornada')
+  })
+
+  it('os termos (H29): começa desmarcado, e os dois textos abrem em outra aba', async () => {
+    const { wrapper, campo } = await montar({})
+    expect(campo('termosVersao').element.checked).toBe(false)
+    const links = wrapper.findAll('form a')
+    expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
+      ['política de privacidade', '/privacidade'],
+      ['termos de uso', '/termos'],
+    ])
+    expect(links.every((link) => link.attributes('target') === '_blank')).toBe(true)
+    const rotulo = wrapper.get(`label[for="${campo('termosVersao').attributes('id')}"]`).text()
+    expect(rotulo.replace(/\s+/g, ' ')).toBe(
+      'Li a política de privacidade e concordo com os termos de uso.',
+    )
+  })
+
+  it('sem concordar com os termos: a API recusa, e o recado e o foco vão para a caixinha', async () => {
+    const { pedidos, campo, criar, recadoDe } = await montar({
+      'cadastro/concluir': () => recusa(400, 'Confere.', { termosVersao: 'Precisa concordar.' }),
+    })
+    await criar('Ana', 'o gato comeu')
+    expect(pedidos[pedidos.length - 1]?.corpo).toMatchObject({ termosVersao: null })
+    expect(recadoDe('termosVersao')).toBe('Precisa concordar.')
+    expect(document.activeElement).toBe(campo('termosVersao').element)
   })
 
   it('sem internet na hora de criar: mostra o recado e mantém o que foi digitado', async () => {

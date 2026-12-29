@@ -11,8 +11,10 @@ import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
 import br.com.squadtech_founders.treinatecla.conta.config.LoginPropriedades;
@@ -67,6 +69,20 @@ class LimiteDeTentativasTests {
 				.isInstanceOfSatisfying(PedidoRecusadoException.class,
 						erro -> assertThat(erro.getEspera()).isEqualTo(Duration.ofMinutes(10)))
 				.hasMessage("Muitas tentativas seguidas. Espera 10 minutos e tenta de novo.");
+	}
+
+	@Test
+	@DisplayName("A faxina esquece quem já pode tentar de novo, e só quem já pode")
+	void esqueceAsVencidas() {
+		contar("ana", 3);
+		relogio.anda(Duration.ofMinutes(10));
+		contar("bia", 3);
+		relogio.anda(Duration.ofMinutes(5));
+
+		limite.esquecerVencidas();
+
+		assertThat(ReflectionTestUtils.getField(limite, "janelas"))
+				.asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class)).containsOnlyKeys("bia");
 	}
 
 	@Test

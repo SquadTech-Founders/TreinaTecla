@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Apagar todo o progresso. Não tem volta, então pede para escrever a palavra: um clique sem querer
-// não apaga nada. A conta continua; excluir a conta é outra coisa.
+// não apaga nada. A conta continua; excluir a conta é com o ExcluirConta.
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 
 import { SEM_RESPOSTA } from '@/api/conta'
@@ -113,37 +113,4 @@ async function apagar() {
   </div>
 </template>
 
-<style scoped>
-.apagar,
-form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-form {
-  align-self: stretch;
-  align-items: stretch;
-}
-
-p {
-  margin: 0;
-  line-height: 1.5;
-}
-
-.dica {
-  color: var(--texto2);
-  font-size: 13px;
-}
-
-.pronto {
-  font-size: 15px;
-}
-
-.acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-</style>
+<style scoped src="./perigo.css"></style>

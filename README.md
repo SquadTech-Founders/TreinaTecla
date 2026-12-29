@@ -31,6 +31,7 @@ computador) e a **H34** (configurações e perfil, com apagar o progresso).
 completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos), a
 **H26** (Torre de precisão, com 12 modos), a **H27** (os 6 formatos de treino que se revezam) e a **H28**
 (missões fora do app).
+**M6 — Beta:** em andamento. Pronta a **H29** (política de privacidade, termos de uso e excluir a conta).
 
 ---
 
@@ -71,7 +72,7 @@ TreinaTecla/
 │  │  ├─ treino/        Módulo "treino": o progresso guardado na conta
 │  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, V11 formato do treino, V12 missões, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, V11 formato do treino, V12 missões, V13 termos aceitos, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -1347,6 +1348,68 @@ O Chrome normal faz o papel de "casa", e uma **janela anônima**, o de "trabalho
    FROM usuario u JOIN comeco_curso c ON c.usuario_id = u.id;
    ```
 
+### Privacidade, termos e excluir a conta (`/privacidade` e `/termos`)
+
+As duas páginas são texto, mas cada frase é uma promessa que o código cumpre (H29). Mudou o que o app guarda, ou por
+quanto tempo? A página muda junto.
+
+| O que a política promete | Quem cumpre |
+|---|---|
+| Excluir a conta apaga tudo do servidor, na hora | `ON DELETE CASCADE` em toda tabela com dado do aluno. O `MigracoesTests` fica vermelho se uma tabela nova esquecer |
+| O e-mail de quem não terminou o cadastro some em 24 h + 1 h | `FaxinaDeDados`, de hora em hora (`treinatecla.faxina.*`) |
+| O endereço de rede das tentativas some em menos de 2 h | Só na memória, em janelas de 15 minutos, e a mesma faxina |
+| Sem conta, nada do treino sai do navegador | O progresso só vai para a API com login |
+
+- **Excluir a conta** fica em Configurações → Privacidade e dados. Pede para escrever **EXCLUIR** e a senha. A palavra
+  é contra o clique sem querer, e só a tela confere. A senha é contra quem senta num computador que ficou aberto, e
+  quem confere é a API: 5 chutes em 15 minutos, na mesma contagem de mudar a senha.
+- **Os outros computadores** saem da conta no próximo pedido. A cópia que ficou no navegador de lá, só a pessoa tira:
+  com o login vencido, aparece **Tirar a conta deste navegador** nas Configurações.
+- **O aceite dos termos** é na tela em que a conta nasce. O banco guarda a versão do texto (a data) e quando foi
+  (`usuario.termos_versao` e `termos_aceitos_em`). Contas de antes da H29 ficam com `NULL`.
+- **Mudou um dos textos?** Troque a data em dois lugares, juntos: `VERSAO_TERMOS` (`frontend/src/legal.ts`) e
+  `treinatecla.termos.versao` (`application.properties`). Um teste confere. Quem estava com o texto antigo na tela
+  recebe "Os termos mudaram enquanto essa página estava aberta".
+- **Falta antes do beta público:** o e-mail de contato (`CONTATO`, em `frontend/src/legal.ts`). Enquanto for `null`, as
+  duas páginas mostram o selo "Rascunho".
+
+| Arquivo | O que faz |
+|---|---|
+| `frontend/src/legal.ts` | A versão dos textos, o responsável e o contato |
+| `frontend/src/views/PrivacidadeView.vue`, `TermosView.vue` | Os textos |
+| `frontend/src/components/configuracoes/ExcluirConta.vue`, `TirarConta.vue` | Os dois botões |
+| `conta/service/ContaService.java` | `excluir`: confere a senha, apaga e avisa por e-mail |
+| `conta/service/FaxinaDeDados.java` | Apaga o que venceu, de hora em hora |
+
+#### Conferir à mão (critério da H29)
+
+Com o banco, o Mailpit, o backend e o frontend de pé. O Chrome normal faz o papel de "casa", e uma **janela anônima**,
+o de "trabalho".
+
+1. Abra http://localhost:5173/privacidade e http://localhost:5173/termos (os dois estão no rodapé) e leia os textos.
+2. Em **Criar conta**, use um e-mail novo e abra o link no Mailpit (http://localhost:8025). Escolha nome e senha **sem**
+   marcar a caixinha dos termos: o recado aparece nela. Marque e crie a conta.
+3. Veja o aceite no banco:
+
+   ```sql
+   SELECT id, email, termos_versao, termos_aceitos_em FROM usuario;
+   ```
+
+4. **Trabalho:** entre na mesma conta e deixe aberto.
+5. **Casa:** faça uma rodada de treino e abra **Configurações**. Em **Excluir minha conta**, escreva `EXCLUIR` com uma
+   senha errada: o recado aparece no campo. Com a certa: "Pronto, conta excluída".
+6. Rode de novo a consulta do passo 3: a conta sumiu. Troque o `7` pelo `id` que apareceu lá: zero em tudo.
+
+   ```sql
+   SELECT (SELECT COUNT(*) FROM sessao WHERE usuario_id = 7) AS sessoes,
+          (SELECT COUNT(*) FROM estado_unidade WHERE usuario_id = 7) AS teclas,
+          (SELECT COUNT(*) FROM login_aberto WHERE usuario_id = 7) AS logins;
+   ```
+
+7. No Mailpit, chegou "Sua conta do TreinaTecla foi excluída".
+8. **Trabalho:** recarregue a página e abra **Configurações**: "Seu login venceu". Clique em **Tirar a conta deste
+   navegador** e em **Tirar mesmo**: a tela volta a ser a de convidado.
+
 ### Conta e login (`/entrar`)
 
 A conta é opcional: o curso inteiro funciona sem ela. Com ela, o progresso também fica guardado no
@@ -1455,7 +1518,7 @@ O link segue as mesmas regras do link da senha, explicadas logo abaixo: sorteado
 depois do `#`, e só o último pedido vale. O e-mail da conta sai do link, nunca do formulário do passo 2.
 
 - **Limite de pedidos:** 5 por e-mail e 40 por rede, a cada 15 minutos.
-- **E-mail de quem desistiu não fica guardado:** a cada pedido novo, a API apaga os vencidos.
+- **E-mail de quem desistiu não fica guardado:** a cada pedido novo, e também de hora em hora, a API apaga os vencidos.
 - **Dois pedidos no mesmo instante:** às vezes o MySQL trava os dois (deadlock) e desfaz um. O
   `DepoisDaResposta` tenta de novo, até 3 vezes, para ninguém ficar sem o e-mail.
 
@@ -1487,7 +1550,7 @@ Com o banco, o Mailpit, o backend e o frontend de pé:
 
 4. Clique em **Mandar de novo** e abra http://localhost:8025: chegaram dois e-mails. O link do primeiro
    mostra "Esse link não vale mais".
-5. Abra o link do segundo. Tente a senha `flamengo10`: não passa. Escolha nome e senha de verdade: você cai
+5. Abra o link do segundo e marque os termos. Tente a senha `flamengo10`: não passa. Escolha nome e senha de verdade: você cai
    na Jornada, já logado, e a aba que estava em "Confere seu e-mail" vai junto.
 6. Clique de novo no link que você usou: "Esse link não vale mais", com o botão **Entrar**.
 7. Numa **janela anônima**, tente criar outra conta com o mesmo e-mail: a tela é igualzinha à do passo 2,
@@ -1770,6 +1833,7 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
 | `POST /api/auth/senha/mudar` | Muda a senha de quem está logado: a mesma resposta do login (H34). **Pede o token** |
 | `GET /api/me` | Número, nome e e-mail de quem está logado. **Pede o token** |
 | `PATCH /api/me` | Muda o nome: `200` com a conta (H34). **Pede o token** |
+| `POST /api/me/excluir` | Exclui a conta e tudo o que é dela: `204`, ou `400` no campo `senha` (H29). **Pede o token** |
 | `POST /api/progresso` | Junta o progresso com o que a conta já tem: `204` (H19), ou `409` se a cópia é de antes de apagar. **Pede o token** |
 | `GET /api/progresso` | Tudo o que a conta tem, no mesmo formato: `200` (H20). **Pede o token** |
 | `DELETE /api/progresso` | Apaga todo o progresso, e a conta continua: `200` com o `recomecos` novo (H34). **Pede o token** |
@@ -1787,9 +1851,13 @@ no link, manda:
   "codigo": "o que vem no link, depois de #codigo=",
   "nome": "Ana",
   "senha": "o gato comeu a pipoca",
-  "continuarConectado": false
+  "continuarConectado": false,
+  "termosVersao": "2026-12-29"
 }
 ```
+
+O `termosVersao` é qual texto dos termos estava na tela quando a pessoa marcou a caixinha. Tem que ser o que vale agora
+(`treinatecla.termos.versao`).
 
 O login manda `email`, `senha` e `continuarConectado`. A resposta de criar a conta, do login e da renovação:
 
@@ -1809,6 +1877,7 @@ O código de renovação nunca aparece no JSON: ele vai no cookie `treinatecla_l
 Os três primeiros de `/api/auth/senha` recebem, nesta ordem: `{"email": "..."}`, `{"codigo": "..."}` e
 `{"codigo": "...", "senha": "..."}`. O `codigo` é o que vem no link, depois de `#codigo=`.
 O `senha/mudar` recebe `{"senhaAtual": "...", "senha": "..."}`, e o `PATCH /api/me`, `{"nome": "..."}`.
+O `POST /api/me/excluir` recebe `{"senha": "..."}`, responde `204` e apaga a conta com tudo o que é dela.
 
 ### `/api/progresso`
 
@@ -2009,13 +2078,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V12 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V13 e o vocabulário (repetível) aplicados, excluir a conta alcança toda tabela com dado do aluno, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
-| Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
+| Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado; sem concordar com os termos de agora, a conta não nasce (H29) |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos. E mudar a senha estando logado (H34): pede a atual, limita os chutes, respeita o "Continuar conectado" |
 | Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, a partida de um jogo (H23), com os pontos, e o treino (H27), com o formato. A resposta da missão (H28) volta igual, e vale a última |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
-| Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio |
+| Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio. Critério da H29: excluir a conta apaga os dados dela em todas as tabelas, e só os dela; pede a senha e limita os chutes |
+| Backend | `ContaServiceTests`, `FaxinaDeDadosTests` | Exclui primeiro e avisa depois; senha trocada no meio; o que venceu some sozinho, de hora em hora |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
 | Backend | `DepoisDaRespostaTests` | O banco travou: tenta de novo, até 3 vezes; outro erro não se repete, para o e-mail não sair duas vezes; sem banco |
 | Backend | `TratadorDeErrosTests` | Erro inesperado não vaza detalhe do servidor; sem banco |
@@ -2031,7 +2101,8 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
 | Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca, igual ao sistema, navegador sem `localStorage`, e o script do `index.html` dando o mesmo tema que a store |
-| Frontend | `ConfiguracoesView.spec.ts` | Critério da H34: cada escolha vale na hora e volta depois; mudar nome e senha, com os erros no campo; apagar só depois de escrever a palavra, primeiro na conta e depois aqui |
+| Frontend | `ConfiguracoesView.spec.ts` | Critério da H34: cada escolha vale na hora e volta depois; mudar nome e senha, com os erros no campo; apagar só depois de escrever a palavra, primeiro na conta e depois aqui. Critério da H29 na tela: excluir a conta com a palavra e a senha; tirar a conta deste navegador |
+| Frontend | `PaginasLegais.spec.ts`, `ContatoDaPolitica.spec.ts` | A versão dos termos igual à do backend, os prazos prometidos iguais aos da configuração, o selo de rascunho enquanto falta o contato |
 | Frontend | `som.spec.ts`, `sintetizador.spec.ts`, `texto.spec.ts` | Os sons começam desligados, o do erro toma o lugar do da tecla, o volume, navegador sem áudio; o tamanho do texto |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; o "Confere seu e-mail", mandar de novo e corrigir o e-mail; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador; o token que vence no meio do caminho, e o pedido que não vai com o login de outra pessoa |

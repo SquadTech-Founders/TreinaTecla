@@ -6,6 +6,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { CHAVE_CONTA, useContaStore } from '../conta'
 import { CHAVE_DONO, useProgressoStore } from '../progresso'
+import { progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 
 const LOGIN = { email: 'ana@teste.com', senha: 'o gato comeu', continuarConectado: true }
 /** Que alguém entrou aqui, e de qual conta é o progresso (só o número). */
@@ -54,7 +55,12 @@ describe('store conta', () => {
 
   it('terminar a conta pelo link do e-mail também já entra', async () => {
     usarLoginDeMentira({ 'cadastro/concluir': () => acessoDe(ANA, 201) })
-    await store.concluirCadastro({ codigo: 'abc', nome: 'Ana', ...LOGIN })
+    await store.concluirCadastro({
+      codigo: 'abc',
+      nome: 'Ana',
+      ...LOGIN,
+      termosVersao: '2026-12-29',
+    })
     expect(store.usuario).toEqual(ANA)
     expect({ ...localStorage }).toEqual(SO_AS_MARCAS)
   })
@@ -287,5 +293,91 @@ describe('store conta: mudar o nome e a senha (H34)', () => {
     await expect(store.mudarNome('Ana')).rejects.toBeInstanceOf(TokenVencido)
     await expect(store.mudarSenha(SENHAS)).rejects.toBeInstanceOf(TokenVencido)
     expect(pedidos).toEqual([])
+  })
+})
+
+describe('store conta: excluir a conta (H29)', () => {
+  /** A Ana logada, com um treino que ainda não subiu, e outro de quem está sem conta. */
+  async function anaLogada(respostas: Parameters<typeof usarLoginDeMentira>[0]) {
+    salvarProgresso({ sessoes: [TESTE_REPROVADO], mudancas: 5, enviadas: 0 }, ANA.id)
+    salvarProgresso({ sessoes: [TESTE_REPROVADO] })
+    const pedidos = usarLoginDeMentira({ login: () => acessoDe(ANA), ...respostas })
+    await store.entrar(LOGIN)
+    return pedidos
+  }
+
+  it('critério da H29: some a conta e a cópia dela, até o que faltava subir. O de quem está sem conta fica', async () => {
+    const pedidos = await anaLogada({ '/api/me/excluir': saiu })
+    await store.excluir('o gato comeu')
+    expect(pedidos[pedidos.length - 1]).toEqual({
+      endereco: '/api/me/excluir',
+      corpo: { senha: 'o gato comeu' },
+    })
+    expect(store.usuario).toBeNull()
+    expect(useProgressoStore().dono).toBeNull()
+    expect(Object.keys(localStorage)).toEqual(['treinatecla.progresso'])
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      'senha errada',
+      () => recusa(400, 'Confere.', { senha: 'Essa não é a sua senha.' }),
+      'Confere.',
+    ],
+    ['sem internet', semInternet, 'Não deu pra falar com o servidor'],
+  ])('%s: nada é apagado, e a pessoa continua logada', async (_, resposta, frase) => {
+    await anaLogada({ '/api/me/excluir': resposta })
+    await expect(store.excluir('chute')).rejects.toThrow(frase)
+    expect(store.usuario).toEqual(ANA)
+    expect(localStorage.getItem(CHAVE_CONTA)).toBe('sim')
+    expect(progressoSalvo(ANA.id)?.sessoes).toHaveLength(1)
+  })
+
+  it('outra pessoa entrou enquanto o pedido viajava: ela continua logada, e só a cópia da Ana sai', async () => {
+    let responder: (resposta: Response) => void = () => {}
+    let quem = ANA
+    await anaLogada({
+      login: () => acessoDe(quem),
+      '/api/me/excluir': () => new Promise<Response>((resolve) => (responder = resolve)),
+    })
+    const excluindo = store.excluir('o gato comeu')
+    await flushPromises()
+    quem = BIA
+    await store.entrar(LOGIN)
+    responder(saiu())
+    await excluindo
+    expect(store.usuario).toEqual(BIA)
+    expect(useProgressoStore().dono).toBe(BIA.id)
+    expect(localStorage.getItem(CHAVE_CONTA)).toBe('sim')
+    expect(progressoSalvo(ANA.id)).toBeNull()
+  })
+
+  it('o token venceu: pega outro com o cookie e tenta de novo, com o token no cabeçalho', async () => {
+    let vez = 0
+    await anaLogada({
+      refresh: () => acessoDe(ANA),
+      '/api/me/excluir': () => (++vez === 1 ? semLogin() : saiu()),
+    })
+    await store.excluir('o gato comeu')
+    expect(vez).toBe(2)
+    const [, opcoes] = vi.mocked(fetch).mock.lastCall!
+    expect(new Headers(opcoes?.headers).get('Authorization')).toBe('Bearer token-de-teste')
+    expect(store.usuario).toBeNull()
+  })
+
+  it('tirar daqui: só com o login vencido, e leva a cópia inteira', async () => {
+    await anaLogada({ refresh: semLogin })
+    store.tirarDaqui() // logada: o caminho é Sair ou Excluir
+    expect(progressoSalvo(ANA.id)).not.toBeNull()
+
+    await store.comToken(BIA.id, async () => {}).catch(() => {}) // o cookie não vale mais
+    expect(store.usuario).toBeNull()
+    store.tirarDaqui()
+    expect(useProgressoStore().dono).toBeNull()
+    expect(progressoSalvo(ANA.id)).toBeNull()
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
+    store.tirarDaqui() // sem conta: não há o que tirar
+    expect(progressoSalvo()?.sessoes).toHaveLength(1)
   })
 })

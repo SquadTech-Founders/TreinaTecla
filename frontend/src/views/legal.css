@@ -1,0 +1,85 @@
+/* A cara das páginas de Privacidade e de Termos de uso (tela 15 dos mockups) */
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 32px 56px;
+}
+
+.rascunho {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0;
+  font-size: 38px;
+  line-height: 1.15;
+}
+
+h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.abertura {
+  margin-top: 10px;
+  color: var(--texto2);
+  font-size: 17px;
+}
+
+.apagado {
+  color: var(--texto2);
+  font-size: 14px;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-g);
+  background: var(--painel);
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.link {
+  align-self: flex-start;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .legal {
+    padding: 28px 20px 40px;
+  }
+
+  h1 {
+    font-size: 30px;
+  }
+}

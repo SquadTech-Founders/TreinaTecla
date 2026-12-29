@@ -13,6 +13,7 @@ import br.com.squadtech_founders.treinatecla.compartilhado.email.EmailPropriedad
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EnviadorDeEmail;
 import br.com.squadtech_founders.treinatecla.compartilhado.erro.PedidoRecusadoException;
 import br.com.squadtech_founders.treinatecla.conta.config.CadastroPropriedades;
+import br.com.squadtech_founders.treinatecla.conta.config.TermosPropriedades;
 import br.com.squadtech_founders.treinatecla.conta.dto.DonoDoLinkDto;
 import br.com.squadtech_founders.treinatecla.conta.dto.LinkPedidoDto;
 import br.com.squadtech_founders.treinatecla.conta.dto.PedidoContaNovaDto;
@@ -51,6 +52,8 @@ public class CadastroService {
 
 	private final CadastroPropriedades propriedades;
 
+	private final TermosPropriedades termos;
+
 	private final String enderecoDoApp;
 
 	private final Clock relogio;
@@ -58,7 +61,7 @@ public class CadastroService {
 	public CadastroService(UsuarioRepository usuarios, CadastroPendenteRepository pendentes,
 			LoginService loginService, PasswordEncoder codificador, LimiteDeTentativas limite,
 			EnviadorDeEmail enviador, DepoisDaResposta depois, TransactionOperations transacao,
-			CadastroPropriedades propriedades, EmailPropriedades email, Clock relogio) {
+			CadastroPropriedades propriedades, TermosPropriedades termos, EmailPropriedades email, Clock relogio) {
 		this.usuarios = usuarios;
 		this.pendentes = pendentes;
 		this.loginService = loginService;
@@ -68,6 +71,7 @@ public class CadastroService {
 		this.depois = depois;
 		this.transacao = transacao;
 		this.propriedades = propriedades;
+		this.termos = termos;
 		this.enderecoDoApp = email.enderecoDoApp();
 		this.relogio = relogio;
 	}
@@ -111,6 +115,12 @@ public class CadastroService {
 	public LoginFeito concluir(PedidoContaNovaDto pedido) {
 		String codigoHash = CodigoSecreto.hashDe(pedido.codigo());
 		String email = emailDoLink(codigoHash);
+		// A página ficou aberta de um dia para o outro, e o texto mudou: o que a pessoa leu não
+		// é o que vale
+		if (!termos.versao().equals(pedido.termosVersao())) {
+			throw PedidoRecusadoException.campo("termosVersao",
+					"Os termos mudaram enquanto essa página estava aberta. Recarrega e lê de novo.");
+		}
 		// Senha fraca não gasta o link: a pessoa só está escolhendo a senha
 		RegrasDaSenha.problema(pedido.senha(), pedido.nome(), email).ifPresent(problema -> {
 			throw PedidoRecusadoException.campo("senha", problema);
@@ -118,6 +128,7 @@ public class CadastroService {
 
 		// O bcrypt fica fora da transação, para não segurar uma conexão enquanto trabalha
 		Usuario nova = new Usuario(pedido.nome(), email, codificador.encode(pedido.senha()));
+		nova.aceitarTermos(termos.versao(), LocalDateTime.now(relogio));
 		return loginService.abrir(criar(nova, codigoHash), pedido.continuarConectado());
 	}
 

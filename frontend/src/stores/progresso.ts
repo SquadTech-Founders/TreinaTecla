@@ -320,6 +320,22 @@ export const useProgressoStore = defineStore('progresso', () => {
     else apagarGaveta(chave)
   }
 
+  /**
+   * A conta foi excluída, ou a pessoa não quer mais ela neste navegador. Ao contrário do sairDaConta,
+   * não sobra nada: nem o que faltava mandar, nem a cópia do que estava estragado.
+   */
+  function esquecerConta(id: number) {
+    const chave = chaveDaGaveta(id)
+    if (dono.value === id) {
+      // O formato mais novo que travava esta aba era o da gaveta que vai sair
+      if (situacao.value === 'versao-nova') situacao.value = 'ok'
+      trocarDono(null)
+    }
+    naMemoria.delete(chave)
+    apagarGaveta(chave)
+    apagarGaveta(CHAVE_COPIA)
+  }
+
   function apagarGaveta(chave: string) {
     try {
       localStorage.removeItem(chave)
@@ -722,6 +738,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     recomecar,
     trocarDono,
     sairDaConta,
+    esquecerConta,
     paraLevar,
     levarParaConta,
     recusarSemConta,

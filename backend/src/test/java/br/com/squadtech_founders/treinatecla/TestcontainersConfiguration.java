@@ -52,9 +52,11 @@ public class TestcontainersConfiguration {
 	 * Na API, os e-mails saem numa fila, depois da resposta. Nos testes, a fila roda
 	 * na hora: quando a resposta volta, o e-mail já está na caixa, sem precisar
 	 * esperar. Que a resposta não depende da fila, quem prova é o SenhaServiceTests.
+	 *
+	 * O nome é o da fila padrão do Spring Boot, que o DepoisDaResposta pede.
 	 */
 	@Bean
-	TaskExecutor filaNaHora() {
+	TaskExecutor applicationTaskExecutor() {
 		return new SyncTaskExecutor();
 	}
 

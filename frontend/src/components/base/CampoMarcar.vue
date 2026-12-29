@@ -6,7 +6,8 @@ import { useId } from 'vue'
 defineOptions({ inheritAttrs: false })
 
 defineProps<{
-  rotulo: string
+  /** Só o texto. Rótulo com link vai no slot. */
+  rotulo?: string
   dica: string
   erro?: string
 }>()
@@ -27,7 +28,9 @@ const id = useId()
       :aria-describedby="`${id}-recado`"
     />
     <div>
-      <label :for="id">{{ rotulo }}</label>
+      <label :for="id"
+        ><slot>{{ rotulo }}</slot></label
+      >
       <p :id="`${id}-recado`" :class="{ erro }">{{ erro ?? dica }}</p>
     </div>
   </div>

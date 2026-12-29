@@ -73,7 +73,7 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/recuperacao` | Recuperação de quem reprovou: treino curto, só com as teclas fracas; sem nenhuma, vai para o treino | próprio, sem menu |
 | `/teste` | Teste de conclusão do módulo: o único que aprova | próprio, sem menu |
 | `/revisao` | Revisão de um módulo dominado; sem nenhuma vencida, volta para a Jornada | próprio, sem menu |
-| `/configuracoes` | Configurações e perfil: tema, texto, sons, teclado, nome, senha e apagar o progresso | com o menu do app |
+| `/configuracoes` | Configurações e perfil: tema, texto, sons, teclado, nome, senha, apagar o progresso e excluir a conta | com o menu do app |
 | `/mapa-de-calor` | Mapa de calor: cada tecla na cor do estado dela; com `?tecla=k`, abre com o K escolhido | com o menu do app |
 | `/progresso` | Progresso: os gráficos por dia, os cartões e o quadro de dias treinados | com o menu do app |
 | `/jogos` | Jogos: um cartão por jogo e a sugestão de hoje | com o menu do app |
@@ -81,7 +81,9 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/jogos/chuva-palavras` | O mesmo, para a Chuva de palavras | próprio, sem menu |
 | `/jogos/torre-precisao` | O mesmo, para a Torre de precisão | próprio, sem menu |
 | `/missoes` | Missões fora do app: a da semana, como foi e as anteriores; antes do Módulo 5 dominado, um exemplo trancado | com o menu do app |
-| `/sobre`, `/privacidade` | Em construção | público |
+| `/privacidade` | Política de privacidade | público |
+| `/termos` | Termos de uso | público |
+| `/sobre` | Em construção | público |
 | qualquer outro | Página não encontrada | público |
 
 Logado, o círculo com a inicial da pessoa toma o lugar do "Entrar" e do atalho de Configurações, em

@@ -45,4 +45,10 @@ public interface PedidoDeSenhaRepository extends Repository<PedidoDeSenha, Long>
 	@Query("DELETE FROM PedidoDeSenha p WHERE p.codigoHash = :codigoHash AND p.expiraEm > :agora")
 	int gastar(@Param("codigoHash") String codigoHash, @Param("agora") LocalDateTime agora);
 
+	/** Faxina: tira os pedidos que ninguém usou a tempo. */
+	@Modifying
+	@Transactional
+	@Query("DELETE FROM PedidoDeSenha p WHERE p.expiraEm <= :agora")
+	int apagarVencidos(@Param("agora") LocalDateTime agora);
+
 }

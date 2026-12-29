@@ -98,7 +98,13 @@ describe('api/conta: criar conta', () => {
       'cadastro/conferir': linkVale,
       'cadastro/concluir': () => acessoDe(ANA, 201),
     })
-    const pedido = { codigo: 'abc', nome: 'Ana', senha: 'o gato comeu', continuarConectado: false }
+    const pedido = {
+      codigo: 'abc',
+      nome: 'Ana',
+      senha: 'o gato comeu',
+      continuarConectado: false,
+      termosVersao: '2026-12-29',
+    }
     expect(await conferirCadastro('abc')).toBe('ana@teste.com')
     expect(await concluirCadastro(pedido)).toEqual(ACESSO)
     expect(pedidos).toEqual([

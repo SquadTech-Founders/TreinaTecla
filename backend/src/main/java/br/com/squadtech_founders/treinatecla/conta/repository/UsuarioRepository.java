@@ -46,4 +46,16 @@ public interface UsuarioRepository extends Repository<Usuario, Long> {
 	@Query("UPDATE Usuario u SET u.nome = :nome WHERE u.id = :id")
 	int trocarNome(@Param("id") Long id, @Param("nome") String nome);
 
+	/**
+	 * Exclui a conta só se a senha ainda for a que a pessoa acabou de provar que sabe.
+	 * Devolve 0 se ela mudou nesse meio-tempo.
+	 *
+	 * O progresso, os logins e os pedidos de senha vão junto: quem apaga é o banco (ON
+	 * DELETE CASCADE), então uma tabela nova não depende de alguém lembrar dela aqui.
+	 */
+	@Modifying
+	@Transactional
+	@Query("DELETE FROM Usuario u WHERE u.id = :id AND u.senhaHash = :atual")
+	int excluirSeSenhaForEsta(@Param("id") Long id, @Param("atual") String hashAtual);
+
 }

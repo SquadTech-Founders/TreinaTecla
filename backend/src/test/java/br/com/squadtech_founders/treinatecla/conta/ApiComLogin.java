@@ -28,6 +28,9 @@ public final class ApiComLogin {
 
 	public static final String SENHA = "o gato comeu a pipoca";
 
+	/** A versão dos termos que está valendo (treinatecla.termos.versao). */
+	public static final String TERMOS = "2026-12-29";
+
 	/**
 	 * Cada teste usa um endereço de rede só dele: o limite de tentativas conta por
 	 * IP, e os testes dividem a mesma API.
@@ -101,8 +104,8 @@ public final class ApiComLogin {
 	public MvcTestResult concluirCadastro(String codigo, String nome, String senha, boolean continuar,
 			Cookie... cookies) {
 		return post("/api/auth/cadastro/concluir", """
-				{"codigo": "%s", "nome": "%s", "senha": "%s", "continuarConectado": %s}
-				""".formatted(codigo, nome, senha, continuar), cookies);
+				{"codigo": "%s", "nome": "%s", "senha": "%s", "continuarConectado": %s, "termosVersao": "%s"}
+				""".formatted(codigo, nome, senha, continuar, TERMOS), cookies);
 	}
 
 	/**
@@ -167,6 +170,14 @@ public final class ApiComLogin {
 				.contentType(MediaType.APPLICATION_JSON).content("""
 						{"nome": "%s"}
 						""".formatted(nome)).exchange();
+	}
+
+	/** POST /api/me/excluir com este token. */
+	public MvcTestResult excluirConta(String token, String senha) {
+		return mvc.post().uri("/api/me/excluir").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"senha": "%s"}
+						""".formatted(senha)).exchange();
 	}
 
 	/** GET /api/me com este token. */

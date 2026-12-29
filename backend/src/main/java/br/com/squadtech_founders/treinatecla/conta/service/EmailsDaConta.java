@@ -53,4 +53,14 @@ final class EmailsDaConta {
 				"Este aviso sai toda vez que a senha muda.");
 	}
 
+	/** O último e-mail que a pessoa recebe: depois dele, o endereço dela não está mais no banco. */
+	static Email contaExcluida(String linkDoApp) {
+		return ModeloDeEmail.montar("Sua conta do TreinaTecla foi excluída",
+				List.of("Oi! Sua conta e todo o progresso dela foram apagados do nosso servidor. Não tem como desfazer.",
+						"Se bater saudade, o curso continua aberto, com ou sem conta:"),
+				new Botao("Ir pro TreinaTecla", linkDoApp),
+				List.of(),
+				"Não foi você? Então alguém sabia a sua senha: troca ela nos outros sites em que você usa a mesma.");
+	}
+
 }
