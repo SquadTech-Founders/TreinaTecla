@@ -999,6 +999,37 @@ describe('store do progresso: sair da conta (H20)', () => {
   })
 })
 
+describe('store do progresso: esquecer a conta (H29)', () => {
+  const ANA = 7
+
+  it('apaga também o que está só na memória e a cópia do que estava estragado', () => {
+    localStorage.setItem(CHAVE_COPIA, 'lixo')
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    bloquear('setItem')
+    treinar(progresso)
+    progresso.esquecerConta(ANA)
+    expect(progresso.dono).toBeNull()
+    expect(localStorage.getItem(CHAVE_COPIA)).toBeNull()
+    progresso.trocarDono(ANA)
+    expect(progresso.sessoes).toHaveLength(0)
+  })
+
+  it('outra aba gravou num formato mais novo: a gaveta sai do mesmo jeito', () => {
+    const chave = 'treinatecla.progresso.conta-7'
+    const progresso = useProgressoStore()
+    progresso.trocarDono(ANA)
+    localStorage.setItem(chave, JSON.stringify({ versao: 999 }))
+    progresso.marcarPapoReto()
+    expect(progresso.situacao).toBe('versao-nova')
+    progresso.esquecerConta(ANA)
+    expect(localStorage.getItem(chave)).toBeNull()
+    expect(localStorage.getItem(CHAVE_DONO)).toBeNull()
+    expect(progresso.dono).toBeNull()
+    expect(progresso.situacao).toBe('ok')
+  })
+})
+
 describe('store do progresso: receber o que a conta tem (H20)', () => {
   const ANA = 7
   const daConta = (sessoes: SessaoSalva[], aluno = criarEstado()): ProgressoSalvo => ({

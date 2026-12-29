@@ -21,6 +21,7 @@ import br.com.squadtech_founders.treinatecla.compartilhado.email.EmailPropriedad
 import br.com.squadtech_founders.treinatecla.compartilhado.email.EnviadorDeEmail;
 import br.com.squadtech_founders.treinatecla.conta.config.CadastroPropriedades;
 import br.com.squadtech_founders.treinatecla.conta.config.LoginPropriedades;
+import br.com.squadtech_founders.treinatecla.conta.config.TermosPropriedades;
 import br.com.squadtech_founders.treinatecla.conta.dto.PedidoContaNovaDto;
 import br.com.squadtech_founders.treinatecla.conta.repository.CadastroPendenteRepository;
 import br.com.squadtech_founders.treinatecla.conta.repository.UsuarioRepository;
@@ -62,7 +63,8 @@ class CadastroServiceTests {
 		LimiteDeTentativas limite = new LimiteDeTentativas(relogio, new LoginPropriedades(
 				null, null, null, null, 4, Duration.ofMinutes(15), 0, 0, 0));
 		return new CadastroService(usuarios, pendentes, null, null, limite, new EnviadorDeEmail(foraDoAr, email),
-				new DepoisDaResposta(fila), null, new CadastroPropriedades(Duration.ofHours(24), 5, 40), email, relogio);
+				new DepoisDaResposta(fila), null, new CadastroPropriedades(Duration.ofHours(24), 5, 40),
+				new TermosPropriedades("2026-12-29"), email, relogio);
 	}
 
 	@Test
@@ -94,7 +96,7 @@ class CadastroServiceTests {
 	@Test
 	@DisplayName("O código do link e a senha nunca aparecem quando um pedido é escrito num log")
 	void oCodigoNaoApareceNoLog() {
-		assertThat(new PedidoContaNovaDto("segredo", "Ana", "senha secreta", true).toString())
+		assertThat(new PedidoContaNovaDto("segredo", "Ana", "senha secreta", true, "2026-12-29").toString())
 				.doesNotContain("segredo").doesNotContain("secreta");
 	}
 

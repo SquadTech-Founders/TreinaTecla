@@ -1,6 +1,7 @@
 package br.com.squadtech_founders.treinatecla.conta.controller;
 
 import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.SENHA;
+import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.TERMOS;
 import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.cookieDe;
 import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.corpoDe;
 import static br.com.squadtech_founders.treinatecla.conta.ApiComLogin.tokenDe;
@@ -326,11 +327,40 @@ class CadastroControllerTests {
 		@DisplayName("Mandar outro e-mail junto não adianta: a conta nasce com o do link")
 		void oEmailSaiDoLink() {
 			MvcTestResult resposta = api.post("/api/auth/cadastro/concluir", """
-					{"codigo": "%s", "nome": "Ana", "senha": "%s", "continuarConectado": true, "email": "outra@teste.com"}
-					""".formatted(codigoNovo(), SENHA));
+					{"codigo": "%s", "nome": "Ana", "senha": "%s", "continuarConectado": true, "termosVersao": "%s",
+					 "email": "outra@teste.com"}
+					""".formatted(codigoNovo(), SENHA, TERMOS));
 
 			assertThat(resposta).hasStatus(HttpStatus.CREATED);
 			assertThat(jdbc.queryForList("SELECT email FROM usuario", String.class)).containsExactly(ana);
+		}
+
+		@Test
+		@DisplayName("H29: fica anotado com qual texto dos termos a pessoa concordou, e quando")
+		void guardaOAceiteDosTermos() {
+			api.concluirCadastro(codigoNovo(), "Ana", SENHA, true);
+
+			assertThat(jdbc.queryForObject("""
+					SELECT CONCAT(termos_versao, ' ', ABS(TIMESTAMPDIFF(MINUTE, termos_aceitos_em, UTC_TIMESTAMP())) < 5)
+					FROM usuario
+					""", String.class)).isEqualTo(TERMOS + " 1");
+		}
+
+		@Test
+		@DisplayName("H29: sem concordar com os termos, ou com um texto antigo na tela, a conta não nasce, e o link continua valendo")
+		void semOsTermosNaoNasce() {
+			String codigo = codigoNovo();
+			String pedido = "{\"codigo\": \"%s\", \"nome\": \"Ana\", \"senha\": \"%s\", \"continuarConectado\": true%s}";
+
+			assertThat(api.post("/api/auth/cadastro/concluir", pedido.formatted(codigo, SENHA, "")))
+					.hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.campos")
+					.isEqualTo(Map.of("termosVersao", "Pra criar a conta, precisa concordar com os termos."));
+			assertThat(api.post("/api/auth/cadastro/concluir",
+					pedido.formatted(codigo, SENHA, ", \"termosVersao\": \"2020-01-01\"")))
+					.hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
+					.extractingPath("$.campos.termosVersao").asString().contains("Os termos mudaram");
+			assertThat(quantos("usuario")).isZero();
+			assertThat(api.concluirCadastro(codigo, "Ana", SENHA, true)).hasStatus(HttpStatus.CREATED);
 		}
 
 		@Test

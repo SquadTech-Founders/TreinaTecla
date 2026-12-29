@@ -16,6 +16,8 @@ import logoSquadTech from '@/assets/squadtech.png'
       <RouterLink :to="{ name: 'sobre' }">Sobre</RouterLink>
       ·
       <RouterLink :to="{ name: 'privacidade' }">Privacidade</RouterLink>
+      ·
+      <RouterLink :to="{ name: 'termos' }">Termos</RouterLink>
     </nav>
   </footer>
 </template>

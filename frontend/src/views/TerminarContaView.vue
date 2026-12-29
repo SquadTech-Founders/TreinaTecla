@@ -3,16 +3,18 @@
 // conta nasce aqui, quando a pessoa escolhe o nome e a senha. Conferir o link é com o
 // useLinkDoEmail.
 import { nextTick, reactive, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { conferirCadastro, ErroDaConta, type CampoDaConta } from '@/api/conta'
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
+import CampoMarcar from '@/components/base/CampoMarcar.vue'
 import CampoTexto from '@/components/base/CampoTexto.vue'
 import RecadoErro from '@/components/base/RecadoErro.vue'
 import AvisoDoLink from '@/components/conta/AvisoDoLink.vue'
 import CartaoConta from '@/components/conta/CartaoConta.vue'
 import ContinuarConectado from '@/components/conta/ContinuarConectado.vue'
 import { useLinkDoEmail } from '@/composables/useLinkDoEmail'
+import { VERSAO_TERMOS } from '@/legal'
 import { useContaStore } from '@/stores/conta'
 
 const TEXTOS = {
@@ -24,6 +26,7 @@ const TEXTOS = {
   senha: 'Senha',
   exemploSenha: 'Mínimo de 8 caracteres',
   dicaSenha: 'Dica: inventa uma frase. Bônus: é treino de digitação.',
+  dicaTermos: 'Os dois abrem em outra aba. São curtinhos.',
   criar: 'Criar conta e entrar',
   criando: 'Criando...',
   entrar: 'Entrar',
@@ -38,6 +41,7 @@ const { situacao, motivo, email, codigoDoEndereco, conferir, linkNaoVale } = use
 )
 
 const dados = reactive({ nome: '', senha: '', continuarConectado: false })
+const concordou = ref(false)
 const erros = ref<Partial<Record<CampoDaConta, string>>>({})
 const erroGeral = ref('')
 const criando = ref(false)
@@ -49,7 +53,11 @@ async function criar() {
   erros.value = {}
   erroGeral.value = ''
   try {
-    await conta.concluirCadastro({ codigo: codigoDoEndereco() ?? '', ...dados })
+    await conta.concluirCadastro({
+      codigo: codigoDoEndereco() ?? '',
+      ...dados,
+      termosVersao: concordou.value ? VERSAO_TERMOS : null,
+    })
     // replace: o botão Voltar não traz de volta um link que já foi usado
     await router.replace({ name: 'jornada' })
   } catch (erro) {
@@ -107,6 +115,20 @@ async function criar() {
         required
       />
       <ContinuarConectado v-model="dados.continuarConectado" />
+      <!-- Outra aba: nesta, o nome e a senha já digitados se perderiam -->
+      <CampoMarcar
+        v-model="concordou"
+        :dica="TEXTOS.dicaTermos"
+        :erro="erros.termosVersao"
+        name="termosVersao"
+      >
+        Li a
+        <RouterLink :to="{ name: 'privacidade' }" target="_blank"
+          >política de privacidade</RouterLink
+        >
+        e concordo com os
+        <RouterLink :to="{ name: 'termos' }" target="_blank">termos de uso</RouterLink>.
+      </CampoMarcar>
       <RecadoErro v-if="erroGeral">{{ erroGeral }}</RecadoErro>
       <BotaoAcao type="submit" grande :aria-busy="criando">
         {{ criando ? TEXTOS.criando : TEXTOS.criar }}

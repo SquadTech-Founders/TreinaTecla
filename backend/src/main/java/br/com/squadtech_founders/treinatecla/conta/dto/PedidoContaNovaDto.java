@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Size;
  * RegrasDaSenha.
  *
  * @param continuarConectado false = sai ao fechar o navegador
+ * @param termosVersao       a caixinha dos termos: qual texto a pessoa tinha na tela
+ *                           quando marcou. Sem marcar, vem null
  */
 public record PedidoContaNovaDto(
 		@NotNull(message = "Faltou o código do link.")
@@ -24,7 +26,10 @@ public record PedidoContaNovaDto(
 		@NotBlank(message = "Faltou a senha.")
 		String senha,
 
-		boolean continuarConectado) {
+		boolean continuarConectado,
+
+		@NotBlank(message = "Pra criar a conta, precisa concordar com os termos.")
+		String termosVersao) {
 
 	/** Tira os espaços das pontas do nome, antes de validar. */
 	public PedidoContaNovaDto {

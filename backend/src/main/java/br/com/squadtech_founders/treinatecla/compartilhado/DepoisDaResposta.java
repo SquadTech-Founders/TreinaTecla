@@ -2,6 +2,7 @@ package br.com.squadtech_founders.treinatecla.compartilhado;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
@@ -24,7 +25,12 @@ public class DepoisDaResposta {
 
 	private final TaskExecutor fila;
 
-	public DepoisDaResposta(TaskExecutor fila) {
+	/**
+	 * A fila é a padrão do Spring Boot. O nome dela vai escrito porque o relógio das
+	 * tarefas agendadas também é uma fila: sem o nome, o Spring não saberia qual das duas
+	 * é, e a API não subiria.
+	 */
+	public DepoisDaResposta(@Qualifier("applicationTaskExecutor") TaskExecutor fila) {
 		this.fila = fila;
 	}
 

@@ -1,5 +1,7 @@
 package br.com.squadtech_founders.treinatecla.conta.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -33,6 +35,12 @@ public class Usuario {
 
 	private String senhaHash;
 
+	/** Qual texto dos termos de uso a pessoa aceitou. null nas contas de antes da H29. */
+	private String termosVersao;
+
+	/** Quando aceitou, em UTC. */
+	private LocalDateTime termosAceitosEm;
+
 	protected Usuario() {
 		// exigido pelo JPA
 	}
@@ -41,6 +49,12 @@ public class Usuario {
 		this.nome = nome;
 		this.email = email;
 		this.senhaHash = senhaHash;
+	}
+
+	/** Anota com qual texto dos termos a pessoa concordou, e quando. */
+	public void aceitarTermos(String versao, LocalDateTime agora) {
+		this.termosVersao = versao;
+		this.termosAceitosEm = agora;
 	}
 
 	public Long getId() {

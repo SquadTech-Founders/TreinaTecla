@@ -154,7 +154,7 @@ public class SenhaService {
 	public LoginFeito mudar(long alunoId, PedidoMudarSenhaDto pedido, String ip, boolean continuarConectado) {
 		// Conta antes de conferir, como no login: um computador que ficou aberto não vira
 		// um lugar para adivinhar a senha
-		String chave = "senha-atual|" + alunoId;
+		String chave = LimiteDeTentativas.chaveDaSenhaAtual(alunoId);
 		limite.contar(chave, loginPropriedades.tentativasPorContaEIp());
 
 		Usuario usuario = usuarios.findById(alunoId)

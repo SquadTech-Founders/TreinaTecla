@@ -4,7 +4,7 @@
 // Tema, tamanho do texto, sons, mãos e layout do teclado são do computador: ficam neste navegador e
 // não vão para a conta. A pessoa pode querer claro no trabalho e escuro em casa.
 //
-// A caixa de Acessibilidade do mockup chega na H30, e excluir a conta, na H29.
+// A caixa de Acessibilidade do mockup chega na H30.
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -13,7 +13,9 @@ import GrupoOpcoes from '@/components/base/GrupoOpcoes.vue'
 import ApagarProgresso from '@/components/configuracoes/ApagarProgresso.vue'
 import CartaoConfig from '@/components/configuracoes/CartaoConfig.vue'
 import EscolhaSom from '@/components/configuracoes/EscolhaSom.vue'
+import ExcluirConta from '@/components/configuracoes/ExcluirConta.vue'
 import PerfilConta from '@/components/configuracoes/PerfilConta.vue'
+import TirarConta from '@/components/configuracoes/TirarConta.vue'
 import { OPCOES_MAOS, useMaosStore } from '@/stores/maos'
 import { useTecladoStore } from '@/stores/teclado'
 import { OPCOES_TEMA, useTemaStore } from '@/stores/tema'
@@ -33,6 +35,7 @@ const TEXTOS = {
   maos: 'Mãos na ajuda completa',
   dados: 'Privacidade e dados',
   politica: 'Ler a política de privacidade',
+  termos: 'Ler os termos de uso',
 }
 
 const LAYOUTS = {
@@ -103,8 +106,13 @@ const layout = computed(() => LAYOUTS[teclado.layout ?? 'nenhum'])
     </div>
 
     <CartaoConfig :titulo="TEXTOS.dados">
-      <RouterLink :to="{ name: 'privacidade' }" class="politica">{{ TEXTOS.politica }}</RouterLink>
+      <p class="textos">
+        <RouterLink :to="{ name: 'privacidade' }">{{ TEXTOS.politica }}</RouterLink>
+        <RouterLink :to="{ name: 'termos' }">{{ TEXTOS.termos }}</RouterLink>
+      </p>
       <ApagarProgresso />
+      <ExcluirConta />
+      <TirarConta />
     </CartaoConfig>
   </div>
 </template>
@@ -164,7 +172,11 @@ h1 {
   align-self: flex-start;
 }
 
-.politica {
+.textos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0;
   font-size: 15px;
   font-weight: 700;
 }

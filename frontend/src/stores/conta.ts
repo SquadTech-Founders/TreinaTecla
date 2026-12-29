@@ -164,6 +164,26 @@ export const useContaStore = defineStore('conta', () => {
     progresso.sairDaConta()
   }
 
+  /**
+   * Exclui a conta de vez. Primeiro no servidor: se ele não confirmar, lança o erro e nada muda aqui.
+   * Depois, a cópia deste navegador também sai, mesmo com treino que ainda não tinha subido.
+   */
+  async function excluir(senha: string) {
+    const { id } = quemEstaLogado()
+    await comToken(id, (token) => api.excluirConta(token, senha))
+    if (usuario.value?.id === id) {
+      semLogin()
+      marcar(false)
+    }
+    progresso.esquecerConta(id)
+  }
+
+  /** O login venceu, e a pessoa não vai entrar de novo: tira a cópia da conta deste navegador. */
+  function tirarDaqui() {
+    if (usuario.value || progresso.dono === null) return
+    progresso.esquecerConta(progresso.dono)
+  }
+
   // Entrou ou saiu em outra aba: esta acompanha. A gaveta quem troca é a stores/progresso.ts
   function outraAba(evento: StorageEvent) {
     if (evento.key !== CHAVE_CONTA && evento.key !== null) return // null = limpou tudo
@@ -184,6 +204,8 @@ export const useContaStore = defineStore('conta', () => {
     mudarNome,
     mudarSenha,
     sair,
+    excluir,
+    tirarDaqui,
     comToken,
   }
 })

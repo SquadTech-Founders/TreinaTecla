@@ -61,4 +61,10 @@ public interface LoginAbertoRepository extends Repository<LoginAberto, Long> {
 	@Query("DELETE FROM LoginAberto l WHERE l.usuario.id = :usuarioId AND l.expiraEm <= :agora")
 	int apagarVencidos(@Param("usuarioId") Long usuarioId, @Param("agora") LocalDateTime agora);
 
+	/** A mesma faxina, para quem nunca mais entrou. */
+	@Modifying
+	@Transactional
+	@Query("DELETE FROM LoginAberto l WHERE l.expiraEm <= :agora")
+	int apagarVencidosDeTodos(@Param("agora") LocalDateTime agora);
+
 }

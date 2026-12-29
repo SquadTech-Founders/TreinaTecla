@@ -52,6 +52,8 @@ const ProgressoView = () => import('@/views/ProgressoView.vue')
 const MissoesView = () => import('@/views/MissoesView.vue')
 const JogosView = () => import('@/views/JogosView.vue')
 const JogoView = () => import('@/views/JogoView.vue')
+const PrivacidadeView = () => import('@/views/PrivacidadeView.vue')
+const TermosView = () => import('@/views/TermosView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
@@ -98,8 +100,14 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/privacidade',
     name: 'privacidade',
-    component: EmConstrucaoView,
+    component: PrivacidadeView,
     meta: { titulo: 'Privacidade', area: 'publica' },
+  },
+  {
+    path: '/termos',
+    name: 'termos',
+    component: TermosView,
+    meta: { titulo: 'Termos de uso', area: 'publica' },
   },
   {
     path: '/checar-teclado',

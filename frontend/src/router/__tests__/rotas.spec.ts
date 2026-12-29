@@ -24,6 +24,7 @@ describe('rotas', () => {
       '/nova-senha',
       '/sobre',
       '/privacidade',
+      '/termos',
       '/checar-teclado',
       '/papo-reto',
       '/sem-teclado',
@@ -66,6 +67,7 @@ describe('rotas', () => {
       'nova-senha',
       'sobre',
       'privacidade',
+      'termos',
       'checar-teclado',
       'papo-reto',
       'sem-teclado',
@@ -90,7 +92,6 @@ describe('rotas', () => {
     const emObra = rotas.find((rota) => rota.name === 'sobre')!.component
     expect(rotas.filter((rota) => rota.component === emObra).map((rota) => rota.name)).toEqual([
       'sobre',
-      'privacidade',
     ])
   })
 
