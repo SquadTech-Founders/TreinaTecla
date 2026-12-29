@@ -313,6 +313,17 @@ class ProgressoControllerTests {
 		}
 
 		@Test
+		@DisplayName("A resposta da missão (H28) volta igual, e o app antigo, que não manda nenhuma, não apaga a que tem")
+		void aRespostaDaMissaoVolta() {
+			manda(ana, contrato);
+			manda(ana, pedido("", "", ""));
+
+			assertThat(linhas("inicio, missao, resposta, respondida_em", "resposta_missao"))
+					.containsExactly("2026-12-20 | vida-real | um-ou-dois | 2026-12-26 21:15:30.500");
+			assertThat(busca(ana).missoes()).isEqualTo(json.readValue(contrato, ProgressoDto.class).missoes());
+		}
+
+		@Test
 		@DisplayName("As datas vão como texto, em UTC, em qualquer fuso do servidor")
 		void asDatasVaoComoTexto() {
 			manda(ana, contrato);
@@ -351,7 +362,7 @@ class ProgressoControllerTests {
 		@DisplayName("Conta nova, sem nada feito: tudo vazio, e não um erro")
 		void contaNovaVemVazia() {
 			assertThat(busca(ana)).isEqualTo(
-					new ProgressoDto(0, new ComecoDto(false, false), List.of(), List.of(), List.of()));
+					new ProgressoDto(0, new ComecoDto(false, false), List.of(), List.of(), List.of(), List.of()));
 		}
 
 		@Test
@@ -470,6 +481,20 @@ class ProgressoControllerTests {
 			assertThat(linhas("dedo_certo", "sessao")).containsExactly("sim");
 		}
 
+		@Test
+		@DisplayName("Na missão da semana, vale a resposta dada por último, chegue ela antes ou depois")
+		void valeAUltimaRespostaDaMissao() {
+			manda(ana, contrato);
+
+			manda(ana, contrato.replace("um-ou-dois", "nenhum").replace("21:15:30.500", "21:15:30.499"));
+			assertThat(linhas("resposta", "resposta_missao")).as("uma mais antiga").containsExactly("um-ou-dois");
+
+			manda(ana, contrato.replace("um-ou-dois", "todos").replace("vida-real", "volta-pra-casa")
+					.replace("21:15:30.500", "21:15:30.501"));
+			assertThat(linhas("inicio, missao, resposta, respondida_em", "resposta_missao")).as("uma mais nova")
+					.containsExactly("2026-12-20 | volta-pra-casa | todos | 2026-12-26 21:15:30.501");
+		}
+
 	}
 
 	@Nested
@@ -477,12 +502,12 @@ class ProgressoControllerTests {
 	class Apagar {
 
 		private static final List<String> TABELAS = List.of("progresso_etapa", "estado_unidade", "sessao",
-				"metrica_sessao_unidade");
+				"metrica_sessao_unidade", "resposta_missao");
 
 		private void apaga(String token, int numeroNovo) {
 			assertThat(api.apagarProgresso(token)).hasStatusOk();
 			assertThat(busca(token)).as("como uma conta nova, só que com outro número").isEqualTo(
-					new ProgressoDto(numeroNovo, new ComecoDto(false, false), List.of(), List.of(), List.of()));
+					new ProgressoDto(numeroNovo, new ComecoDto(false, false), List.of(), List.of(), List.of(), List.of()));
 		}
 
 		@Test
@@ -615,6 +640,8 @@ class ProgressoControllerTests {
 					contrato.replace("\"pontos\": null", "\"pontos\": -1"),
 					contrato.replace("\"formato\": null", "\"formato\": \"<b>\""),
 					contrato.replace("\"tentativas\": 120", "\"tentativas\": -1"),
+					contrato.replace("um-ou-dois", "sempre"),
+					contrato.replace("\"vida-real\"", "\"<b>\""),
 					contrato.replace("\"sessoes\"", "\"sessao\""),
 					contrato.replace("\"recomecos\": 0,", ""),
 					contrato.replace("\"recomecos\": 0", "\"recomecos\": -1"),
@@ -628,12 +655,12 @@ class ProgressoControllerTests {
 		@Test
 		@DisplayName("Quebrou no meio, já no banco: volta tudo, e não fica nada pela metade")
 		void tudoOuNada() {
-			// O Java aceita o ano 10000, e o MySQL não: o erro só aparece no último passo
+			// O Java aceita o ano 10000, e o MySQL não: o erro só aparece no passo das sessões
 			String quebraNoFim = contrato.replace("2026-12-23T04:30:00.000Z", "+10000-01-01T00:00:00Z");
 
 			assertThat(api.mandarProgresso(ana, quebraNoFim)).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
 
-			for (String tabela : List.of("comeco_curso", "progresso_etapa", "estado_unidade", "sessao")) {
+			for (String tabela : List.of("comeco_curso", "progresso_etapa", "estado_unidade", "sessao", "resposta_missao")) {
 				assertThat(quantos(tabela)).as(tabela).isZero();
 			}
 		}
@@ -648,7 +675,7 @@ class ProgressoControllerTests {
 			assertThat(api.buscarProgresso(ana)).hasStatus(HttpStatus.UNAUTHORIZED);
 			assertThat(api.apagarProgresso(ana)).hasStatus(HttpStatus.UNAUTHORIZED);
 			for (String tabela : List.of("comeco_curso", "progresso_etapa", "estado_unidade", "sessao",
-					"metrica_sessao_unidade")) {
+					"metrica_sessao_unidade", "resposta_missao")) {
 				assertThat(quantos(tabela)).as(tabela).isZero();
 			}
 		}

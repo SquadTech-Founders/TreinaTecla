@@ -8,6 +8,7 @@ import { montarNaRota } from '@/__tests__/montar'
 import {
   AULA_FEITA,
   aulasFeitasAte,
+  comRevisao,
   progressoSalvo,
   REPROVADO_COM_FRACA,
   salvarProgresso,
@@ -15,7 +16,12 @@ import {
 } from '@/__tests__/progresso'
 import { criarEstado, type EstadoAluno } from '@/motor'
 import { estadoTreinado, treinada } from '@/motor/__tests__/dados'
-import { CHAVE_PROGRESSO, novoCodigo, VERSAO_PROGRESSO } from '@/progresso/formato'
+import {
+  CHAVE_PROGRESSO,
+  novoCodigo,
+  VERSAO_PROGRESSO,
+  type ProgressoSalvo,
+} from '@/progresso/formato'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import { useEnvioStore } from '@/stores/envio'
 import { useProgressoStore } from '@/stores/progresso'
@@ -500,6 +506,7 @@ describe('JornadaView: com conta (H19)', () => {
           ...treino('2026-12-24'),
           porUnidade: [],
         })),
+        missoes: [],
       })
     }
     const esperar = 'Buscando seu progresso na conta...'
@@ -632,5 +639,51 @@ describe('JornadaView: o convite pro jogo (H23)', () => {
   it('sem letra fraca, só convida', async () => {
     const { wrapper } = await montarJornada({ aulas: AULA_FEITA, aluno: estadoTreinado(0) })
     expect(wrapper.get('.tedio p').text()).toBe('Joga uma partida. Conta na meta do dia.')
+  })
+})
+
+describe('JornadaView: a missão da semana (H28)', () => {
+  // comRevisao domina a linha central no dia 03/12, uma quinta: a primeira missão vai até 09/12
+  const DOMINOU = comRevisao({ nivel: 6, falhas: 0, proxima: '2027-03-01' })
+  const aviso = async (dia: string, missoes: ProgressoSalvo['missoes'] = []) => {
+    vi.useFakeTimers({ now: new Date(`2026-12-${dia}T15:00:00`), toFake: ['Date'] })
+    const { wrapper } = await montarJornada({ ...DOMINOU, missoes })
+    const missao = wrapper.get('.missao')
+    return [missao.text().replace(/\s+/g, ' '), missao.get('a').attributes('href')]
+  }
+
+  const CONTOU = {
+    inicio: '2026-12-03',
+    missao: 'vida-real',
+    resposta: 'todos',
+    respondidaEm: '2026-12-09T15:00:00.000Z',
+  } as const
+
+  it('aparece embaixo da meta, com o nome e até quando vai', async () => {
+    expect(await aviso('05')).toEqual([
+      'Missão da semanaLinha central na vida real · termina quartaVer a missão',
+      '/missoes',
+    ])
+  })
+
+  it('no último dia, lembra de contar como foi. Contou, volta ao normal', async () => {
+    const [texto] = await aviso('09')
+    expect(texto).toContain('termina hojeJá dá pra contar como foi.Contar como foi')
+    localStorage.clear()
+    expect((await aviso('09', [CONTOU]))[0]).toContain('termina hojeVer a missão')
+  })
+
+  it('não contou a da semana passada: lembra dela, e já mostra a nova', async () => {
+    const [texto] = await aviso('10')
+    expect(texto).toContain('Volta pra casa · termina quarta')
+    expect(texto).toContain('Conta como foi a da semana passada.Contar como foi')
+    localStorage.clear()
+    expect((await aviso('10', [CONTOU]))[0]).toContain('termina quartaVer a missão')
+  })
+
+  it('sem a linha central dominada, não aparece', async () => {
+    const { wrapper } = await montarJornada({ aulas: aulasFeitasAte(5), aluno: estadoTreinado(4) })
+    expect(wrapper.find('.meta').exists()).toBe(true)
+    expect(wrapper.find('.missao').exists()).toBe(false)
   })
 })

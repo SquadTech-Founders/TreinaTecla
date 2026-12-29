@@ -1,7 +1,13 @@
 // Ajudante dos testes: a conta no servidor, de mentira. Junta o que chega com a mesma regra do
 // backend (ProgressoRepository.java), arredonda como as colunas do banco e devolve tudo no GET.
 // Com ela, um teste faz o papel de dois computadores na mesma conta.
-import type { ModuloDoAluno, ProgressoDaApi, SessaoDaApi, UnidadeDaApi } from '@/api/progresso'
+import type {
+  MissaoDaApi,
+  ModuloDoAluno,
+  ProgressoDaApi,
+  SessaoDaApi,
+  UnidadeDaApi,
+} from '@/api/progresso'
 
 export class ContaDeMentira {
   /** Código da sessão → quantas vezes ela chegou. */
@@ -12,6 +18,7 @@ export class ContaDeMentira {
   private readonly modulos = new Map<string, ModuloDoAluno>()
   private readonly unidades = new Map<string, UnidadeDaApi>()
   private readonly sessoes = new Map<string, SessaoDaApi>()
+  private readonly missoes = new Map<string, MissaoDaApi>()
 
   /** O POST /api/progresso, já com o recomeço conferido. */
   juntar(chega: ProgressoDaApi) {
@@ -39,6 +46,12 @@ export class ContaDeMentira {
       this.sessoes.set(nova.codigo, { ...tem, dedoCerto: nova.dedoCerto ?? tem.dedoCerto })
       this.vezes.set(nova.codigo, (this.vezes.get(nova.codigo) ?? 0) + 1)
     }
+    for (const nova of chega.missoes) {
+      const tem = this.missoes.get(nova.inicio)
+      if (!tem || Date.parse(nova.respondidaEm) > Date.parse(tem.respondidaEm)) {
+        this.missoes.set(nova.inicio, nova)
+      }
+    }
   }
 
   /** O DELETE /api/progresso. */
@@ -47,6 +60,7 @@ export class ContaDeMentira {
     this.modulos.clear()
     this.unidades.clear()
     this.sessoes.clear()
+    this.missoes.clear()
     return ++this.recomecos
   }
 
@@ -60,6 +74,7 @@ export class ContaDeMentira {
       sessoes: [...this.sessoes.values()]
         .map((sessao) => ({ ...sessao, porUnidade: [] }))
         .sort((a, b) => Date.parse(a.iniciadaEm) - Date.parse(b.iniciadaEm)),
+      missoes: [...this.missoes.values()].sort((a, b) => a.inicio.localeCompare(b.inicio)),
     }
   }
 }

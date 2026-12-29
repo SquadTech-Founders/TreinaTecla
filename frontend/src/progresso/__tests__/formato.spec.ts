@@ -74,6 +74,7 @@ const BASE: ProgressoSalvo = {
     },
   },
   sessoes: [sessao()],
+  missoes: [],
   mudancas: 4,
   enviadas: 1,
   recusou: 0,
@@ -100,6 +101,7 @@ describe('progressoVazio', () => {
       aulas: {},
       aluno: criarEstado(),
       sessoes: [],
+      missoes: [],
       mudancas: 0,
       enviadas: 0,
       recusou: 0,
@@ -162,6 +164,7 @@ describe('lerProgresso', () => {
       aulas: {},
       aluno: estado,
       sessoes,
+      missoes: [],
       mudancas: 1,
       enviadas: 0,
       recusou: 0,
@@ -313,6 +316,47 @@ describe('lerProgresso', () => {
     expect(lerProgresso(semLista)).toEqual({ tipo: 'ilegivel' })
   })
 
+  it('versão 11 (H27): vira a atual, com nenhuma missão respondida', () => {
+    const { missoes: _missoes, ...daV11 } = BASE
+    expect(lerProgresso(JSON.stringify({ ...daV11, versao: 11 }))).toEqual({
+      tipo: 'ok',
+      convertido: true,
+      progresso: BASE,
+    })
+  })
+
+  const RESPONDIDA = {
+    inicio: '2026-12-18',
+    missao: 'vida-real',
+    resposta: 'tres-a-seis',
+    respondidaEm: '2026-12-24T21:00:00.000Z',
+  } as const
+
+  it.each(['nenhum', 'um-ou-dois', 'tres-a-seis', 'todos'] as const)(
+    'lê a resposta da missão (%s), até de uma que esta versão ainda não tem',
+    (resposta) => {
+      const missoes = [
+        { ...RESPONDIDA, resposta },
+        { ...RESPONDIDA, missao: 'missao-do-futuro' },
+      ]
+      const progresso = { ...BASE, missoes }
+      expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
+    },
+  )
+
+  it.each([
+    ['semana que não é dia', { inicio: 'domingo' }],
+    ['missão que não é um nome', { missao: '<b>' }],
+    ['resposta que não existe', { resposta: 'todos-os-dias' }],
+    ['hora que não é hora', { respondidaEm: 'ontem' }],
+  ])('missão com %s: só ela fica de fora', (_nome, mudancas) => {
+    const texto = JSON.stringify({
+      ...BASE,
+      missoes: [{ ...RESPONDIDA, ...mudancas }, 'torta', RESPONDIDA],
+    })
+    expect(lerProgresso(texto)).toMatchObject({ progresso: { missoes: [RESPONDIDA] } })
+  })
+
   it.each(['ritmo', 'formato-do-futuro', null])('lê o formato do treino: %s', (formato) => {
     const progresso = { ...BASE, sessoes: [sessao({ formato })] }
     expect(lerProgresso(JSON.stringify(progresso))).toMatchObject({ tipo: 'ok', progresso })
@@ -382,6 +426,7 @@ describe('lerProgresso', () => {
     ['revisão sem as falhas', 'aluno.etapas.asdf.revisao.falhas', undefined],
     ['revisão num degrau negativo', 'aluno.etapas.asdf.revisao.nivel', -1],
     ['sessões fora de uma lista', 'sessoes', {}],
+    ['sem as missões', 'missoes', undefined],
     ['sem a conta das mudanças', 'mudancas', undefined],
     ['mais mudanças enviadas do que feitas', 'enviadas', 5],
     ['recusou que não é número', 'recusou', 'sim'],

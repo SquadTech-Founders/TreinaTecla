@@ -390,7 +390,7 @@ async function abrirApp() {
 
 /** O progresso que a pessoa vê, sem o que é só deste navegador, com as casas do banco. */
 function retrato() {
-  const { papoRetoVisto, modulo0Concluido, aulas, aluno, sessoes } = useProgressoStore()
+  const { papoRetoVisto, modulo0Concluido, aulas, aluno, sessoes, missoes } = useProgressoStore()
   const comCasasDoBanco = (estado: EstadoAluno) =>
     Object.fromEntries(
       Object.entries(estado.unidades)
@@ -402,6 +402,7 @@ function retrato() {
     )
   return {
     comeco: { papoRetoVisto, modulo0Concluido },
+    missoes,
     aulas,
     etapaAtual: aluno.etapaAtual,
     etapas: aluno.etapas,
@@ -426,6 +427,7 @@ describe('store do envio: o mesmo progresso em outro computador (H20)', () => {
     progresso.marcarPapoReto()
     progresso.concluirModulo0()
     progresso.salvarParteDaAula('asdf', 9, true)
+    progresso.responderMissao('2026-12-03', 'vida-real', 'todos')
     praticar('treino')
     praticar('teste')
     praticar('teste')
@@ -513,11 +515,17 @@ describe('store do envio: o mesmo progresso em outro computador (H20)', () => {
         if (sorteado(3) === 0) await irPara(noColo === 'casa' ? 'trabalho' : 'casa')
         const progresso = useProgressoStore()
         const modulo = ETAPAS[progresso.aluno.etapaAtual]
-        const oQue = sorteado(6)
+        const oQue = sorteado(7)
         if (oQue === 0) praticar('treino', 1 + sorteado(10))
         else if (oQue <= 3) praticar('teste')
         else if (oQue === 4)
           progresso.salvarParteDaAula(modulo?.id ?? 'asdf', 1 + sorteado(9), false)
+        else if (oQue === 5)
+          progresso.responderMissao(
+            `2026-12-0${1 + sorteado(3)}`,
+            'vida-real',
+            sorteado(2) === 0 ? 'nenhum' : 'todos',
+          )
         else {
           const teste = progresso.sessoes.find((s) => s.tipo === 'teste' && !s.dedoCerto)
           if (teste) progresso.responderDedo(teste.iniciadaEm, 'as-vezes')
@@ -535,6 +543,7 @@ describe('store do envio: o mesmo progresso em outro computador (H20)', () => {
       expect(retrato()).toEqual(doTrabalho)
       expect(doTrabalho.sessoes).toHaveLength(guardadas())
       expect(doTrabalho.sessoes.length).toBeGreaterThan(5)
+      expect(doTrabalho.missoes.length).toBeGreaterThan(0)
       expect(useProgressoStore().faltaEnviar).toBe(false)
     },
   )
@@ -551,6 +560,7 @@ describe('store do envio: quando busca (H20)', () => {
       modulos: [],
       unidades: [],
       sessoes: [sessao],
+      missoes: [],
     })
   }
   const voltarParaJanela = async () => {
@@ -732,6 +742,7 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
       modulos: [],
       unidades: [],
       sessoes: [],
+      missoes: [],
     })
     aoBuscar = () => new Response()
     await vi.advanceTimersByTimeAsync(ESPERAS_MS[0])
@@ -750,6 +761,7 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
         { unidade: 'f', tentativas: 1, acertos: 9, precisao: 1, tempoMs: 1, consolidadaEm: null },
       ],
       sessoes: [],
+      missoes: [],
     })
     await vi.advanceTimersByTimeAsync(INTERVALO_BUSCA_MS)
     window.dispatchEvent(new Event('focus'))
@@ -791,7 +803,7 @@ describe('store do envio: computador novo, esperando a conta (H20)', () => {
 
 describe('store do envio: apagar o progresso (H34)', () => {
   const nada = { comeco: { papoRetoVisto: false, modulo0Concluido: false }, aulas: {} }
-  const semNada = { ...nada, etapaAtual: 0, etapas: {}, unidades: {}, sessoes: [] }
+  const semNada = { ...nada, etapaAtual: 0, etapas: {}, unidades: {}, sessoes: [], missoes: [] }
   const naConta = () => noServidor['token-da-ana']!.tudo()
 
   /** Entra na conta e faz um pouco de tudo. */
@@ -801,6 +813,7 @@ describe('store do envio: apagar o progresso (H34)', () => {
     const progresso = useProgressoStore()
     progresso.marcarPapoReto()
     progresso.concluirModulo0()
+    progresso.responderMissao('2026-12-03', 'vida-real', 'todos')
     progresso.salvarParteDaAula('asdf', 9, true)
     praticar('treino')
     praticar('teste')

@@ -31,6 +31,7 @@ const VAZIA: ProgressoDaApi = {
   modulos: [],
   unidades: [],
   sessoes: [],
+  missoes: [],
 }
 
 describe('progressoDaConta: o que veio da API vira o progresso deste navegador', () => {
@@ -74,6 +75,7 @@ describe('progressoDaConta: o que veio da API vira o progresso deste navegador',
     expect(progresso.sessoes).toEqual(
       CONTRATO.sessoes.map((sessao) => ({ ...sessao, mudanca: 1, porUnidade: null })),
     )
+    expect(progresso.missoes).toEqual(CONTRATO.missoes)
   })
 
   it('ida e volta: o que sai de um computador chega igual no outro', () => {
@@ -128,6 +130,10 @@ describe('progressoDaConta: o que veio da API vira o progresso deste navegador',
     const sessoes = [{ ...DA_CONTA.sessoes[1]!, iniciadaEm: '2026-12-23T04:30:00Z' }]
     expect(progressoDaConta({ ...VAZIA, sessoes }, ETAPAS).sessoes[0]?.iniciadaEm).toBe(
       '2026-12-23T04:30:00.000Z',
+    )
+    const missoes = [{ ...DA_CONTA.missoes[0]!, respondidaEm: '2026-12-26T21:15:30Z' }]
+    expect(progressoDaConta({ ...VAZIA, missoes }, ETAPAS).missoes[0]?.respondidaEm).toBe(
+      '2026-12-26T21:15:30.000Z',
     )
   })
 

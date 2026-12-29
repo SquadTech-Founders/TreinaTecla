@@ -1143,3 +1143,37 @@ describe('store do progresso: apagar e começar do zero (H34)', () => {
     expect(localStorage.getItem(CHAVE_PROGRESSO)).toBeNull()
   })
 })
+
+describe('store do progresso: a missão da semana (H28)', () => {
+  it('guarda a resposta, que volta na próxima visita e falta mandar para a conta', () => {
+    const progresso = useProgressoStore()
+    vi.useFakeTimers({ now: new Date('2026-12-27T12:00:00Z') })
+    progresso.responderMissao('2026-12-27', 'volta-pra-casa', 'todos')
+    progresso.responderMissao('2026-12-20', 'vida-real', 'nenhum')
+    expect(abrirDeNovo().missoes).toEqual([
+      {
+        inicio: '2026-12-20',
+        missao: 'vida-real',
+        resposta: 'nenhum',
+        respondidaEm: '2026-12-27T12:00:00.000Z',
+      },
+      expect.objectContaining({ inicio: '2026-12-27' }),
+    ])
+    expect(useProgressoStore().faltaEnviar).toBe(true)
+  })
+
+  it('trocou a resposta: fica só a última', () => {
+    const progresso = useProgressoStore()
+    progresso.responderMissao('2026-12-20', 'vida-real', 'nenhum')
+    progresso.responderMissao('2026-12-20', 'vida-real', 'todos')
+    expect(progresso.missoes.map((m) => m.resposta)).toEqual(['todos'])
+  })
+
+  it('não mexe nas médias, nos módulos nem nas sessões', () => {
+    salvarProgresso({ ...comRevisao({ nivel: 1, falhas: 0, proxima: '2026-12-30' }) })
+    const progresso = useProgressoStore()
+    const antes = JSON.stringify([progresso.aluno, progresso.sessoes])
+    progresso.responderMissao('2026-12-20', 'vida-real', 'todos')
+    expect(JSON.stringify([progresso.aluno, progresso.sessoes])).toBe(antes)
+  })
+})

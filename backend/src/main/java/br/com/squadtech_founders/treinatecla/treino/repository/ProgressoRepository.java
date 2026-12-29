@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import br.com.squadtech_founders.treinatecla.treino.dto.ComecoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.ModuloDoAlunoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.ModuloDoAlunoDto.RevisaoDto;
+import br.com.squadtech_founders.treinatecla.treino.dto.RespostaDaMissaoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.SessaoDto;
 import br.com.squadtech_founders.treinatecla.treino.dto.UnidadeDto;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * CUIDADO com a ordem no UPDATE: o MySQL troca uma coluna por vez, de cima para
  * baixo, e a de baixo já enxerga o valor NOVO da de cima. Por isso a coluna que
- * decide quem ganha (tentativas, proxima_revisao) é sempre a última.
+ * decide quem ganha (tentativas, proxima_revisao, respondida_em) é sempre a última.
  */
 @Repository
 public class ProgressoRepository {
@@ -229,12 +230,36 @@ public class ProgressoRepository {
 				.update();
 	}
 
+	/** Uma resposta por semana. Se já tem uma, vale a que foi dada por último. */
+	public void juntarMissoes(long alunoId, List<RespostaDaMissaoDto> missoes) {
+		banco.sql("""
+				INSERT INTO resposta_missao (usuario_id, inicio, missao, resposta, respondida_em)
+				SELECT :aluno, nova.inicio, nova.missao, nova.resposta, nova.respondida_em
+				FROM (
+				  SELECT inicio, missao, resposta, CAST(TRIM(TRAILING 'Z' FROM respondida_em) AS DATETIME(3)) AS respondida_em
+				  FROM JSON_TABLE(:missoes, '$[*]' COLUMNS (
+					inicio        DATE        PATH '$.inicio',
+					missao        VARCHAR(30) PATH '$.missao',
+					resposta      VARCHAR(20) PATH '$.resposta',
+					respondida_em VARCHAR(40) PATH '$.respondidaEm'
+				  )) AS lista
+				) AS nova
+				ON DUPLICATE KEY UPDATE
+				  missao = IF(nova.respondida_em > resposta_missao.respondida_em, nova.missao, resposta_missao.missao),
+				  resposta = IF(nova.respondida_em > resposta_missao.respondida_em, nova.resposta, resposta_missao.resposta),
+				  respondida_em = GREATEST(resposta_missao.respondida_em, nova.respondida_em)
+				""")
+				.param("aluno", alunoId)
+				.param("missoes", json.writeValueAsString(missoes))
+				.update();
+	}
+
 	/**
 	 * As sessões levam junto o tecla por tecla delas (ON DELETE CASCADE). A linha do
 	 * começo do curso não é apagada: ela volta ao zero e soma mais um recomeço.
 	 */
 	public void apagarTudo(long alunoId) {
-		for (String tabela : List.of("sessao", "estado_unidade", "progresso_etapa")) {
+		for (String tabela : List.of("sessao", "estado_unidade", "progresso_etapa", "resposta_missao")) {
 			banco.sql("DELETE FROM " + tabela + " WHERE usuario_id = :aluno").param("aluno", alunoId).update();
 		}
 		banco.sql("""
@@ -353,6 +378,23 @@ public class ProgressoRepository {
 						linha.getObject("pontos", Integer.class),
 						linha.getString("formato"),
 						List.of()))
+				.list();
+	}
+
+	/** Da mais antiga para a mais nova. A hora está em UTC, como a iniciada_em das sessões. */
+	public List<RespostaDaMissaoDto> buscarMissoes(long alunoId) {
+		return banco.sql("""
+				SELECT inicio, missao, resposta, respondida_em
+				FROM resposta_missao
+				WHERE usuario_id = :aluno
+				ORDER BY inicio
+				""")
+				.param("aluno", alunoId)
+				.query((linha, n) -> new RespostaDaMissaoDto(
+						linha.getObject("inicio", LocalDate.class),
+						linha.getString("missao"),
+						linha.getString("resposta"),
+						linha.getObject("respondida_em", LocalDateTime.class).toInstant(ZoneOffset.UTC)))
 				.list();
 	}
 

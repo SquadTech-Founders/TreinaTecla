@@ -8,10 +8,11 @@
 //   revisões         vale a que foi feita por último
 //   teclas           vale a foto de quem treinou mais
 //   sessões          todas, cada uma uma vez só (pelo código)
+//   missões          uma resposta por semana, a que foi dada por último
 //
 // Funções puras: recebem os dois e devolvem um novo.
 import type { Dia, EstadoAluno, MetricaUnidade, RegistroEtapa, Revisao } from '@/motor'
-import type { AulaSalva, ProgressoSalvo, SessaoSalva } from './formato'
+import type { AulaSalva, MissaoRespondida, ProgressoSalvo, SessaoSalva } from './formato'
 
 /**
  * Leva para a conta o que foi feito sem ela.
@@ -28,6 +29,7 @@ export function juntarProgressos(conta: ProgressoSalvo, chega: ProgressoSalvo): 
     ...juntarComecoEAulas(conta, chega),
     aluno: juntarAluno(conta.aluno, chega.aluno, testesAprovados(conta, novas)),
     sessoes: [...conta.sessoes, ...novas].sort(porInicio),
+    missoes: juntarMissoes(conta.missoes, chega.missoes),
     mudancas: conta.mudancas + novas.length + 1,
     enviadas: conta.enviadas,
     recusou: 0,
@@ -68,6 +70,7 @@ export function receberDaConta(aqui: ProgressoSalvo, conta: ProgressoSalvo): Pro
     ...juntarComecoEAulas(conta, aqui),
     aluno: juntarAluno(conta.aluno, aqui.aluno, testesAprovados(aqui, novas)),
     sessoes: [...daqui, ...novas].sort(porInicio),
+    missoes: juntarMissoes(conta.missoes, aqui.missoes),
     mudancas: aqui.mudancas + 1,
     enviadas,
     recusou: aqui.recusou,
@@ -119,6 +122,21 @@ function juntarAula(a: AulaSalva, b: AulaSalva): AulaSalva {
     partesFeitas: Math.max(a.partesFeitas, b.partesFeitas),
     concluida: a.concluida || b.concluida,
   }
+}
+
+/** No empate, vale o da conta. */
+function juntarMissoes(
+  conta: readonly MissaoRespondida[],
+  outro: readonly MissaoRespondida[],
+): MissaoRespondida[] {
+  const porSemana = new Map(conta.map((resposta) => [resposta.inicio, resposta]))
+  for (const nova of outro) {
+    const antes = porSemana.get(nova.inicio)
+    if (!antes || Date.parse(nova.respondidaEm) > Date.parse(antes.respondidaEm)) {
+      porSemana.set(nova.inicio, nova)
+    }
+  }
+  return [...porSemana.values()].sort((a, b) => a.inicio.localeCompare(b.inicio))
 }
 
 /** Um dia por teste aprovado neste módulo. */

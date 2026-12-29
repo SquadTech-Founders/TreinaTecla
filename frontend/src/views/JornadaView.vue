@@ -3,8 +3,10 @@
 //
 // Só mostra o que já tem dado de verdade.
 //
-// Em tela larga são duas colunas: o caminho do curso e, do lado, a meta do dia, as teclas que dão
-// trabalho e o convite para um jogo, que só aparece quando dá para jogar. Na estreita vira uma só, com a meta antes dos módulos e o resto no fim.
+// Em tela larga são duas colunas: o caminho do curso e, do lado, a meta do dia, a missão da
+// semana (só depois de liberar), as teclas que dão trabalho e o convite para um jogo, que só aparece
+// quando dá para jogar. Na estreita vira uma só, com a meta e a missão antes dos módulos e o resto no
+// fim.
 //
 // As revisões vêm antes de tudo (RN19). Elas não trancam nada: só ficam com o botão roxo.
 //
@@ -27,6 +29,7 @@ import CartaoRevisao from '@/components/jornada/CartaoRevisao.vue'
 import EsperaDaConta from '@/components/jornada/EsperaDaConta.vue'
 import FaixaProgresso from '@/components/jornada/FaixaProgresso.vue'
 import CartaoMeta from '@/components/meta/CartaoMeta.vue'
+import AvisoMissao from '@/components/missoes/AvisoMissao.vue'
 import { useAgora } from '@/composables/useAgora'
 import { useModulos } from '@/composables/useModulos'
 import { indiceEnsinado } from '@/curso/mapa'
@@ -253,6 +256,7 @@ function recarregar() {
 
       <div v-if="situacao === 'pronto'" class="lado">
         <CartaoMeta :ctx="ctx" />
+        <AvisoMissao :ctx="ctx" />
         <section v-if="dandoTrabalho.length > 0" class="trabalho" aria-labelledby="titulo-trabalho">
           <h2 id="titulo-trabalho">{{ TEXTOS.trabalho }}</h2>
           <ul>
@@ -576,7 +580,7 @@ h1:focus {
     flex-direction: column;
   }
 
-  /* As duas caixas do lado se separam: a meta fica antes dos módulos, e o resto vai para o fim */
+  /* As caixas do lado se separam: a meta e a missão ficam antes dos módulos, e o resto vai para o fim */
   .lado {
     display: contents;
   }

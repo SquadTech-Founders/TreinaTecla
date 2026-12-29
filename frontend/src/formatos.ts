@@ -102,6 +102,13 @@ export function formatarDia(dia: Dia): string {
   return `${diaDoMes}/${mes}`
 }
 
+const diaDaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' })
+
+/** '2026-12-31' → "quinta" */
+export function formatarDiaDaSemana(dia: Dia): string {
+  return diaDaSemana.format(new Date(`${dia}T00:00:00Z`)).replace('-feira', '')
+}
+
 /** ['f', 'j', 'g'] → "F, J e G" */
 export function listarTeclas(teclas: readonly string[]): string {
   const nomes = teclas.map(nomeTecla)

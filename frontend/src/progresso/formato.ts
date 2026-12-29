@@ -7,6 +7,7 @@
 //   aulas    até onde o aluno foi na aula de cada módulo (H12a, versão 2)
 //   aluno    o estado do motor: módulo atual, a foto de cada tecla e os testes aprovados
 //   sessoes  o resumo de cada sessão terminada, com os campos da tabela sessao
+//   missoes  o que respondeu sobre a missão de cada semana (H28, versão 12)
 //   mudancas, enviadas e recusou   o que falta mandar para a conta (H19, versão 6)
 //   recomecos   de qual recomeço da conta é esta cópia (H34, versão 7)
 //
@@ -31,6 +32,7 @@
 //   versão 9 (H36)   entraram a sessão do tipo 'aula' e o metaMin em cada sessão
 //   versão 10 (H23)  entraram a sessão do tipo 'jogo', o jogo e os pontos em cada sessão
 //   versão 11 (H27)  entrou o formato em cada sessão de treino
+//   versão 12 (H28)  entrou o missoes
 import {
   criarEstado,
   type DadosSessao,
@@ -58,7 +60,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 11
+export const VERSAO_PROGRESSO = 12
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -161,6 +163,21 @@ export function ehTreino(sessao: SessaoSalva): boolean {
   return sessao.tipo !== 'aula'
 }
 
+/** As respostas de "Em quantos dias você conseguiu?", as mesmas da tabela resposta_missao. */
+const RESPOSTAS_DA_MISSAO = ['nenhum', 'um-ou-dois', 'tres-a-seis', 'todos'] as const
+export type RespostaDaMissao = (typeof RESPOSTAS_DA_MISSAO)[number]
+
+/** A resposta de uma semana. Semana sem resposta não aparece na lista. */
+export interface MissaoRespondida {
+  /** O primeiro dia da semana. Só há uma resposta por semana. */
+  inicio: Dia
+  /** Qual era (o id em curso/missoes.ts). É um texto qualquer, pelo mesmo motivo do jogo. */
+  missao: string
+  resposta: RespostaDaMissao
+  /** Em UTC. Respondeu a mesma semana em dois computadores: vale a última. */
+  respondidaEm: string
+}
+
 export interface ProgressoSalvo {
   versao: typeof VERSAO_PROGRESSO
   comeco: Comeco
@@ -169,6 +186,8 @@ export interface ProgressoSalvo {
   aluno: EstadoAluno
   /** Da mais antiga para a mais nova. */
   sessoes: SessaoSalva[]
+  /** Da semana mais antiga para a mais nova. */
+  missoes: MissaoRespondida[]
   /** Quantas vezes este progresso já mudou. */
   mudancas: number
   /** Até qual mudança a conta já tem. Menor que mudancas = falta mandar. */
@@ -205,6 +224,7 @@ export function progressoVazio(): ProgressoSalvo {
     aulas: {},
     aluno: criarEstado(),
     sessoes: [],
+    missoes: [],
     mudancas: 0,
     enviadas: 0,
     recusou: 0,
@@ -248,16 +268,19 @@ export function lerProgresso(texto: string | null): Leitura {
     daVersao8,
     daVersao9,
     daVersao10,
+    daVersao11,
   ].reduce((anterior, converter) => converter(anterior), lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
-  // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo.
+  // histórico só fica de fora: perder uma linha do histórico é melhor que perder tudo. Resposta de
+  // missão também.
   if (
     dados.versao !== VERSAO_PROGRESSO ||
     !ehComeco(dados.comeco) ||
     !ehAulas(dados.aulas) ||
     !ehAluno(dados.aluno) ||
     !Array.isArray(dados.sessoes) ||
+    !Array.isArray(dados.missoes) ||
     !ehInteiro(dados.mudancas) ||
     !ehInteiro(dados.enviadas) ||
     dados.enviadas > dados.mudancas ||
@@ -274,6 +297,7 @@ export function lerProgresso(texto: string | null): Leitura {
       aulas: dados.aulas,
       aluno: dados.aluno,
       sessoes: dados.sessoes.filter(ehSessao),
+      missoes: dados.missoes.filter(ehMissaoRespondida),
       mudancas: dados.mudancas,
       enviadas: dados.enviadas,
       recusou: dados.recusou,
@@ -388,6 +412,11 @@ function daVersao10(dados: Objeto): Objeto {
   return { ...dados, versao: 11, sessoes }
 }
 
+/** Versão 11 → 12: ninguém respondeu missão nenhuma, porque elas ainda não existiam. */
+function daVersao11(dados: Objeto): Objeto {
+  return dados.versao === 11 ? { ...dados, versao: 12, missoes: [] } : dados
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -478,6 +507,11 @@ function ehNumero(valor: unknown, minimo = 0, maximo = Infinity): valor is numbe
 
 function ehDia(valor: unknown): valor is Dia {
   return typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+}
+
+/** Uma data com hora, em ISO. */
+function ehInstante(valor: unknown): valor is string {
+  return typeof valor === 'string' && !Number.isNaN(Date.parse(valor))
 }
 
 function ehDiaOuNulo(valor: unknown): boolean {
@@ -581,6 +615,16 @@ function ehNomeCurto(valor: unknown): boolean {
   return typeof valor === 'string' && valor.length <= 30 && /^[a-z]+(-[a-z]+)*$/.test(valor)
 }
 
+function ehMissaoRespondida(valor: unknown): valor is MissaoRespondida {
+  return (
+    ehObjeto(valor) &&
+    ehDia(valor.inicio) &&
+    ehNomeCurto(valor.missao) &&
+    RESPOSTAS_DA_MISSAO.some((resposta) => resposta === valor.resposta) &&
+    ehInstante(valor.respondidaEm)
+  )
+}
+
 function ehSessao(valor: unknown): valor is SessaoSalva {
   return (
     ehObjeto(valor) &&
@@ -592,8 +636,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     ehJogoDaSessao(valor) &&
     ehFormatoDaSessao(valor) &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
-    typeof valor.iniciadaEm === 'string' &&
-    !Number.isNaN(Date.parse(valor.iniciadaEm)) &&
+    ehInstante(valor.iniciadaEm) &&
     ehDia(valor.dia) &&
     ehInteiro(valor.nivelAjuda, 1) &&
     valor.nivelAjuda <= 5 &&

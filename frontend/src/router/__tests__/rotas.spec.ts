@@ -87,11 +87,10 @@ describe('rotas', () => {
   })
 
   it('só as telas que ainda não têm história pronta continuam em obra', () => {
-    const emObra = rotas.find((rota) => rota.name === 'missoes')!.component
+    const emObra = rotas.find((rota) => rota.name === 'sobre')!.component
     expect(rotas.filter((rota) => rota.component === emObra).map((rota) => rota.name)).toEqual([
       'sobre',
       'privacidade',
-      'missoes',
     ])
   })
 

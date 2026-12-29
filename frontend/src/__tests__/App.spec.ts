@@ -54,6 +54,6 @@ describe('App', () => {
     await wrapper.get('a[href="/missoes"]').trigger('click')
     // A tela nova é baixada sob demanda: espera a navegação terminar
     await esperarRota(router, 'missoes')
-    expect(wrapper.get('main h1').text()).toBe('Missões')
+    expect(wrapper.get('main h1').text()).toBe('Missões fora do app')
   })
 })

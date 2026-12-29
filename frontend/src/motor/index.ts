@@ -98,5 +98,5 @@ export {
   type OpcoesTeste,
 } from './gerador'
 export { nivelDeAjuda, nivelDeAjudaDaTecla, nivelDeAjudaNoTeste } from './ajuda'
-export { diaDoAluno, embaralhar, nomeTecla, semAcento, somarDias } from './util'
+export { diaDoAluno, diasEntre, embaralhar, nomeTecla, semAcento, somarDias } from './util'
 export type * from './tipos'

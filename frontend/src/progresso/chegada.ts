@@ -24,6 +24,10 @@ export function progressoDaConta(api: ProgressoDaApi, etapas: readonly Etapa[]):
       mudanca: 1,
       porUnidade: null,
     })),
+    missoes: api.missoes.map((missao) => ({
+      ...missao,
+      respondidaEm: new Date(missao.respondidaEm).toISOString(),
+    })),
     mudancas: 1,
     enviadas: 1,
     recusou: 0,

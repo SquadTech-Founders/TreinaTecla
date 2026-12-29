@@ -10,8 +10,8 @@
 //   mesmo computador nunca se misturam. Quem sai com tudo guardado na conta não deixa cópia aqui.
 //   Login que venceu sozinho não troca nada: a pessoa continua treinando de onde parou, e o que
 //   fizer sobe quando ela entrar de novo.
-// - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula, sessão e a
-//   resposta de "usou o dedo certo?".
+// - Grava a cada mudança: papo reto visto, Módulo 0 concluído, parte da aula, sessão, a resposta
+//   de "usou o dedo certo?" e a da missão da semana.
 //   Nunca por tecla: a rodada só entra quando termina.
 // - Duas abas abertas: antes de cada mudança, a store relê o que está salvo, e o evento
 //   "storage" avisa quando a outra aba gravou. Assim uma rodada nunca apaga a da outra.
@@ -60,7 +60,9 @@ import {
   VERSAO_PROGRESSO,
   type AulaSalva,
   type Leitura,
+  type MissaoRespondida,
   type ProgressoSalvo,
+  type RespostaDaMissao,
   type RespostaDedo,
   type SessaoSalva,
 } from '@/progresso/formato'
@@ -114,6 +116,7 @@ export const useProgressoStore = defineStore('progresso', () => {
   // shallowRef: o motor devolve um estado novo a cada sessão, não precisa ser reativo por dentro
   const aluno = shallowRef<EstadoAluno>(progressoVazio().aluno)
   const sessoes = shallowRef<readonly SessaoSalva[]>([])
+  const missoes = shallowRef<readonly MissaoRespondida[]>([])
   const mudancas = ref(0)
   const enviadas = ref(0)
   const recusou = ref(0)
@@ -130,6 +133,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     aulas.value = progresso.aulas
     aluno.value = progresso.aluno
     sessoes.value = progresso.sessoes
+    missoes.value = progresso.missoes
     mudancas.value = progresso.mudancas
     enviadas.value = progresso.enviadas
     recusou.value = progresso.recusou
@@ -143,6 +147,7 @@ export const useProgressoStore = defineStore('progresso', () => {
       aulas: aulas.value,
       aluno: aluno.value,
       sessoes: [...sessoes.value],
+      missoes: [...missoes.value],
       mudancas: mudancas.value,
       enviadas: enviadas.value,
       recusou: recusou.value,
@@ -635,6 +640,16 @@ export const useProgressoStore = defineStore('progresso', () => {
     })
   }
 
+  /** Guarda a resposta da missão que começou neste dia. Dá para trocar: vale a última. */
+  function responderMissao(inicio: Dia, missao: string, resposta: RespostaDaMissao) {
+    mudar(() => {
+      const respondida = { inicio, missao, resposta, respondidaEm: new Date().toISOString() }
+      missoes.value = [...missoes.value.filter((m) => m.inicio !== inicio), respondida].sort(
+        (a, b) => a.inicio.localeCompare(b.inicio),
+      )
+    })
+  }
+
   function lembrarPalavras(etapaId: string, palavras: readonly string[]) {
     palavrasDoTreino.set(etapaId, palavras)
   }
@@ -698,6 +713,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     aulas,
     aluno,
     sessoes,
+    missoes,
     dono,
     mudancas,
     situacao,
@@ -722,6 +738,7 @@ export const useProgressoStore = defineStore('progresso', () => {
     salvarSessao,
     salvarRevisao,
     responderDedo,
+    responderMissao,
     lembrarPalavras,
     palavrasDoUltimoTreino,
     treinosNoDia,
