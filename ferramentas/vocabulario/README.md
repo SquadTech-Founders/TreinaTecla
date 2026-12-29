@@ -126,8 +126,8 @@ e outros (a lista está no README dele). O VERO não vai no repositório: o impo
 arquivos do espelho oficial do LibreOffice no GitHub, sempre no mesmo commit, e confere o SHA-256.
 
 A lista gerada é derivada das duas fontes e segue a **CC BY-SA 4.0** (DEC-045). Cada palavra
-guarda a origem na coluna `palavra.origem` (`wordfreq 3.1.1 + VERO 5cf23af`). Os créditos vão para
-a página Sobre (H37), e as licenças são conferidas de novo antes de ir ao ar (H31).
+guarda a origem na coluna `palavra.origem` (`wordfreq 3.1.1 + VERO 5cf23af`). Os créditos estão na
+página Sobre (H37), e as licenças são conferidas de novo antes de ir ao ar (H31).
 
 ## Depois (fora da H10)
 

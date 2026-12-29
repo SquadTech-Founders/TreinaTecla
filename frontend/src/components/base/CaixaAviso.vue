@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Caixa de aviso no estilo da tela "Opa, cadê o teclado?" dos mockups (DEC-072):
 // painel com um quadrado amarelo de ícone, título, texto e, se houver, botões.
-// Usada no erro da API, nas telas em construção e na página não encontrada.
+// Usada no erro da API e na página não encontrada.
 withDefaults(
   defineProps<{
     titulo: string
