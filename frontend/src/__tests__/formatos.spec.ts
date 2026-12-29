@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatarDiaDaSemana,
   formatarHoras,
   formatarPontos,
   formatarPpm,
@@ -61,6 +62,11 @@ describe('formatos', () => {
     expect(formatarTreinos(1)).toBe('1 treino')
     expect(formatarTreinos(14)).toBe('14 treinos')
     expect(formatarTreinos(1200)).toBe('1.200 treinos')
+  })
+
+  it('o dia da semana, sem o "-feira"', () => {
+    expect(formatarDiaDaSemana('2026-12-31')).toBe('quinta')
+    expect(formatarDiaDaSemana('2027-01-02')).toBe('sábado')
   })
 
   it('prazo de um link, como a gente fala', () => {

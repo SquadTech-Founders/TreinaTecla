@@ -1,7 +1,7 @@
 // O que falta mandar para a conta, no formato da API (H19). Função pura: quem manda é a
 // stores/envio.ts.
 //
-// A foto (começo, módulos e teclas) vai sempre inteira. As sessões vão só as que a conta ainda não
+// A foto (começo, módulos, teclas e missões) vai sempre inteira. As sessões vão só as que a conta ainda não
 // tem, em lotes: um convidado antigo pode ter centenas.
 import type { ModuloDoAluno, ProgressoDaApi, SessaoDaApi, UnidadeDaApi } from '@/api/progresso'
 import type { ProgressoSalvo, SessaoSalva } from './formato'
@@ -33,6 +33,7 @@ export function proximoEnvio(progresso: ProgressoSalvo): Envio | null {
       modulos: modulosDe(progresso),
       unidades: unidadesDe(progresso),
       sessoes: lote.map(sessaoParaEnviar),
+      missoes: progresso.missoes,
     },
     // Sobrou sessão para o próximo lote: por enquanto, só até a última deste
     ate: ultima && lote.length < faltam.length ? ultima.mudanca : progresso.mudancas,

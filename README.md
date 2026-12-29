@@ -27,9 +27,10 @@ sobe para a conta, inclusive o que foi feito antes dela), a **H20** (o mesmo pro
 computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
-**M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos), a **H24** (Caça às letras
+**M5 — Engajamento:** todas as histórias prontas: a **H23** (motor de jogos e a tela Jogos), a **H24** (Caça às letras
 completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos), a
-**H26** (Torre de precisão, com 12 modos) e a **H27** (os 6 formatos de treino que se revezam).
+**H26** (Torre de precisão, com 12 modos), a **H27** (os 6 formatos de treino que se revezam) e a **H28**
+(missões fora do app).
 
 ---
 
@@ -56,6 +57,7 @@ TreinaTecla/
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo, onde o progresso está, a espera da conta),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
 │     │                 modulo0/ (o "Testa a casa"), conta/ (o formulário de entrar e criar conta, o "Confere seu e-mail", o link vencido),
+│     │                 missoes/ (a missão da semana, a pergunta de como foi e o cartão da Jornada),
 │     │                 progresso/ (os gráficos por dia, os cartões e o quadro de dias treinados),
 │     │                 jogos/ (a escolha do modo, a área do jogo, o desenho de cada um e o resumo da partida),
 │     │                 configuracoes/ (o perfil, mudar nome e senha, os sons e apagar o progresso)
@@ -69,7 +71,7 @@ TreinaTecla/
 │  │  ├─ treino/        Módulo "treino": o progresso guardado na conta
 │  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, V11 formato do treino, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, V11 formato do treino, V12 missões, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -474,6 +476,54 @@ Um mínimo por dia, sem limite máximo (DEC-033). O cartão **Meta de hoje** fic
 5. Na Jornada, a barra fica verde. O selo diz **Embalo: 3 dias**.
 6. **O mesmo número em outro computador:** com a API rodando, entre na sua conta nesta janela e clique
    em **Levar pra minha conta**. Depois, entre nela em outro navegador: o embalo é o mesmo.
+
+### Missões fora do app (`/missoes`)
+
+Técnica que só é usada aqui dentro se perde (P12). Depois que o aluno domina a linha central, aparece **uma
+missão por semana** para levar os dez dedos para o dia a dia (critério da H28). Antes disso, a tela mostra um exemplo, trancado.
+
+- **A semana é do aluno (DEC-382):** 7 dias inteiros, contando o dia em que o Módulo 5 foi dominado. O dia vira às
+  4h (RN16).
+- **São 6 missões, em rodízio (DEC-384),** só com o que a linha central ensina. Estão em `src/curso/missoes.ts`.
+- **"Em quantos dias você conseguiu?"** abre no último dia. Quem esqueceu ainda conta na semana seguinte; depois
+  disso, a missão fica para trás, sem cobrança.
+- **A resposta decide a próxima (DEC-383):** "Nenhum" repete a missão, e as outras trazem a seguinte.
+- **Não é treino:** não aprova módulo, não mexe nas médias e não conta para a meta do dia. O app não vê o que é
+  digitado fora dele: só existe a resposta.
+- **Qual é a missão da vez não fica guardado.** Ela é calculada a partir do dia em que o Módulo 5 foi dominado e das
+  respostas, então é a mesma em qualquer computador. Só as respostas ficam salvas (tabela `resposta_missao`, da V12).
+
+| Arquivo | O que faz |
+|---|---|
+| `src/curso/missoes.ts` | As 6 missões, a conta das semanas e os textos |
+| `src/composables/useMissoes.ts` | A semana de agora e a passada, para as duas telas |
+| `src/components/missoes/` | `CartaoMissao`, `PerguntaMissao` e `AvisoMissao` (o cartão da Jornada) |
+| `src/views/MissoesView.vue` | A tela |
+
+#### Conferir à mão (critério da H28)
+
+1. Numa **janela anônima**, abra http://localhost:5173/missoes: aparece trancada, com o exemplo.
+2. Use o [atalho da H12b](#conferir-à-mão-critério-da-h12b) com `indice = 5` e, antes de recarregar, cole também este.
+   Ele faz de conta que o Módulo 5 foi dominado há 13 dias:
+
+   ```js
+   const diasAtras = 13
+   const salvo = JSON.parse(localStorage.getItem('treinatecla.progresso'))
+   const d = new Date(Date.now() - 4 * 3600000)
+   d.setDate(d.getDate() - diasAtras)
+   const dois = (n) => String(n).padStart(2, '0')
+   const dominadaEm = `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`
+   salvo.aluno.etapas.linha_central = { status: 'dominada', sessoesQualificadas: [], dominadaEm, revisao: null }
+   localStorage.setItem('treinatecla.progresso', JSON.stringify(salvo))
+   ```
+
+3. Abra a **Jornada**: embaixo da meta, o cartão **Missão da semana** pede para contar como foi a passada. Clique em
+   **Contar como foi**.
+4. Na semana passada, clique em **Nenhum**: a missão de agora vira a mesma. Troque para **3 a 6**: vira a seguinte.
+5. Hoje é o último dia da missão de agora, então ela também tem a pergunta. Responda.
+6. Recarregue: a semana passada foi para **Missões anteriores**.
+7. **Em outro computador:** com a API rodando, entre na sua conta e clique em **Levar pra minha conta**. Entre nela em
+   outro navegador: as respostas estão lá.
 
 ### Progresso (`/progresso`)
 
@@ -1019,11 +1069,12 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
 
   ```json
   {
-    "versao": 11,
+    "versao": 12,
     "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
     "aulas": { "asdf": { "partesFeitas": 9, "concluida": true } },
     "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
     "sessoes": [{ "codigo": "0b9e...", "tipo": "treino", "etapaId": "asdf", "ppm": 9.8, "...": "..." }],
+    "missoes": [{ "inicio": "2026-12-20", "missao": "vida-real", "resposta": "todos", "respondidaEm": "..." }],
     "mudancas": 12,
     "enviadas": 12,
     "recusou": 0,
@@ -1037,6 +1088,7 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   | `aulas` | Até que parte o aluno foi na aula de cada módulo |
   | `aluno` | O estado do motor: módulo atual, a foto de cada tecla e bigrama, os testes aprovados e as revisões |
   | `sessoes` | O resumo de cada rodada, com os campos da tabela `sessao` (dia, tipo, nível de ajuda, PPM, precisão, travadas, se aprovou), a duração e a resposta de "usou o dedo certo?". Até a sessão chegar na conta, também quantas vezes cada tecla caiu e em quantas errou. Nunca a ordem do que foi digitado |
+  | `missoes` | O que respondeu sobre a missão de cada semana (H28) |
   | `mudancas`, `enviadas` | Quantas vezes o progresso mudou, e até qual mudança a conta já tem |
   | `recusou` | O "não são meus" da pergunta sobre os treinos feitos sem conta |
   | `recomecos` | Quantas vezes o progresso da conta já tinha sido apagado quando esta cópia foi feita. `null`: sem conta, ou ainda não conversou com ela |
@@ -1054,8 +1106,8 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   `revisao`, a 5 (H16), a sessão do tipo `recuperacao` e o `teclaFraca` (se sobrou tecla fraca no
   fim da sessão, sem dizer qual), a 6 (H19), o que o envio para a conta precisa, a 7 (H34), o
   `recomecos`, a 8 (H21), a sessão do tipo `foco`, a 9 (H36), a sessão do tipo `aula` e o `metaMin`
-  (a meta do dia de cada sessão), a 10 (H23), a sessão do tipo `jogo`, com o jogo e os pontos, e a 11
-  (H27), o `formato` de cada treino (os antigos eram todos em linha corrida).
+  (a meta do dia de cada sessão), a 10 (H23), a sessão do tipo `jogo`, com o jogo e os pontos, a 11
+  (H27), o `formato` de cada treino (os antigos eram todos em linha corrida), e a 12 (H28), o `missoes`.
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -1106,6 +1158,7 @@ terminou a sessão ──► grava no navegador ──► a tela segue
   | Revisões | A que foi feita por último |
   | Cada tecla | A foto de quem treinou mais |
   | Sessões | Todas, cada uma uma vez só |
+  | Missões | Uma resposta por semana, a que foi dada por último |
 
   A mesma regra existe dos dois lados: `ProgressoRepository.java` e `progresso/juntar.ts`.
 - **O que foi feito sem conta:** quem entra e tem treinos sem conta naquele navegador vê, na Jornada,
@@ -1125,7 +1178,7 @@ terminou a sessão ──► grava no navegador ──► a tela segue
 **Por que SQL à mão, e não JPA?** A regra de juntar cabe no próprio comando (`INSERT ... ON DUPLICATE KEY
 UPDATE`), sem buscar antes. E são muitas linhas pequenas: um convidado antigo chega com dezenas de sessões,
 cada uma com umas 20 a 50 teclas e transições. A lista vai num parâmetro só, em JSON, e o `JSON_TABLE` do MySQL
-transforma ela em tabela: são 6 comandos, e não milhares.
+transforma ela em tabela: são 7 comandos, e não milhares.
 
 | Arquivo | O que faz |
 |---|---|
@@ -1759,8 +1812,8 @@ O `senha/mudar` recebe `{"senhaAtual": "...", "senha": "..."}`, e o `PATCH /api/
 
 ### `/api/progresso`
 
-O mesmo formato na ida (`POST`) e na volta (`GET`), com cinco partes, sempre. Na ida, o começo, os módulos e as
-teclas vão inteiros, e as sessões, só as que a conta ainda não tem (até 100 por pedido). Um exemplo completo está em `backend/src/test/resources/contratos/progresso.json`:
+O mesmo formato na ida (`POST`) e na volta (`GET`), com seis partes, sempre. Na ida, o começo, os módulos, as
+teclas e as missões vão inteiros, e as sessões, só as que a conta ainda não tem (até 100 por pedido). Um exemplo completo está em `backend/src/test/resources/contratos/progresso.json`:
 um teste do frontend confere que o navegador monta exatamente esse JSON, e um do backend, que ele entra no banco
 coluna por coluna.
 
@@ -1770,7 +1823,8 @@ coluna por coluna.
   "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
   "modulos": [{ "etapaId": "asdf", "aulaPartes": 9, "aulaConcluida": true, "dominadaEm": "2026-12-23", "revisao": null }],
   "unidades": [{ "unidade": "f", "tentativas": 120, "acertos": 117, "precisao": 0.97312, "tempoMs": 301.3, "consolidadaEm": null }],
-  "sessoes": [{ "codigo": "11111111-1111-4111-8111-111111111111", "tipo": "treino", "...": "..." }]
+  "sessoes": [{ "codigo": "11111111-1111-4111-8111-111111111111", "tipo": "treino", "...": "..." }],
+  "missoes": [{ "inicio": "2026-12-20", "missao": "vida-real", "resposta": "um-ou-dois", "respondidaEm": "2026-12-26T21:15:30.500Z" }]
 }
 ```
 
@@ -1781,6 +1835,9 @@ treino de uma tecla só), `aula` (a prática da aula) ou `jogo` (uma partida). S
 qual formato foi o `treino` (`ritmo`), e é `null` nas outras. O `metaMin` é a meta do dia dela, em minutos, ou `null` nas
 sessões de antes da H36. Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
 dominar) e os testes aprovados (saem das sessões).
+
+Cada item de `missoes` é a resposta de uma semana: `nenhum`, `um-ou-dois`, `tres-a-seis` ou `todos`. O `inicio` é o
+primeiro dia dela. Um app aberto desde antes da H28 não manda a lista: o que a conta tem fica como está.
 
 ### Erros
 
@@ -1901,7 +1958,7 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V12__descricao.sql`).
+`backend/src/main/resources/db/migration` com a próxima versão (`V13__descricao.sql`).
 A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
 quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
 importador.
@@ -1952,11 +2009,11 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V11 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V12 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
 | Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos. E mudar a senha estando logado (H34): pede a atual, limita os chutes, respeita o "Continuar conectado" |
-| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, a partida de um jogo (H23), com os pontos, e o treino (H27), com o formato |
+| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, a partida de um jogo (H23), com os pontos, e o treino (H27), com o formato. A resposta da missão (H28) volta igual, e vale a última |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
@@ -1995,6 +2052,7 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Jogos | `JogosView.spec.ts` | Os três cartões, os modos, a sugestão de hoje (DEC-204), o que falta para abrir, API fora do ar |
 | Curso | `meta.spec.ts` (`views/`, `curso/`), `useEmbalo.spec.ts` | O cartão da Jornada, a festa no fim de cada tipo de sessão e só na que bateu a meta, a meta que não muda no meio do dia, os textos, quem vira a noite treinando (H36) |
 | Curso | `ProgressoView.spec.ts`, `evolucao.spec.ts` (`curso/`), `grafico.spec.ts` | Os números e os gráficos saem das sessões do aluno (critério da H22); o período; o que fica de fora; onde cada módulo começou; o recorde do embalo; os dias treinados; trocar o tema desenha de novo. O Chart.js entra de mentira, porque o navegador dos testes não tem canvas |
+| Curso | `MissoesView.spec.ts`, `missoes.spec.ts` (`curso/`) | Depois da consolidação, uma missão por semana (critério da H28); o rodízio, o "nenhum" que repete, a pergunta no último dia e na semana seguinte, o histórico, a tela trancada, computador novo espera a conta |
 | Curso | `dias.spec.ts` (`curso/`), `useAgora.spec.ts` | Os carimbos e quando um teste volta a contar, também de madrugada, antes das 4h; a tela aberta de um dia para o outro se atualiza |
 | Curso | `AulaView.spec.ts`, `aula.spec.ts` | O roteiro e a aula de cada um dos 5 módulos, rever uma aula, o aviso de quem não tem ABNT2. No módulo 1, a aula inteira (critério da H12a): duplas, "feito", combinação e palavras reais; volta onde parou; não entra nas médias; toda tecla nova é apresentada antes de ser pedida |
 | Curso | `TesteView.spec.ts`, `motivos.spec.ts` | Dois testes dominam o módulo, o que faltou em português, aviso de tecla fora da meta, treino antes de tentar de novo, com ajuda ou sem, o módulo 5 sem ajuda (RN17), palavras diferentes das do treino (RN08), o aviso de que o teste de hoje já contou, pausa sem mexer na nota, a pergunta do dedo salva |
@@ -2133,7 +2191,7 @@ Regras ligadas no GitHub (**Settings → Rules → Rulesets**, regra "Proteção
 | Página mostra "Opa, a API não respondeu" (no console do navegador: `502 Bad Gateway`) | O backend não está rodando na 8080. Suba o banco e o backend e clique em **Tentar de novo**. |
 | `npm run dev` não sobe e mostra `vite:command-lock` e `Found another Vite dev process`, ou a página abre numa versão antiga | Outro `npm run dev` ficou rodando. A mensagem mostra o número dele (PID): rode `Stop-Process -Id <PID>`, depois `npm run dev`, e recarregue a página com `Ctrl + Shift + R`. Não use o `--bypass-lock` que o Vite sugere: ficariam dois servidores ao mesmo tempo. |
 | Tela de erro do Vite com `[postcss] ENOENT: no such file or directory` e `@fontsource` no caminho | O pacote das fontes não foi instalado, ou o `npm run dev` já estava aberto antes do `npm install`. Rode `npm install` dentro de `frontend/`, pare o `npm run dev` (`Ctrl + C`) e suba de novo. |
-| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V11__...`); nunca edite migração já aplicada. |
+| `Schema validation: wrong column type` ou `missing column` ao subir o backend | Uma entidade não bate com a tabela. Corrija a entidade ou crie uma migração nova (`V13__...`); nunca edite migração já aplicada. |
 | `Port 8080 was already in use` ao subir o backend | Uma API antiga ainda está rodando (em outro terminal ou no IntelliJ). Rode `Get-NetTCPConnection -LocalPort 8080 -State Listen`, pare o processo da coluna `OwningProcess` com `Stop-Process -Id <número>` e suba de novo. |
 | `Communications link failure` (com `Connection refused` no fim) ao subir o backend | O banco está desligado, geralmente porque o Docker Desktop foi fechado ou o PC reiniciou. Abra o Docker Desktop, espere a baleia parar e rode `docker compose up -d --wait` na raiz. |
 | `Could not find a valid Docker environment` no `mvnw test` | O Docker Desktop está fechado. Abra e espere a baleia parar. |

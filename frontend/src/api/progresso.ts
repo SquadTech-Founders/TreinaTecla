@@ -58,6 +58,14 @@ export interface SessaoDaApi {
   }[]
 }
 
+/** O que respondeu sobre a missão de uma semana. Igual ao RespostaDaMissaoDto do backend. */
+export interface MissaoDaApi {
+  inicio: Dia
+  missao: string
+  resposta: 'nenhum' | 'um-ou-dois' | 'tres-a-seis' | 'todos'
+  respondidaEm: string
+}
+
 /** O corpo inteiro. Igual ao ProgressoDto do backend: é o contrato da API. */
 export interface ProgressoDaApi {
   /** Quantas vezes o progresso da conta já foi apagado. */
@@ -66,6 +74,7 @@ export interface ProgressoDaApi {
   modulos: ModuloDoAluno[]
   unidades: UnidadeDaApi[]
   sessoes: SessaoDaApi[]
+  missoes: MissaoDaApi[]
 }
 
 /** O token não vale mais: precisa de outro. */

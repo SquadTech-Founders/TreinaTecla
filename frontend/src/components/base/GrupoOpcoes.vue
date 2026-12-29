@@ -62,7 +62,12 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:disabled {
+  color: var(--texto2);
+  cursor: not-allowed;
+}
+
+button:enabled:hover {
   border-color: var(--roxo-borda);
 }
 

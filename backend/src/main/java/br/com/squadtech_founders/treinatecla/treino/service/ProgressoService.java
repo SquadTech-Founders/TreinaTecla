@@ -46,7 +46,7 @@ public class ProgressoService {
 	/**
 	 * Tudo o que a conta tem.
 	 *
-	 * REPEATABLE_READ: são seis consultas, e todas veem o banco no instante da
+	 * REPEATABLE_READ: são sete consultas, e todas veem o banco no instante da
 	 * primeira. Sem isso, um treino que chegasse no meio delas poderia aparecer nas
 	 * sessões e faltar nas teclas. É o padrão do MySQL, mas aqui o código depende
 	 * dele, então fica escrito.
@@ -58,7 +58,7 @@ public class ProgressoService {
 		}
 		return new ProgressoDto(repository.buscarRecomecos(alunoId), repository.buscarComeco(alunoId),
 				repository.buscarModulos(alunoId), repository.buscarUnidades(alunoId),
-				repository.buscarSessoes(alunoId));
+				repository.buscarSessoes(alunoId), repository.buscarMissoes(alunoId));
 	}
 
 	/**
@@ -81,6 +81,7 @@ public class ProgressoService {
 		repository.juntarModulos(alunoId, progresso.modulos());
 		repository.juntarUnidades(alunoId, progresso.unidades());
 		repository.juntarSessoes(alunoId, plausiveis(alunoId, progresso.sessoes()));
+		repository.juntarMissoes(alunoId, progresso.missoes());
 	}
 
 	/**

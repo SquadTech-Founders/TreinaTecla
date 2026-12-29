@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { progressoCom, TESTE_REPROVADO } from '@/__tests__/progresso'
 import type { EstadoAluno, MetricaUnidade, RegistroEtapa, Revisao } from '@/motor'
-import { novoCodigo, type SessaoSalva } from '../formato'
+import { novoCodigo, type MissaoRespondida, type SessaoSalva } from '../formato'
 import { juntarProgressos, receberDaConta } from '../juntar'
 
 const TREINANDO: RegistroEtapa = {
@@ -329,5 +329,38 @@ describe('receberDaConta: o que a conta tem entra neste navegador (H20)', () => 
       progressoCom({ sessoes: [as(9)], recomecos: 5 }),
     )
     expect(junto).toMatchObject({ recomecos: 5, sessoes: [{}, {}] })
+  })
+})
+
+describe('as missões (H28): uma resposta por semana, a que foi dada por último', () => {
+  const resposta = (
+    inicio: string,
+    hora: number,
+    qual: MissaoRespondida['resposta'],
+  ): MissaoRespondida => ({
+    inicio,
+    missao: 'vida-real',
+    resposta: qual,
+    respondidaEm: `2026-12-26T${hora}:00:00.000Z`,
+  })
+  const com = (...missoes: MissaoRespondida[]) => progressoCom({ missoes })
+
+  it.each([
+    ['levar o que foi feito sem conta', juntarProgressos],
+    ['receber da conta', (conta, aqui) => receberDaConta(aqui, conta)],
+  ] as [string, typeof juntarProgressos][])('%s', (_nome, juntar) => {
+    const cedo = resposta('2026-12-20', 10, 'nenhum')
+    const tarde = resposta('2026-12-20', 11, 'todos')
+    const outra = resposta('2026-12-13', 12, 'um-ou-dois')
+    expect(juntar(com(cedo), com(tarde, outra)).missoes).toEqual([outra, tarde])
+    expect(juntar(com(tarde, outra), com(cedo)).missoes).toEqual([outra, tarde])
+    // No mesmo instante, vale a da conta
+    const empate = { ...cedo, resposta: 'todos' } as const
+    expect(juntar(com(cedo), com(empate)).missoes).toEqual([cedo])
+  })
+
+  it('apagaram em outro computador: as respostas daqui também saem', () => {
+    const aqui = progressoCom({ recomecos: 0, missoes: [resposta('2026-12-20', 10, 'todos')] })
+    expect(receberDaConta(aqui, progressoCom({ recomecos: 1 })).missoes).toEqual([])
   })
 })

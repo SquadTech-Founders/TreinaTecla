@@ -49,6 +49,7 @@ const RevisaoView = () => import('@/views/RevisaoView.vue')
 const ConfiguracoesView = () => import('@/views/ConfiguracoesView.vue')
 const MapaCalorView = () => import('@/views/MapaCalorView.vue')
 const ProgressoView = () => import('@/views/ProgressoView.vue')
+const MissoesView = () => import('@/views/MissoesView.vue')
 const JogosView = () => import('@/views/JogosView.vue')
 const JogoView = () => import('@/views/JogoView.vue')
 const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
@@ -147,7 +148,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/missoes',
     name: 'missoes',
-    component: EmConstrucaoView,
+    component: MissoesView,
     meta: { titulo: 'Missões', area: 'app' },
   },
   {

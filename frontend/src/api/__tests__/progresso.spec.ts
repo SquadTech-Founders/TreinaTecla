@@ -15,6 +15,7 @@ const CORPO: ProgressoDaApi = {
   modulos: [],
   unidades: [],
   sessoes: [],
+  missoes: [],
 }
 
 function apiQueResponde(status: number, corpo: string | null = null) {

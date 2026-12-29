@@ -71,6 +71,7 @@ describe('proximoEnvio', () => {
           },
         },
       },
+      missoes: CONTRATO.missoes,
       sessoes: [
         {
           ...treino!,

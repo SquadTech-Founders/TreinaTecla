@@ -103,5 +103,13 @@
       "formato": null,
       "porUnidade": []
     }
+  ],
+  "missoes": [
+    {
+      "inicio": "2026-12-20",
+      "missao": "vida-real",
+      "resposta": "um-ou-dois",
+      "respondidaEm": "2026-12-26T21:15:30.500Z"
+    }
   ]
 }
