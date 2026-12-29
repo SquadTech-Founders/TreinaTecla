@@ -43,12 +43,15 @@ Criado com `npx create-vue@3.24.0 frontend --ts --router --pinia --vitest --esli
 | `components/teclado/` | `AjudaVisual` (o que aparece em cada nível de ajuda), `TecladoVirtual` (o desenho: neutro, na cor dos dedos ou na dos estados), `MaoDesenhada` e `EscolhaMaos` (onde as mãos ficam) |
 | `components/conta/` | `FormularioConta`: entrar e criar conta. `ConfereEmail`: o que aparece depois de pedir o link. `ContinuarConectado`: a caixinha. `CartaoConta`: a moldura das telas com um cartão só. `AvisoDoLink`: o link do e-mail não vale mais |
 | `components/configuracoes/` | `PerfilConta` (quem está usando o app), `MudarNome`, `MudarSenha`, `EscolhaSom`, `ApagarProgresso` e `CartaoConfig` (a moldura de cada assunto) |
+| `components/sobre/` | `ListaCreditos`: uma parte dos créditos, com o texto de cada licença, baixado só quando a pessoa abre |
 | `components/modulo0/` | `TesteDaCasa`: a parte 3 do Módulo 0 (acende uma tecla, a pessoa aperta) |
 | `components/` | `AvisoApi`: o aviso de API fora do ar |
 | `composables/` | Lógica reaproveitável com Vue: `useCapturaTeclas` (teclado → caracteres com tempo), `useRecado` (o que dizer quando sai a tecla errada), `useCronometro` (o relógio dos jogos, que para na pausa), `useSequenciaNaTela` (os segundos em que a sequência da Memória aparece), `useMetronomo` (a batida do Ritmo), `useCurso` (busca os módulos e o vocabulário), `useModulos` (só os módulos, para as telas de consulta), `useRarasAtrasadas` (as teclas raras que ficaram para trás, para sugerir o jogo), `useProximoPasso` (o que vem depois de um treino ou de uma recuperação), `useLinkDoEmail` (as telas que abrem pelo link de um e-mail), `useMissoes` (a missão da semana), `useEmbalo` (o embalo de hoje; no mesmo arquivo, `useHoje`, o dia do aluno) e `useAgora` (a hora, atualizada quando a pessoa volta para a aba) |
 | `views/` | Uma tela por rota. O `teste.css` é a moldura em comum do teste e da revisão |
 | `router/` | As rotas (`index.ts`) e para onde voltar depois de um desvio (`depois.ts`) |
 | `stores/` | Estado compartilhado com Pinia: `tema.ts`, `texto.ts` (o tamanho do texto no treino), `som.ts`, `teclado.ts` (se há teclado físico e o layout descoberto na checagem), `maos.ts` (onde mostrar as mãos), `treino.ts` (quem escolhe o formato e o metrônomo), `conta.ts` (quem está logado, e o token dos pedidos), `envio.ts` (manda o progresso para a conta, busca o que foi feito em outro computador e apaga) e `progresso.ts` (o progresso do aluno, salvo neste navegador, uma gaveta por conta: papo reto, Módulo 0, aulas, estado do motor e o resumo de cada sessão). O `navegador.ts` não é store: lê e salva uma escolha no `localStorage` |
+| `creditos.ts` | O que não é nosso e vai para o navegador: autor, licença e para que serve (página Sobre) |
+| `legal.ts` | A versão dos termos, o responsável, o e-mail de contato e o link da SquadTech |
 | `formatos.ts` | Como os números aparecem na tela (precisão, travadas, PPM, tempo, milissegundos, prazo, horas, dia) e a inicial do nome |
 
 Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
@@ -83,13 +86,10 @@ Os testes ficam numa pasta `__tests__/` ao lado do que eles testam.
 | `/missoes` | Missões fora do app: a da semana, como foi e as anteriores; antes do Módulo 5 dominado, um exemplo trancado | com o menu do app |
 | `/privacidade` | Política de privacidade | público |
 | `/termos` | Termos de uso | público |
-| `/sobre` | Em construção | público |
+| `/sobre` | Sobre: quem faz o TreinaTecla e os créditos, com o texto das licenças | público |
 | qualquer outro | Página não encontrada | público |
 
 Logado, o círculo com a inicial da pessoa toma o lugar do "Entrar" e do atalho de Configurações, em
 todas as telas com o cabeçalho público ou do app.
-
-Quando a história de uma tela chegar, troque o `component` da rota dela em
-`router/index.ts` (hoje `EmConstrucaoView`) pela tela de verdade.
 
 Instruções completas do projeto: veja o `README.md` na raiz do repositório.

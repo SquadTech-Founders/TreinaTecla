@@ -88,13 +88,6 @@ describe('rotas', () => {
     ])
   })
 
-  it('só as telas que ainda não têm história pronta continuam em obra', () => {
-    const emObra = rotas.find((rota) => rota.name === 'sobre')!.component
-    expect(rotas.filter((rota) => rota.component === emObra).map((rota) => rota.name)).toEqual([
-      'sobre',
-    ])
-  })
-
   it('jogo pronto tem rota com o nome dele, e pede o teclado conferido', () => {
     for (const { id, nome } of JOGOS.filter((jogo) => jogo.modos.length > 0)) {
       const rota = rotas.find(({ name }) => name === id)

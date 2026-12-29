@@ -31,7 +31,8 @@ computador) e a **H34** (configurações e perfil, com apagar o progresso).
 completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos), a
 **H26** (Torre de precisão, com 12 modos), a **H27** (os 6 formatos de treino que se revezam) e a **H28**
 (missões fora do app).
-**M6 — Beta:** em andamento. Pronta a **H29** (política de privacidade, termos de uso e excluir a conta).
+**M6 — Beta:** em andamento. Prontas a **H29** (política de privacidade, termos de uso e excluir a conta) e a
+**H37** (página Sobre, com os créditos).
 
 ---
 
@@ -1371,7 +1372,7 @@ quanto tempo? A página muda junto.
   `treinatecla.termos.versao` (`application.properties`). Um teste confere. Quem estava com o texto antigo na tela
   recebe "Os termos mudaram enquanto essa página estava aberta".
 - **Falta antes do beta público:** o e-mail de contato (`CONTATO`, em `frontend/src/legal.ts`). Enquanto for `null`, as
-  duas páginas mostram o selo "Rascunho".
+  duas páginas mostram o selo "Rascunho", e a página Sobre fica sem o "Fala com a gente".
 
 | Arquivo | O que faz |
 |---|---|
@@ -1618,6 +1619,34 @@ Com o banco, o Mailpit, o backend e o frontend de pé, e uma conta criada (H33b)
 7. Clique de novo no link do primeiro e-mail: "Esse link não vale mais".
 8. Peça o link para um e-mail que não tem conta: a tela diz a mesma coisa, e nada chega no Mailpit.
 
+### Sobre e créditos (`/sobre`)
+
+Quem faz o TreinaTecla e o que nele não é nosso: as palavras, as fontes e as bibliotecas (H37).
+
+- **Critério:** tudo o que é de terceiros e chega no navegador do aluno tem autor e licença na página. O
+  `creditos.spec.ts` monta o app como na produção, pega a lista de pacotes que o Vite achou e compara com os créditos.
+- **Texto das licenças:** a MIT e a OFL pedem que ele acompanhe o app. Ele vem direto do pacote instalado
+  (`import('.../LICENSE?raw')`), sem cópia no repositório: atualizou a biblioteca, o texto vai junto.
+- **Entrou biblioteca nova?** O teste fica vermelho e diz o nome. Some um item em `BIBLIOTECAS`.
+- **O backend fica de fora:** Spring, MySQL e companhia rodam no servidor e não vão para o navegador.
+
+| Arquivo | O que faz |
+|---|---|
+| `frontend/src/creditos.ts` | A lista: nome, autor, para que serve, licença |
+| `frontend/src/components/sobre/ListaCreditos.vue` | Desenha uma parte da lista e abre o texto da licença |
+| `frontend/src/views/SobreView.vue` | A página |
+| `frontend/src/legal.ts` | O link da SquadTech (`GITHUB`) e o e-mail (`CONTATO`) |
+
+#### Conferir à mão (critério da H37)
+
+Só com o frontend de pé (`npm run dev`):
+
+1. Abra http://localhost:5173 e clique em **Sobre**, no rodapé.
+2. Leia o texto da equipe e clique em **SquadTech Founders no GitHub**. Volte.
+3. Em **O código**, clique em **Licença MIT** do Vue: o texto aparece, com o nome do autor.
+4. Troque o tema e diminua a janela até ficar com largura de celular: nada passa da borda.
+5. Clique em **Bora treinar**: abre a Jornada.
+
 ### Vocabulário (`ferramentas/vocabulario/`)
 
 As palavras do curso são de verdade, e nenhuma pede tecla que o aluno ainda não aprendeu (RN01).
@@ -1659,7 +1688,7 @@ importar.py ──► R__vocabulario.sql ──► Flyway ──► tabela palav
   [`ferramentas/vocabulario/README.md`](ferramentas/vocabulario/README.md).
 - **Licenças:** wordfreq (dados CC BY-SA 4.0, Robyn Speer) e VERO (LGPLv3 / MPL). Cada palavra
   guarda a origem (`wordfreq 3.1.1 + VERO 5cf23af`), e a lista segue a CC BY-SA 4.0 (DEC-045).
-  Os créditos vão para a página Sobre (H37).
+  Os créditos estão na página Sobre (H37).
 
 ## Versões (confirmadas em 10/12/2026)
 
@@ -1783,7 +1812,7 @@ Abre a página inicial. O botão **Bora começar** leva para a **checagem do tec
 primeira vez e, depois dela, para a **Jornada** (http://localhost:5173/jornada), que
 mostra os 5 módulos do curso buscados no backend e o próximo passo do aluno: o Módulo 0, a aula, o
 treino ou o teste (veja [O caminho do módulo](#o-caminho-do-módulo-aula-treino-e-teste)). Se aparecer "Opa, a API não respondeu", o banco ou
-o backend não estão rodando. As telas que ainda não existem mostram "Essa tela ainda tá em obra".
+o backend não estão rodando.
 
 > Mudou o `package.json` (por exemplo, depois de um `git pull`)? Rode `npm install`
 > antes do `npm run dev`. Na H03 entraram as fontes do app (`@fontsource/...`).
@@ -2103,13 +2132,14 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca, igual ao sistema, navegador sem `localStorage`, e o script do `index.html` dando o mesmo tema que a store |
 | Frontend | `ConfiguracoesView.spec.ts` | Critério da H34: cada escolha vale na hora e volta depois; mudar nome e senha, com os erros no campo; apagar só depois de escrever a palavra, primeiro na conta e depois aqui. Critério da H29 na tela: excluir a conta com a palavra e a senha; tirar a conta deste navegador |
 | Frontend | `PaginasLegais.spec.ts`, `ContatoDaPolitica.spec.ts` | A versão dos termos igual à do backend, os prazos prometidos iguais aos da configuração, o selo de rascunho enquanto falta o contato |
+| Frontend | `creditos.spec.ts`, `SobreView.spec.ts`, `ListaCreditos.spec.ts` | Critério da H37: monta o app como na produção e confere que toda biblioteca que vai nele tem crédito; a licença escrita é a do pacote; o texto só baixa quando a pessoa abre; sem e-mail de contato, a página não convida a escrever |
 | Frontend | `som.spec.ts`, `sintetizador.spec.ts`, `texto.spec.ts` | Os sons começam desligados, o do erro toma o lugar do da tecla, o volume, navegador sem áudio; o tamanho do texto |
 | Frontend | `CabecalhoApp.spec.ts` e outros de `components/` | Menu, tela atual marcada, botões, rodapé |
 | Conta | `EntrarView.spec.ts`, `conta.spec.ts` (store e `api/`) | As duas abas, o recado de cada erro, clique duplo, 13 anos; o "Confere seu e-mail", mandar de novo e corrigir o e-mail; continuar logado ao reabrir, sair só quando o servidor confirma, duas abas, API fora do ar; nada de senha nem token no navegador; o token que vence no meio do caminho, e o pedido que não vai com o login de outra pessoa |
 | Conta | `TerminarContaView.spec.ts` | Critério da H33b na tela: confere o link ao abrir, nome e senha, entra; link vencido ou usado leva para pedir outro ou entrar; API fora do ar |
 | Conta | `EsqueciSenhaView.spec.ts`, `NovaSenhaView.spec.ts` | Pedir o link sem dizer quem tem conta, mandar de novo; conferir o link ao abrir, senhas diferentes, senha fraca, link vencido no meio do caminho, API fora do ar |
 | Conta | `MenuConta.spec.ts`, `CampoTexto.spec.ts` | O círculo no lugar do "Entrar", o menu com o teclado e com o mouse, sair sem internet; rótulo, dica e erro ligados ao campo |
-| Frontend | testes de `views/` | Página inicial, Em construção e Não encontrada |
+| Frontend | testes de `views/` | Página inicial e Não encontrada |
 | Curso | `curso.spec.ts` | Um aluno faz os módulos 2 a 5 pelas telas de verdade, em dias diferentes, até fechar a linha central (critério da H12b). O módulo 5 só fecha com testes em 3 dias diferentes (critério da H14) |
 | Curso | `RevisaoView.spec.ts`, `revisao.spec.ts` (`curso/`) | A revisão vencida no topo da Jornada (critério da H15); passar, não passar, treinar e recuperar o degrau; com ajuda vira prática; a manutenção; feita ou apagada em outra aba |
 | Curso | `RecuperacaoView.spec.ts`, `recuperacao.spec.ts` (`curso/`) | Reprovou, treinou, a recuperação mira as teclas fracas, e o teste libera (critério da H16); as três partes e o teclado que some; duas partes no módulo 1; para onde vai quem não precisa dela |

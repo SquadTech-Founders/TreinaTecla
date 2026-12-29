@@ -1,7 +1,4 @@
 // Rotas do app: uma por tela do MVP (doc 01, seção 18).
-//
-// As telas que ainda não têm história pronta apontam para a EmConstrucaoView.
-// Quando a história de uma tela chegar, é só trocar o "component" da rota dela.
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { useTecladoStore } from '@/stores/teclado'
@@ -54,7 +51,7 @@ const JogosView = () => import('@/views/JogosView.vue')
 const JogoView = () => import('@/views/JogoView.vue')
 const PrivacidadeView = () => import('@/views/PrivacidadeView.vue')
 const TermosView = () => import('@/views/TermosView.vue')
-const EmConstrucaoView = () => import('@/views/EmConstrucaoView.vue')
+const SobreView = () => import('@/views/SobreView.vue')
 const NaoEncontradaView = () => import('@/views/NaoEncontradaView.vue')
 
 export const rotas: RouteRecordRaw[] = [
@@ -94,7 +91,7 @@ export const rotas: RouteRecordRaw[] = [
   {
     path: '/sobre',
     name: 'sobre',
-    component: EmConstrucaoView,
+    component: SobreView,
     meta: { titulo: 'Sobre', area: 'publica' },
   },
   {
