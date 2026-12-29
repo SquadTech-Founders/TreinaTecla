@@ -8,12 +8,15 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import FestaDaMeta from '@/components/meta/FestaDaMeta.vue'
 import TeclaPorTecla from '@/components/resultado/TeclaPorTecla.vue'
 import { recuperacaoDe } from '@/curso/recuperacao'
-import { formatarPpm, formatarPrecisao, formatarTempo } from '@/formatos'
+import type { IdDoFormato } from '@/curso/formatosDeTreino'
+import { formatarPpm, formatarPrecisao, formatarTempo, formatarTravadas } from '@/formatos'
 import type { ConfigMotor, ResultadoSessao } from '@/motor'
 
 const props = defineProps<{
   resultado: ResultadoSessao
   config: ConfigMotor
+  /** Em qual formato foi a rodada. A Memória não mostra a velocidade, e o Ritmo mostra as travadas. */
+  formato?: IdDoFormato
   /** O que terminou foi a recuperação, e não uma rodada de treino. */
   recuperou?: boolean
   /** As teclas da recuperação que ainda falta para o teste liberar: o próximo passo é ela. */
@@ -36,6 +39,7 @@ const TEXTOS = {
   recuperou: 'Recuperação feita! \u{1F389}',
   precisao: 'Precisão',
   velocidade: 'Velocidade',
+  travadas: 'Travadas',
   tempo: 'Tempo',
   maisUma: 'Mais uma rodada',
   pronto: 'Todas as teclas do módulo já tão na meta. Bora pro teste?',
@@ -72,9 +76,13 @@ onMounted(() => titulo.value?.focus())
         <dt>{{ TEXTOS.precisao }}</dt>
         <dd>{{ formatarPrecisao(resultado.precisao) }}</dd>
       </div>
-      <div>
+      <div v-if="formato !== 'memoria-dos-dedos'">
         <dt>{{ TEXTOS.velocidade }}</dt>
         <dd>{{ formatarPpm(resultado.ppm) }}</dd>
+      </div>
+      <div v-if="formato === 'ritmo'">
+        <dt>{{ TEXTOS.travadas }}</dt>
+        <dd>{{ formatarTravadas(resultado.taxaHesitacao) }}</dd>
       </div>
       <div>
         <dt>{{ TEXTOS.tempo }}</dt>

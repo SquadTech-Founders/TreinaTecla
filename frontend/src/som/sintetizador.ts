@@ -1,7 +1,7 @@
-// Os dois barulhinhos do treino, feitos na hora pelo navegador (Web Audio). Sem arquivo de som: não
+// Os barulhinhos do treino, feitos na hora pelo navegador (Web Audio). Sem arquivo de som: não
 // há o que baixar nem licença para cuidar, e o som sai no mesmo instante da tecla.
 
-export type Barulho = 'tecla' | 'erro'
+export type Barulho = 'tecla' | 'erro' | 'batida'
 
 /** Como é cada um. Curtos: quem digita rápido aperta outra tecla em 100 ms. */
 const RECEITAS: Record<
@@ -12,6 +12,8 @@ const RECEITAS: Record<
   tecla: { onda: 'triangle', de: 420, ate: 140, segundos: 0.04, forca: 0.5 },
   // Grave e um pouco mais comprido: dá para saber que errou sem olhar
   erro: { onda: 'square', de: 165, ate: 110, segundos: 0.13, forca: 0.22 },
+  // O tique do metrônomo: agudo, para não se confundir com a tecla
+  batida: { onda: 'sine', de: 980, ate: 780, segundos: 0.05, forca: 0.35 },
 }
 
 /** O exponentialRamp do Web Audio não aceita chegar no zero. */

@@ -12,9 +12,14 @@ import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 import AjudaVisual from '@/components/teclado/AjudaVisual.vue'
 import CaixaPausa from '@/components/treino/CaixaPausa.vue'
+import LinhaCorrida from '@/components/treino/LinhaCorrida.vue'
+import MemoriaDosDedos from '@/components/treino/MemoriaDosDedos.vue'
+import { dividirEmLetras } from '@/components/treino/letras'
+import PalavraEmFoco from '@/components/treino/PalavraEmFoco.vue'
 import RecadoTecla from '@/components/treino/RecadoTecla.vue'
 import { useCapturaTeclas } from '@/composables/useCapturaTeclas'
 import { useRecado } from '@/composables/useRecado'
+import { useSequenciaNaTela } from '@/composables/useSequenciaNaTela'
 import {
   digitarCaractere,
   errosSeguidos,
@@ -39,6 +44,8 @@ const props = defineProps<{
   liberadas: readonly string[]
   /** É um teste: muda os textos da ajuda. */
   teste?: boolean
+  /** Como mostrar o texto: linha corrida (o padrão), uma palavra por vez ou de memória. */
+  desenho?: 'linha' | 'foco' | 'memoria'
 }>()
 
 const emit = defineEmits<{
@@ -53,12 +60,27 @@ const emit = defineEmits<{
 }>()
 
 const TEXTOS = {
+  tentaLembrar: (saiu: string) => `Saiu ${saiu}. Não é essa: tenta lembrar.`,
   legendaMotor: 'sublinhado pontilhado = exercício motor (não é palavra)',
 }
 
 // shallowRef: a digitação é trocada inteira a cada tecla, não precisa ser reativa por dentro
 const digitacao = shallowRef(iniciarDigitacao(props.conteudo.texto))
 const terminou = computed(() => terminouDigitacao(digitacao.value))
+
+/** Na Memória dos dedos, as sequências vêm coladas: não há espaço para digitar entre elas. */
+const itens = computed(() =>
+  dividirEmLetras(props.conteudo, props.desenho === 'memoria' ? '' : ' '),
+)
+const temMotor = computed(() => itens.value.some((item) => item.motor))
+/** O item em que o cursor está. No fim do texto, continua no último. */
+const itemAtual = computed(() => {
+  const { posicao } = digitacao.value
+  const indice = itens.value.findIndex(
+    ({ letras }) => letras[letras.length - 1]!.posicao >= posicao,
+  )
+  return indice === -1 ? itens.value.length - 1 : indice
+})
 
 /** As escolhas da pessoa nas Configurações. */
 const som = useSomStore()
@@ -68,7 +90,7 @@ const campo = useTemplateRef('campo')
 const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
   campo,
   (caractere, t) => {
-    if (terminou.value) return
+    if (terminou.value || mostrando.value) return // ainda é hora de olhar a sequência
     digitacao.value = digitarCaractere(props.ctx, digitacao.value, caractere, t)
     som.aoDigitar(digitacao.value.errado !== null)
     emit('digitou', digitacao.value.eventos)
@@ -77,6 +99,13 @@ const { gravando, capsLock, acentoEsperando, focar, soltar } = useCapturaTeclas(
       emit('terminou', digitacao.value.eventos)
     }
   },
+)
+
+/** Na Memória dos dedos: a sequência está na tela, e ainda não dá para digitar. */
+const mostrando = useSequenciaNaTela(
+  computed(() => (props.desenho === 'memoria' ? itemAtual.value : null)),
+  gravando,
+  props.ctx.config.MEMORIA_MOSTRA_MS,
 )
 
 watch(
@@ -98,39 +127,7 @@ function alternarPausa() {
 }
 defineExpose({ alternarPausa })
 
-/**
- * Os itens com as letras e a posição de cada uma no texto. O espaço fica junto do
- * item anterior: assim a linha só quebra entre itens e o espaço nunca some no fim dela.
- */
-const itens = computed(() => {
-  let posicao = 0
-  const ultimo = props.conteudo.itens.length - 1
-  return props.conteudo.itens.map((item, i) => {
-    const texto = item.texto.normalize('NFC') + (i < ultimo ? ' ' : '')
-    return {
-      motor: item.tipo === 'motor',
-      letras: [...texto].map((letra) => ({ letra, posicao: posicao++ })),
-    }
-  })
-})
-const temMotor = computed(() => itens.value.some((item) => item.motor))
-
-function classesDaLetra(posicao: number) {
-  const d = digitacao.value
-  const atual = posicao === d.posicao
-  return {
-    feita: posicao < d.posicao,
-    atual,
-    errada: atual && d.errado !== null,
-    'teve-erro': posicao < d.posicao && d.posicoesComErro.has(posicao),
-  }
-}
-
-/** A letra errada ganha uma chave nova a cada erro: o Vue recria e ela treme de novo. */
-function chaveDaLetra(posicao: number) {
-  const { posicao: cursor, errado, eventos } = digitacao.value
-  return posicao === cursor && errado !== null ? `${posicao}-${eventos.length}` : posicao
-}
+const COMO_DESENHAR = { linha: LinhaCorrida, foco: PalavraEmFoco, memoria: MemoriaDosDedos }
 
 const { erro, aviso } = useRecado(digitacao, capsLock, acentoEsperando)
 
@@ -138,6 +135,14 @@ const { erro, aviso } = useRecado(digitacao, capsLock, acentoEsperando)
 const travou = computed(
   () => errosSeguidos(digitacao.value) >= props.ctx.config.ERROS_PARA_DICA && !terminou.value,
 )
+
+/** Na Memória dos dedos, o primeiro erro não conta qual era a letra: a pessoa ainda tenta lembrar. */
+const recado = computed(() => {
+  if (props.desenho !== 'memoria' || !erro.value || travou.value) {
+    return { erro: erro.value, aviso: aviso.value }
+  }
+  return { erro: null, aviso: aviso.value ?? TEXTOS.tentaLembrar(erro.value.saiu) }
+})
 
 const proxima = computed(() => digitacao.value.alvos[digitacao.value.posicao])
 const comecou = computed(() => digitacao.value.eventos.length > 0)
@@ -147,7 +152,7 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   <!-- mousedown.prevent: clicar dentro da área não tira o foco do campo (nem pausa) -->
   <section
     class="area"
-    :class="{ gravando, teste }"
+    :class="{ gravando }"
     aria-label="Área de treino"
     @mousedown.prevent
     @click="focar"
@@ -165,40 +170,38 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
     ></textarea>
 
     <div class="quadro">
-      <p
-        id="texto-treino"
-        class="texto"
+      <component
+        :is="COMO_DESENHAR[desenho ?? 'linha']"
         :class="{ apagado: !gravando && !terminou }"
-        :style="{ '--escala': tamanho.escala }"
-      >
-        <span v-for="(item, i) in itens" :key="i" class="item" :class="{ motor: item.motor }"
-          ><span
-            v-for="{ letra, posicao } in item.letras"
-            :key="chaveDaLetra(posicao)"
-            class="letra"
-            :class="[classesDaLetra(posicao), { espaco: letra === ' ' }]"
-            >{{ letra }}</span
-          ></span
-        >
-      </p>
+        :escala="tamanho.escala"
+        :teste="teste"
+        :itens="itens"
+        :atual="itemAtual"
+        :digitacao="digitacao"
+        :mostrando="mostrando"
+        :mostra-ms="ctx.config.MEMORIA_MOSTRA_MS"
+        :travou="travou"
+      />
 
       <CaixaPausa v-if="!gravando && !terminou" :comecou="comecou" />
     </div>
+
+    <slot name="meio" />
 
     <AjudaVisual
       :nivel="ajuda"
       :proxima="proxima"
       :liberadas="liberadas"
-      :tem-recado="aviso !== null || erro !== null"
+      :tem-recado="recado.aviso !== null || recado.erro !== null"
       :travou="travou"
       :teste="teste"
       @pediu="emit('pediuAjuda')"
     >
       <template #recado>
-        <RecadoTecla :aviso="aviso" :erro="erro" />
+        <RecadoTecla :aviso="recado.aviso" :erro="recado.erro" />
       </template>
       <template #legenda>
-        <p v-if="temMotor" class="legenda">{{ TEXTOS.legendaMotor }}</p>
+        <p v-if="temMotor && desenho !== 'memoria'" class="legenda">{{ TEXTOS.legendaMotor }}</p>
       </template>
     </AjudaVisual>
   </section>
@@ -239,77 +242,9 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
   min-height: 150px;
 }
 
-.texto {
-  margin: 0;
-  color: var(--texto2);
-  font-family: var(--fonte-digitacao);
-  font-size: calc(34px * var(--escala));
-  line-height: 1.7;
-  letter-spacing: 1px;
-  /* Sem isto, o Chrome não apaga o pontilhado da última linha na pausa */
-  will-change: opacity;
-}
-
-.texto.apagado {
+/* O texto fica quase sumido na pausa: dá para ver que ele continua ali, mas não para ler */
+.apagado {
   opacity: 0.15;
-}
-
-/* Cada item é um bloco: a linha nunca quebra no meio dele */
-.item {
-  display: inline-block;
-  white-space: pre;
-}
-
-.espaco {
-  padding-right: 6px;
-}
-
-.motor .letra:not(.espaco) {
-  text-decoration: underline dotted;
-  text-underline-offset: 8px;
-}
-
-.feita {
-  color: var(--sucesso);
-}
-
-/* Teve erro: o risco vermelho continua depois de corrigido (RN07) */
-.motor .letra.teve-erro,
-.letra.teve-erro {
-  text-decoration: underline solid var(--erro) 3px;
-  text-underline-offset: 4px;
-}
-
-.atual {
-  border-bottom: 4px solid var(--roxo);
-  background: var(--roxo-fundo);
-  color: var(--texto);
-}
-
-/* Errou: fica vermelha, dá uma tremidinha e o cursor espera a tecla certa */
-.atual.errada {
-  border-bottom-color: var(--erro);
-  background: var(--erro-fundo);
-  color: var(--erro);
-  position: relative; /* a tremida mexe no "left": não empurra as letras do lado */
-  animation: tremer 0.25s;
-}
-
-@keyframes tremer {
-  25%,
-  75% {
-    left: -4px;
-  }
-  50% {
-    left: 4px;
-  }
-}
-
-/* Quem desliga animações no sistema fica com a cor e a frase */
-@media (prefers-reduced-motion: reduce) {
-  .atual.errada {
-    animation: none;
-  }
 }
 
 .legenda {
@@ -327,17 +262,6 @@ const comecou = computed(() => digitacao.value.eventos.length > 0)
 
   .quadro {
     min-height: 106px;
-  }
-
-  .texto {
-    font-size: calc(28px * var(--escala));
-    line-height: 1.55;
-  }
-
-  /* O texto do teste chega a 4 linhas: menor, o teclado inteiro continua na tela */
-  .teste .texto {
-    font-size: calc(25px * var(--escala));
-    line-height: 1.5;
   }
 }
 </style>

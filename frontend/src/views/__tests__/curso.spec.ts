@@ -7,7 +7,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { usarApiDeMentira } from '@/__tests__/api'
 import { montarNaRota } from '@/__tests__/montar'
 import { AULA_FEITA, aulasFeitasAte, progressoSalvo, salvarProgresso } from '@/__tests__/progresso'
-import { teclar } from '@/__tests__/teclado'
+import { digitarRodada, trocarParaSimples } from '@/__tests__/treino'
 import { estadoTreinado, ETAPAS } from '@/motor/__tests__/dados'
 import { CHAVE_TECLADO } from '@/stores/teclado'
 import AulaView from '../AulaView.vue'
@@ -36,10 +36,9 @@ async function abrir(tela: typeof AulaView, endereco: string): Promise<Tela> {
   return wrapper
 }
 
+/** Digita o que estiver na tela, seja aula, treino em qualquer formato ou teste. */
 async function digitar(wrapper: Tela) {
-  const campo = wrapper.get('textarea').element
-  const texto = wrapper.get('.texto').element.textContent ?? ''
-  ;[...texto].forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
+  await digitarRodada(wrapper)
   await flushPromises()
 }
 
@@ -73,6 +72,7 @@ it(
       let rodadas = 0
       while (!treino.find('.pronto').exists()) {
         if (treino.find('.resumo').exists()) await clicar(treino, '.resumo button')
+        await trocarParaSimples(treino)
         expect(++rodadas).toBeLessThan(40)
         await digitar(treino)
       }

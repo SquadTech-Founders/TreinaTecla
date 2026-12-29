@@ -11,6 +11,7 @@ import {
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
 import { teclar } from '@/__tests__/teclado'
+import { digitarRodada, textoDaRodada, trocarParaSimples } from '@/__tests__/treino'
 import type { Vocabulario } from '@/api/vocabulario'
 import { mascaraDasTeclas } from '@/curso/vocabulario'
 import { diaDoAluno } from '@/motor'
@@ -50,17 +51,16 @@ afterEach(() => {
 async function montarTreino(endereco = '/treino') {
   const { wrapper, router } = await montarNaRota(TreinoView, endereco, { naPagina: true })
   await flushPromises()
-  const texto = () => wrapper.get('.texto').element.textContent ?? ''
+  const texto = () => textoDaRodada(wrapper)
   /** Digita o texto inteiro da rodada, uma tecla a cada 300 ms. */
-  async function digitarTudo() {
-    const campo = wrapper.get('textarea').element
-    ;[...texto()].forEach((letra, i) => teclar(campo, letra, { t: i * 300 }))
-    await wrapper.vm.$nextTick()
-  }
+  const digitarTudo = () => digitarRodada(wrapper)
   /** O número do nível de ajuda no selo da barra ('1' a '5'). */
   const nivel = () => /nível (\d)/.exec(wrapper.get('.barra').text())![1]!
-  /** Fecha o resumo e começa a rodada seguinte. */
-  const maisUma = () => wrapper.get('.resumo button').trigger('click')
+  /** Fecha o resumo e começa a rodada seguinte, num formato que mostra o texto inteiro. */
+  async function maisUma() {
+    await wrapper.get('.resumo button').trigger('click')
+    await trocarParaSimples(wrapper)
+  }
   return { wrapper, router, texto, digitarTudo, nivel, maisUma }
 }
 
@@ -159,7 +159,7 @@ describe('TreinoView', () => {
   })
 
   it('a ajuda diminui sozinha, e só entre uma rodada e outra', async () => {
-    const { wrapper, texto, nivel } = await montarTreino()
+    const { wrapper, texto, nivel, maisUma } = await montarTreino()
     const niveis: string[] = []
     for (let rodada = 1; rodada <= 6; rodada++) {
       const noComeco = nivel()
@@ -174,7 +174,7 @@ describe('TreinoView', () => {
       teclar(campo, ultima, { t: letras.length * 300 })
       await wrapper.vm.$nextTick()
       expect(wrapper.get('.barra').text()).not.toContain('Ajuda') // no resumo, o selo sai
-      await wrapper.get('.resumo button').trigger('click')
+      await maisUma()
     }
     // Começa na completa, só diminui (o número só sobe) e chega no "sob demanda". Ir do 1
     // direto para o 3 numa rodada pode acontecer: depende das palavras sorteadas
@@ -221,6 +221,7 @@ describe('TreinoView com o progresso salvo (H17)', () => {
 
     // Abriu o navegador de novo: o Pinia começa do zero, o localStorage continua
     const depois = await montarTreino()
+    await trocarParaSimples(depois.wrapper) // o app pode sortear um formato com ajuda própria
     expect(depois.nivel()).toBe(nivelAntes)
     expect(depois.wrapper.get('.barra').text()).toContain(`Rodada ${rodadas + 1}`)
     expect(progressoSalvo()?.sessoes).toHaveLength(rodadas)

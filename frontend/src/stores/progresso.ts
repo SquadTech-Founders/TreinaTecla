@@ -45,6 +45,7 @@ import {
   type ResultadoSessao,
   type TipoSessao,
 } from '@/motor'
+import { ehParcial } from '@/curso/formatosDeTreino'
 import { proximoEnvio } from '@/progresso/envio'
 import {
   chaveDaGaveta,
@@ -91,13 +92,19 @@ export interface OpcoesSalvarSessao {
   indice?: number
   /** Só com o tipo 'jogo': qual foi e quantos pontos fez. */
   jogo?: { id: string; pontos: number }
-  /** Jogo de letras soltas: só a precisão das teclas conta (OpcoesAnalise, no motor). */
+  /** Só com o tipo 'treino': em qual formato foi (IdDoFormato). */
+  formato?: string
+  /** Jogo de letras soltas ou Memória dos dedos: só a precisão das teclas conta (OpcoesAnalise). */
   letrasSoltas?: boolean
 }
 
-/** Mexe no tempo do dia, mas não é passo de caminho nenhum. */
-function ehExtra({ tipo }: SessaoSalva): boolean {
-  return tipo === 'foco' || tipo === 'aula' || tipo === 'jogo'
+/**
+ * Mexe no tempo do dia, mas não é passo de caminho nenhum. O treino em Memória dos dedos ou Dedo mestre
+ * também não: ele pode ter deixado de fora justo a tecla que faltou.
+ */
+function ehExtra(sessao: SessaoSalva): boolean {
+  const { tipo } = sessao
+  return tipo === 'foco' || tipo === 'aula' || tipo === 'jogo' || ehParcial(sessao)
 }
 
 export const useProgressoStore = defineStore('progresso', () => {
@@ -539,8 +546,9 @@ export const useProgressoStore = defineStore('progresso', () => {
   function salvarSessao(
     ctx: ContextoMotor,
     eventos: readonly Evento[],
-    { tipo: pedido, nivelAjuda, usouAjuda = false, indice, jogo, letrasSoltas }: OpcoesSalvarSessao,
+    opcoes: OpcoesSalvarSessao,
   ): ResultadoSessao {
+    const { tipo: pedido, nivelAjuda, usouAjuda = false, indice, jogo, letrasSoltas } = opcoes
     sincronizar()
     const mudouDeModulo = indice !== undefined && indice !== aluno.value.etapaAtual
     const tipo = pedido === 'teste' && !mudouDeModulo ? 'teste' : 'treino'
@@ -559,7 +567,16 @@ export const useProgressoStore = defineStore('progresso', () => {
       ...sessoes.value,
       resumirSessao(
         { ...registro.resultado, tipo: pedido === 'teste' ? tipo : pedido },
-        { fim, dia, metaMin, nivelAjuda, usouAjuda, mudanca: mudancas.value, jogo },
+        {
+          fim,
+          dia,
+          metaMin,
+          nivelAjuda,
+          usouAjuda,
+          mudanca: mudancas.value,
+          jogo,
+          formato: opcoes.formato,
+        },
       ),
     ]
     gravar()
@@ -625,6 +642,11 @@ export const useProgressoStore = defineStore('progresso', () => {
   function palavrasDoUltimoTreino(etapaId: string): readonly string[] {
     return palavrasDoTreino.get(etapaId) ?? []
   }
+
+  /** O formato de cada rodada de treino já feita, em qualquer módulo, da mais antiga para a mais nova. */
+  const formatosFeitos = computed(() =>
+    sessoes.value.filter(({ tipo }) => tipo === 'treino').map(({ formato }) => formato),
+  )
 
   /** Quantas rodadas de treino o aluno já fechou no módulo, no dia dado. */
   function treinosNoDia(etapaId: string | null, dia: Dia): number {
@@ -705,5 +727,6 @@ export const useProgressoStore = defineStore('progresso', () => {
     treinosNoDia,
     caminhoDeVolta,
     precisaTreinarParaRevisar,
+    formatosFeitos,
   }
 })

@@ -1,0 +1,48 @@
+/* A letra feita, a da vez e a errada: iguais na linha corrida e na palavra em foco. */
+.motor .letra:not(.espaco) {
+  text-decoration: underline dotted;
+  text-underline-offset: 8px;
+}
+
+.feita {
+  color: var(--sucesso);
+}
+
+/* Teve erro: o risco vermelho continua depois de corrigido (RN07) */
+.motor .letra.teve-erro,
+.letra.teve-erro {
+  text-decoration: underline solid var(--erro) 3px;
+  text-underline-offset: 4px;
+}
+
+.atual {
+  border-bottom: 4px solid var(--roxo);
+  background: var(--roxo-fundo);
+  color: var(--texto);
+}
+
+/* Errou: fica vermelha, dá uma tremidinha e o cursor espera a tecla certa */
+.atual.errada {
+  border-bottom-color: var(--erro);
+  background: var(--erro-fundo);
+  color: var(--erro);
+  position: relative; /* a tremida mexe no "left": não empurra as letras do lado */
+  animation: tremer 0.25s;
+}
+
+@keyframes tremer {
+  25%,
+  75% {
+    left: -4px;
+  }
+  50% {
+    left: 4px;
+  }
+}
+
+/* Quem desliga animações no sistema fica com a cor e a frase */
+@media (prefers-reduced-motion: reduce) {
+  .atual.errada {
+    animation: none;
+  }
+}

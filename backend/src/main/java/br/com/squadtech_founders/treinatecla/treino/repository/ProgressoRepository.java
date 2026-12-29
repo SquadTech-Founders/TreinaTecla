@@ -169,12 +169,12 @@ public class ProgressoRepository {
 		banco.sql("""
 				INSERT INTO sessao (usuario_id, codigo, etapa_id, tipo, nivel_ajuda, usou_ajuda, iniciada_em, dia_local,
 				  caracteres, acertos, erros, ppm, precisao, taxa_hesitacao, duracao_ms, meta_min, qualificou,
-				  tecla_fraca, dedo_certo, jogo, pontos)
+				  tecla_fraca, dedo_certo, jogo, pontos, formato)
 				SELECT :aluno, nova.codigo, nova.etapa_id, nova.tipo, nova.nivel_ajuda, nova.usou_ajuda,
 				  CAST(TRIM(TRAILING 'Z' FROM nova.iniciada_em) AS DATETIME(3)), nova.dia,
 				  nova.caracteres, nova.acertos, nova.erros, nova.ppm, nova.precisao, nova.taxa_hesitacao,
 				  nova.duracao_ms, nova.meta_min, nova.qualificou, nova.tecla_fraca, nova.dedo_certo,
-				  nova.jogo, nova.pontos
+				  nova.jogo, nova.pontos, nova.formato
 				FROM JSON_TABLE(:sessoes, '$[*]' COLUMNS (
 				  codigo         CHAR(36)          PATH '$.codigo',
 				  etapa_id       VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.etapaId',
@@ -195,7 +195,8 @@ public class ProgressoRepository {
 				  tecla_fraca    BOOLEAN           PATH '$.teclaFraca',
 				  dedo_certo     VARCHAR(20)       PATH '$.dedoCerto',
 				  jogo           VARCHAR(30)       PATH '$.jogo',
-				  pontos         INT UNSIGNED      PATH '$.pontos'
+				  pontos         INT UNSIGNED      PATH '$.pontos',
+				  formato        VARCHAR(30)       PATH '$.formato'
 				)) AS nova
 				LEFT JOIN etapa ON etapa.id = nova.etapa_id
 				WHERE nova.etapa_id IS NULL OR etapa.id IS NOT NULL
@@ -323,7 +324,7 @@ public class ProgressoRepository {
 		return banco.sql("""
 				SELECT codigo, tipo, etapa_id, iniciada_em, dia_local, nivel_ajuda, usou_ajuda, caracteres, acertos,
 				  erros, ppm, precisao, taxa_hesitacao, duracao_ms, meta_min, qualificou, tecla_fraca, dedo_certo,
-				  jogo, pontos
+				  jogo, pontos, formato
 				FROM sessao
 				WHERE usuario_id = :aluno
 				ORDER BY iniciada_em, id
@@ -350,6 +351,7 @@ public class ProgressoRepository {
 						linha.getString("dedo_certo"),
 						linha.getString("jogo"),
 						linha.getObject("pontos", Integer.class),
+						linha.getString("formato"),
 						List.of()))
 				.list();
 	}

@@ -72,6 +72,7 @@
       "dedoCerto": null,
       "jogo": null,
       "pontos": null,
+      "formato": "linha-corrida",
       "porUnidade": [
         { "unidade": "f", "tentativas": 12, "erros": 1, "tempoMedioMs": 412.4 },
         { "unidade": "ç", "tentativas": 2, "erros": 2, "tempoMedioMs": null },
@@ -99,6 +100,7 @@
       "dedoCerto": "as-vezes",
       "jogo": null,
       "pontos": null,
+      "formato": null,
       "porUnidade": []
     }
   ]

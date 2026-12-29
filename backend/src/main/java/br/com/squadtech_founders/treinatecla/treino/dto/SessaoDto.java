@@ -29,6 +29,7 @@ import jakarta.validation.constraints.Size;
  * @param dedoCerto  a resposta de "usou o dedo certo?", ou null se não respondeu
  * @param jogo       qual jogo foi ("caca-letras"), ou null se não é uma partida
  * @param pontos     quantos pontos fez na partida, ou null
+ * @param formato    em qual formato foi o treino ("ritmo"), ou null se não é um treino
  * @param porUnidade como foi cada tecla e cada transição nesta sessão
  */
 public record SessaoDto(
@@ -52,6 +53,7 @@ public record SessaoDto(
 		@Pattern(regexp = "sim|as-vezes|nao-reparei") String dedoCerto,
 		@Size(max = 30) @Pattern(regexp = "[a-z]+(-[a-z]+)*") String jogo,
 		@Min(0) @Max(1_000_000_000) Integer pontos,
+		@Size(max = 30) @Pattern(regexp = "[a-z]+(-[a-z]+)*") String formato,
 		@NotNull @Size(max = 2000) List<@NotNull @Valid MetricaDto> porUnidade) {
 
 	/** Uma tecla ("f") ou uma transição ("fj"), só nesta sessão. */

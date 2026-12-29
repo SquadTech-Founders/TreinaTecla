@@ -30,6 +30,7 @@
 //   versão 8 (H21)   entrou a sessão do tipo 'foco'
 //   versão 9 (H36)   entraram a sessão do tipo 'aula' e o metaMin em cada sessão
 //   versão 10 (H23)  entraram a sessão do tipo 'jogo', o jogo e os pontos em cada sessão
+//   versão 11 (H27)  entrou o formato em cada sessão de treino
 import {
   criarEstado,
   type DadosSessao,
@@ -57,7 +58,7 @@ export const CHAVES_ANTIGAS = {
 } as const
 
 /** A versão do formato que este app grava. */
-export const VERSAO_PROGRESSO = 10
+export const VERSAO_PROGRESSO = 11
 
 /** O começo do curso, que acontece uma vez só. */
 export interface Comeco {
@@ -143,6 +144,11 @@ export interface SessaoSalva {
    */
   jogo: string | null
   pontos: number | null
+  /**
+   * Em qual formato foi a rodada de treino (IdDoFormato). null nas outras sessões. É um texto qualquer,
+   * pelo mesmo motivo do jogo.
+   */
+  formato: string | null
   /**
    * Só até a sessão chegar na conta: depois disso, quem guarda é o banco. null também nas sessões
    * de antes da versão 6, que não tinham isso.
@@ -241,6 +247,7 @@ export function lerProgresso(texto: string | null): Leitura {
     daVersao7,
     daVersao8,
     daVersao9,
+    daVersao10,
   ].reduce((anterior, converter) => converter(anterior), lido)
 
   // Sem o começo ou o estado do aluno não dá para continuar. Já uma sessão estranha no
@@ -368,6 +375,19 @@ function daVersao9(dados: Objeto): Objeto {
   return { ...dados, versao: 10, sessoes }
 }
 
+/** Versão 10 → 11: até aqui, todo treino era em linha corrida. */
+function daVersao10(dados: Objeto): Objeto {
+  if (dados.versao !== 10) return dados
+  const sessoes = Array.isArray(dados.sessoes)
+    ? dados.sessoes.map((sessao) =>
+        ehObjeto(sessao)
+          ? { ...sessao, formato: sessao.tipo === 'treino' ? 'linha-corrida' : null }
+          : sessao,
+      )
+    : dados.sessoes
+  return { ...dados, versao: 11, sessoes }
+}
+
 /**
  * O progresso de quem usou o app antes da H17, que só tinha o começo, em duas chaves
  * soltas ('visto' e 'concluido'). null = nenhuma das duas foi feita.
@@ -396,6 +416,8 @@ export function resumirSessao(
     mudanca: number
     /** Só nas partidas. */
     jogo?: { id: string; pontos: number }
+    /** Só nos treinos. */
+    formato?: string
   },
 ): SessaoSalva {
   const duracaoMs = Math.round(resultado.duracaoMs)
@@ -421,6 +443,7 @@ export function resumirSessao(
     dedoCerto: null, // a pergunta vem depois, na tela de resultado
     jogo: extras.jogo?.id ?? null,
     pontos: extras.jogo?.pontos ?? null,
+    formato: extras.formato ?? null,
     porUnidade: Object.fromEntries(
       Object.entries(resultado.porUnidade).map(([unidade, m]) => [
         unidade,
@@ -545,12 +568,17 @@ function ehPorUnidade(valor: unknown): boolean {
 /** O nome do jogo e os pontos vêm juntos, e só numa partida. Os limites são os da API (SessaoDto). */
 function ehJogoDaSessao({ tipo, jogo, pontos }: Objeto): boolean {
   if (tipo !== 'jogo') return jogo === null && pontos === null
-  return (
-    typeof jogo === 'string' &&
-    jogo.length <= 30 &&
-    /^[a-z]+(-[a-z]+)*$/.test(jogo) &&
-    ehInteiro(pontos)
-  )
+  return ehNomeCurto(jogo) && ehInteiro(pontos)
+}
+
+/** Só o treino tem formato. null também serve: um app antigo aberto em outro computador não manda. */
+function ehFormatoDaSessao({ tipo, formato }: Objeto): boolean {
+  return formato === null || (tipo === 'treino' && ehNomeCurto(formato))
+}
+
+/** 'caca-letras', 'linha-corrida'. */
+function ehNomeCurto(valor: unknown): boolean {
+  return typeof valor === 'string' && valor.length <= 30 && /^[a-z]+(-[a-z]+)*$/.test(valor)
 }
 
 function ehSessao(valor: unknown): valor is SessaoSalva {
@@ -562,6 +590,7 @@ function ehSessao(valor: unknown): valor is SessaoSalva {
     (valor.porUnidade === null || ehPorUnidade(valor.porUnidade)) &&
     TIPOS_DE_SESSAO.some((tipo) => tipo === valor.tipo) &&
     ehJogoDaSessao(valor) &&
+    ehFormatoDaSessao(valor) &&
     (valor.etapaId === null || typeof valor.etapaId === 'string') &&
     typeof valor.iniciadaEm === 'string' &&
     !Number.isNaN(Date.parse(valor.iniciadaEm)) &&

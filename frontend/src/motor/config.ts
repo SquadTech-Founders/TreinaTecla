@@ -122,6 +122,24 @@ export const CONFIG_PADRAO = {
   /** Quantas transições lentas o mapa mostra. */
   QTD_TRANSICOES_MAPA: 3,
 
+  // --- Formatos de treino (H27, doc 01, seção 7.1) --------------------------
+  /** O app sorteia entre esta fração dos formatos: os que não saem há mais tempo. */
+  FORMATO_FRACAO_DO_SORTEIO: 0.5,
+  /** Memória dos dedos: quantas sequências, de quantas letras, e por quanto tempo cada uma aparece. */
+  MEMORIA_SEQUENCIAS: 12,
+  MEMORIA_LETRAS: 5,
+  MEMORIA_MOSTRA_MS: 3000,
+  /** Dedo mestre com um par de dedos: quantas letras tem a rodada, divididas por igual entre as teclas. */
+  DEDO_MESTRE_LETRAS: 80,
+  /**
+   * O metrônomo do Ritmo, em batidas por minuto (uma tecla por batida). Ele começa no ritmo do aluno
+   * e, sem dados dele, em RITMO_INICIAL. Os botões mudam de RITMO_PASSO em RITMO_PASSO.
+   */
+  RITMO_INICIAL: 60,
+  RITMO_PASSO: 5,
+  RITMO_MINIMO: 30,
+  RITMO_MAXIMO: 300,
+
   // --- Aula do módulo (blocos curtos: doc 01, seção 7) ----------------------
   /** Na prática de uma dupla de teclas novas, quantas vezes cada tecla aparece. */
   AULA_VEZES_AQUISICAO: 12,
