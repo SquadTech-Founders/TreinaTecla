@@ -33,6 +33,14 @@ describe('quais sessões entram', () => {
     ])
   })
 
+  it('a Memória dos dedos e o Dedo mestre também ficam de fora; os outros formatos entram', () => {
+    const entra = (formato: string | null) =>
+      entraNoGrafico(sessao('2026-12-28', { tipo: 'treino', formato }))
+    expect(['memoria-dos-dedos', 'dedo-mestre'].map(entra)).toEqual([false, false])
+    const outros = ['linha-corrida', 'palavra-em-foco', 'teclado-invisivel', 'ritmo', null]
+    expect(outros.map(entra)).toEqual([true, true, true, true, true])
+  })
+
   it('o período conta hoje; um dia no futuro, de um relógio errado, fica de fora', () => {
     const dias = ['2020-01-01', '2026-11-26', '2026-11-27', '2026-12-19', '2026-12-20']
     const sessoes = [...dias, '2026-12-26', '2026-12-27'].map((dia) => sessao(dia))

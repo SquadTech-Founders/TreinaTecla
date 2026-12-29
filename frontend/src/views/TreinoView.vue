@@ -1,5 +1,8 @@
 <script setup lang="ts">
-// Tela de treino (tela 09 dos mockups), no formato "linha corrida".
+// Tela de treino (tela 09 dos mockups), nos 6 formatos que se revezam (H27).
+//
+// O formato muda a cada rodada: o app sorteia, e a pessoa troca antes da primeira tecla ou escolhe
+// sempre. As regras de cada um estão em curso/formatosDeTreino.ts.
 //
 // Monta uma rodada com o gerador do motor, entrega para a AreaTreino e, no fim,
 // registra a sessão: as teclas fracas desta rodada puxam a próxima. Treino nunca
@@ -20,17 +23,32 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import EscolhaMaos from '@/components/teclado/EscolhaMaos.vue'
 import AreaTreino from '@/components/treino/AreaTreino.vue'
 import CabecalhoTreino from '@/components/treino/CabecalhoTreino.vue'
+import EscolhaAlvo from '@/components/treino/EscolhaAlvo.vue'
+import EscolhaFormato from '@/components/treino/EscolhaFormato.vue'
+import MetronomoDoRitmo from '@/components/treino/MetronomoDoRitmo.vue'
 import ResumoRodada from '@/components/treino/ResumoRodada.vue'
 import { useCurso } from '@/composables/useCurso'
 import { useProximoPasso } from '@/composables/useProximoPasso'
+import {
+  alvoMaisFraco,
+  andamentoDoAluno,
+  conteudoDoFormato,
+  explicarAlvo,
+  formatoDe,
+  sortearFormato,
+  teclasDoAlvo,
+  type AlvoDoDedoMestre,
+  type IdDoFormato,
+  type Situacao,
+} from '@/curso/formatosDeTreino'
 import { moduloPedido } from '@/curso/modulos'
 import { numerosAoVivo } from '@/curso/numeros'
 import { recuperacaoDe } from '@/curso/recuperacao'
 import { palavrasLiberadas } from '@/curso/vocabulario'
-import { NOME_DA_AJUDA } from '@/formatos'
+import { formatarTravadas, NOME_DA_AJUDA } from '@/formatos'
 import {
+  analisarSessao,
   diaDoAluno,
-  gerarExercicio,
   nivelDeAjuda,
   teclasAte,
   type Conteudo,
@@ -38,13 +56,19 @@ import {
   type ResultadoSessao,
 } from '@/motor'
 import { useProgressoStore } from '@/stores/progresso'
+import { useTreinoStore } from '@/stores/treino'
 
 // Emoji escritos como código (\u...), para o arquivo ter só caracteres comuns
 const TEXTOS = {
   tituloPadrao: 'Treino',
   carregando: 'Montando o seu treino… \u23F3',
-  formato: 'Formato: linha corrida',
+  formato: 'Formato:',
+  trocar: 'Trocar formato',
   ajuda: 'Ajuda:',
+  semAjuda: 'Ajuda desligada nesta rodada',
+  folga: 'O teclado tá de folga nessa rodada. Confia nos dedos \u{1F60E}',
+  travadas: 'Travadas nesta rodada:',
+  porBatida: 'uma tecla por batida, sem pressa',
   explicacao:
     'Treino não aprova ninguém: ele te deixa afiado pro teste. Errou? O cursor espera a tecla certa, e o erro fica contado.',
   irProTeste: 'Tô pronto, ir pro teste',
@@ -58,6 +82,7 @@ const TEXTOS = {
 const route = useRoute()
 const router = useRouter()
 const progresso = useProgressoStore()
+const preferencias = useTreinoStore()
 const { situacao, ctx, vocabulario, carregar } = useCurso(abrir)
 
 /** O módulo em treino. Muda só entre uma rodada e outra. */
@@ -79,6 +104,14 @@ const eventos = shallowRef<readonly Evento[]>([])
 const resultado = shallowRef<ResultadoSessao | null>(null)
 const gravando = ref(false)
 
+const formato = shallowRef(formatoDe('linha-corrida'))
+/** Os cartões dos formatos estão na tela, no lugar da área de treino. */
+const escolhendo = ref(false)
+/** Só do Dedo mestre: o par de dedos ou a mão. */
+const alvo = ref<AlvoDoDedoMestre>('indicador')
+/** Só do Ritmo: as batidas por minuto. */
+const andamento = ref(ctx.value.config.RITMO_INICIAL)
+
 const area = useTemplateRef('area')
 
 const titulo = computed(() => {
@@ -86,8 +119,19 @@ const titulo = computed(() => {
 })
 
 // Só mudam no fim da rodada, junto com o estado: a ajuda nunca some no meio dela
-const ajuda = computed(() => nivelDeAjuda(ctx.value, estado.value, indice.value))
+const nivelDoAluno = computed(() => nivelDeAjuda(ctx.value, estado.value, indice.value))
+const ajuda = computed(() => formato.value.ajuda ?? nivelDoAluno.value)
 const liberadas = computed(() => teclasAte(ctx.value, indice.value))
+/** No Dedo mestre, as teclas dos outros dedos ficam apagadas no desenho. */
+const acesas = computed(() =>
+  formato.value.id === 'dedo-mestre'
+    ? [...teclasDoAlvo(alvo.value, liberadas.value), ' ']
+    : liberadas.value,
+)
+const desenho = computed(() => {
+  if (formato.value.id === 'palavra-em-foco') return 'foco'
+  return formato.value.id === 'memoria-dos-dedos' ? 'memoria' : 'linha'
+})
 
 const { caminho, fracas, teste, revisao, quando } = useProximoPasso(ctx, indice)
 /** A rodada já foi, e o que falta para o teste liberar é a recuperação. */
@@ -102,7 +146,20 @@ const testeDepois = computed(() => {
     : TEXTOS.recuperacaoDepois(recuperacao)
 })
 
-const aoVivo = computed(() => numerosAoVivo(ctx.value, eventos.value))
+/** O que decide quais formatos dá para fazer agora. */
+const situacaoDaEscolha = computed<Situacao>(() => ({
+  feitos: progresso.formatosFeitos,
+  ajuda: nivelDoAluno.value,
+  teclas: liberadas.value,
+  volta:
+    caminho.value.includes('treino') || progresso.precisaTreinarParaRevisar(etapa.value?.id ?? ''),
+}))
+
+const semPpm = computed(() => formato.value.id === 'memoria-dos-dedos')
+const aoVivo = computed(() => numerosAoVivo(ctx.value, eventos.value, semPpm.value))
+const travadas = computed(() =>
+  formatarTravadas(analisarSessao(ctx.value, eventos.value).taxaHesitacao),
+)
 
 /** Chegaram os módulos e as palavras. Sem a aula feita, vai para ela. */
 function abrir() {
@@ -114,20 +171,48 @@ function abrir() {
   return true
 }
 
-/**
- * Uma rodada tem QTD_ITENS_PADRAO itens (30, no config.ts do motor): palavras
- * reais e, para a tecla com pouca palavra (como o F no módulo 1), exercício motor.
- */
+/** Quem gosta de escolher vê os cartões primeiro. Para os outros, o app sorteia e a rodada já abre. */
 function novaRodada() {
   estado.value = progresso.aluno
   indice.value = moduloPedido(ctx.value.etapas, estado.value, route.query.modulo)
   rodada.value = progresso.treinosNoDia(etapa.value?.id ?? null, diaDoAluno(ctx.value)) + 1
-  const palavras = palavrasLiberadas(vocabulario.value, liberadas.value)
-  conteudo.value = gerarExercicio(ctx.value, estado.value, palavras, {
+  resultado.value = null
+  if (preferencias.escolhas.escolher) abrirEscolha()
+  else sortear()
+}
+
+function abrirEscolha() {
+  escolhendo.value = true
+}
+
+function sortear() {
+  comecarCom(sortearFormato(ctx.value.config, situacaoDaEscolha.value))
+}
+
+function comecarCom(id: IdDoFormato) {
+  formato.value = formatoDe(id)
+  alvo.value = alvoMaisFraco(ctx.value, estado.value, liberadas.value)
+  andamento.value = andamentoDoAluno(ctx.value.config, estado.value)
+  escolhendo.value = false
+  montarTexto()
+}
+
+function trocarAlvo(novo: AlvoDoDedoMestre) {
+  alvo.value = novo
+  montarTexto()
+}
+
+/**
+ * Quase sempre são QTD_ITENS_PADRAO itens (30, no config.ts do motor): palavras reais e, para a
+ * tecla com pouca palavra (como o F no módulo 1), exercício motor.
+ */
+function montarTexto() {
+  conteudo.value = conteudoDoFormato(ctx.value, estado.value, formato.value.id, {
+    palavras: palavrasLiberadas(vocabulario.value, liberadas.value),
     teclas: liberadas.value,
+    alvo: alvo.value,
   })
   eventos.value = []
-  resultado.value = null
   chaveRodada.value++
 }
 
@@ -137,6 +222,8 @@ function terminarRodada(todos: readonly Evento[]) {
     tipo: 'treino',
     nivelAjuda: ajuda.value,
     indice: indice.value,
+    formato: formato.value.id,
+    letrasSoltas: formato.value.id === 'memoria-dos-dedos',
   })
   const palavras = conteudo.value.itens.filter((item) => item.tipo === 'palavra')
   progresso.lembrarPalavras(
@@ -151,7 +238,7 @@ function terminarRodada(todos: readonly Evento[]) {
     <CabecalhoTreino
       :titulo="titulo"
       :gravando="gravando"
-      :em-rodada="situacao === 'pronto' && !resultado"
+      :em-rodada="situacao === 'pronto' && !resultado && !escolhendo"
       :comecou="eventos.length > 0"
       @alternar-pausa="area?.alternarPausa()"
     />
@@ -161,19 +248,54 @@ function terminarRodada(todos: readonly Evento[]) {
         {{ TEXTOS.carregando }}
       </p>
       <AvisoApi v-else-if="situacao === 'erro'" @tentar="carregar" />
+      <EscolhaFormato
+        v-else-if="escolhendo"
+        :situacao="situacaoDaEscolha"
+        :config="ctx.config"
+        @escolheu="comecarCom"
+        @sorteou="sortear"
+      />
       <template v-else>
         <div class="barra">
-          <span class="selo destaque">{{ TEXTOS.formato }}</span>
+          <span class="selo destaque">{{ TEXTOS.formato }} {{ formato.nome.toLowerCase() }}</span>
+          <button
+            v-if="!resultado"
+            type="button"
+            class="trocar"
+            :disabled="eventos.length > 0"
+            @click="abrirEscolha"
+          >
+            {{ TEXTOS.trocar }}
+          </button>
           <span class="selo">Rodada {{ rodada }}</span>
           <template v-if="!resultado">
-            <span class="selo">{{ TEXTOS.ajuda }} {{ NOME_DA_AJUDA[ajuda] }}</span>
+            <span v-if="formato.id === 'teclado-invisivel'" class="selo sem-ajuda">
+              {{ TEXTOS.semAjuda }}
+            </span>
+            <span v-else class="selo">{{ TEXTOS.ajuda }} {{ NOME_DA_AJUDA[ajuda] }}</span>
             <EscolhaMaos v-if="ajuda === 1" />
             <span class="ao-vivo">{{ aoVivo }}</span>
           </template>
         </div>
 
+        <template v-if="!resultado">
+          <EscolhaAlvo
+            v-if="formato.id === 'dedo-mestre'"
+            :model-value="alvo"
+            :travado="eventos.length > 0"
+            @update:model-value="trocarAlvo"
+          />
+          <MetronomoDoRitmo
+            v-if="formato.id === 'ritmo'"
+            v-model="andamento"
+            :config="ctx.config"
+            :gravando="gravando"
+          />
+        </template>
+
         <ResumoRodada
           v-if="resultado"
+          :formato="formato.id"
           :resultado="resultado"
           :config="ctx.config"
           :teste="teste === 'bloqueado' ? undefined : teste"
@@ -189,14 +311,25 @@ function terminarRodada(todos: readonly Evento[]) {
           :ctx="ctx"
           :conteudo="conteudo"
           :ajuda="ajuda"
-          :liberadas="liberadas"
+          :liberadas="acesas"
+          :desenho="desenho"
           @digitou="eventos = $event"
           @terminou="terminarRodada"
           @gravando="gravando = $event"
-        />
+        >
+          <template #meio>
+            <p v-if="formato.id === 'ritmo'" class="travadas">
+              {{ TEXTOS.travadas }} <strong>{{ travadas }}</strong> · {{ TEXTOS.porBatida }}
+            </p>
+            <p v-else-if="formato.id === 'dedo-mestre'" class="explicacao">
+              {{ explicarAlvo(alvo, liberadas) }}
+            </p>
+            <p v-else-if="formato.id === 'teclado-invisivel'" class="folga">{{ TEXTOS.folga }}</p>
+          </template>
+        </AreaTreino>
 
         <div class="rodape">
-          <p class="explicacao">{{ TEXTOS.explicacao }}</p>
+          <p class="explicacao">{{ formato.rodape }} {{ TEXTOS.explicacao }}</p>
           <template v-if="!resultado">
             <template v-if="teste === 'bloqueado'">
               <p class="explicacao">{{ testeDepois }}</p>
@@ -243,6 +376,57 @@ function terminarRodada(todos: readonly Evento[]) {
 .selo.destaque {
   background: var(--roxo-fundo);
   color: var(--roxo);
+}
+
+.selo.sem-ajuda {
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+}
+
+.trocar {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--roxo-borda);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--roxo);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trocar:hover:enabled {
+  background: var(--roxo-fundo);
+}
+
+/* Depois da primeira tecla, ele fica no lugar, mas não troca: a barra não pula */
+.trocar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.travadas {
+  margin: 0;
+  font-size: 15px;
+}
+
+.travadas strong {
+  color: var(--sucesso);
+}
+
+/* O lugar vazio do teclado, no Teclado invisível */
+.folga {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  margin: 0;
+  padding: 0 20px;
+  border: 2px dashed var(--borda);
+  border-radius: 14px;
+  color: var(--texto2);
+  font-size: 16px;
+  text-align: center;
 }
 
 .ao-vivo {

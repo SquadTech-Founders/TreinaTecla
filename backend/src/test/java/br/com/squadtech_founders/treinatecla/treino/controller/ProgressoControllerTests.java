@@ -97,7 +97,7 @@ class ProgressoControllerTests {
 	private static SessaoDto semTeclas(SessaoDto s) {
 		return new SessaoDto(s.codigo(), s.tipo(), s.etapaId(), s.iniciadaEm(), s.dia(), s.nivelAjuda(), s.usouAjuda(),
 				s.caracteres(), s.acertos(), s.erros(), s.ppm(), s.precisao(), s.taxaHesitacao(), s.duracaoMs(),
-				s.metaMin(), s.qualificou(), s.teclaFraca(), s.dedoCerto(), s.jogo(), s.pontos(), List.of());
+				s.metaMin(), s.qualificou(), s.teclaFraca(), s.dedoCerto(), s.jogo(), s.pontos(), s.formato(), List.of());
 	}
 
 	private int quantos(String tabela) {
@@ -294,6 +294,22 @@ class ProgressoControllerTests {
 					.containsExactly("teste | - | -", "jogo | caca-letras | 1240", "jogo | jogo-novo | 0");
 			assertThat(busca(ana).sessoes()).extracting(SessaoDto::jogo).containsExactly(null, "caca-letras", "jogo-novo");
 			assertThat(busca(ana).sessoes()).extracting(SessaoDto::pontos).containsExactly(null, 1240, 0);
+		}
+
+		@Test
+		@DisplayName("O formato do treino (H27) sobe e volta, até de um que ainda não existe, e o app antigo não manda nada")
+		void oFormatoDoTreinoVolta() {
+			String antigo = sessao(UUID.randomUUID(), "asdf", 12, null).replace("\"teste\"", "\"treino\"");
+			manda(ana, pedido("", "", String.join(",", antigo.replace("2026-12-23T12:00", "2026-12-21T12:00"),
+					sessao(UUID.randomUUID(), "asdf", 12, null).replace("\"teste\"", "\"treino\"")
+							.replace("\"dedoCerto\"", "\"formato\": \"ritmo\", \"dedoCerto\""),
+					sessao(UUID.randomUUID(), "asdf", 12, null).replace("\"teste\"", "\"treino\"")
+							.replace("2026-12-23T12:00", "2026-12-24T12:00")
+							.replace("\"dedoCerto\"", "\"formato\": \"formato-novo\", \"dedoCerto\""))));
+
+			assertThat(linhas("tipo, formato", "sessao ORDER BY iniciada_em"))
+					.containsExactly("treino | -", "treino | ritmo", "treino | formato-novo");
+			assertThat(busca(ana).sessoes()).extracting(SessaoDto::formato).containsExactly(null, "ritmo", "formato-novo");
 		}
 
 		@Test
@@ -597,6 +613,7 @@ class ProgressoControllerTests {
 					contrato.replace("\"metaMin\": 5", "\"metaMin\": 0"),
 					contrato.replace("\"jogo\": null", "\"jogo\": \"<b>\""),
 					contrato.replace("\"pontos\": null", "\"pontos\": -1"),
+					contrato.replace("\"formato\": null", "\"formato\": \"<b>\""),
 					contrato.replace("\"tentativas\": 120", "\"tentativas\": -1"),
 					contrato.replace("\"sessoes\"", "\"sessao\""),
 					contrato.replace("\"recomecos\": 0,", ""),

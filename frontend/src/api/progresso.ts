@@ -47,6 +47,8 @@ export interface SessaoDaApi {
   /** Só no tipo 'jogo': qual foi e quantos pontos fez. */
   jogo: string | null
   pontos: number | null
+  /** Só no tipo 'treino': 'linha-corrida', 'ritmo'... null nos que vieram de um app antigo. */
+  formato: string | null
   /** Na volta (GET), vem sempre vazio: quem guarda o tecla por tecla da sessão é o banco. */
   porUnidade: {
     unidade: string

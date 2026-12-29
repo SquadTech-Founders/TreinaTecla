@@ -28,8 +28,8 @@ computador) e a **H34** (configurações e perfil, com apagar o progresso).
 **M4 — Visualização:** todas as histórias prontas: a **H21** (mapa de calor e treino de uma tecla só), a **H36**
 (meta mínima diária e embalo) e a **H22** (progresso, com os gráficos por dia).
 **M5 — Engajamento:** em andamento, com a **H23** (motor de jogos e a tela Jogos), a **H24** (Caça às letras
-completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos) e a
-**H26** (Torre de precisão, com 12 modos).
+completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos), a
+**H26** (Torre de precisão, com 12 modos) e a **H27** (os 6 formatos de treino que se revezam).
 
 ---
 
@@ -51,7 +51,7 @@ TreinaTecla/
 │     ├─ composables/   useCapturaTeclas.ts (teclado em caracteres com tempo), useCurso.ts (busca módulos e vocabulário),
 │     │                 useProximoPasso.ts (o que vem depois de um treino) e useLinkDoEmail.ts (as telas que abrem por link)
 │     ├─ components/    base/ (botão, caixa de aviso), layout/ (cabeçalho, rodapé, logo, tema),
-│     │                 treino/ (área de treino, cabeçalho e resumo da rodada),
+│     │                 treino/ (área de treino, o desenho de cada formato, cabeçalho e resumo da rodada),
 │     │                 resultado/ (o resultado do teste, tecla por tecla e a pergunta do dedo),
 │     │                 aula/ (tecla nova e os passos do módulo), jornada/ (o cartão de cada módulo, onde o progresso está, a espera da conta),
 │     │                 teclado/ (teclado colorido, mãos e a ajuda visual que vai sumindo),
@@ -61,7 +61,7 @@ TreinaTecla/
 │     │                 configuracoes/ (o perfil, mudar nome e senha, os sons e apagar o progresso)
 │     ├─ views/         Uma tela por rota (Início, Entrar, Checagem, Papo reto, Módulo 0, Jornada, Aula, Treino, Teste...)
 │     ├─ router/        As rotas do app (e quem pode abrir o treino: teclado físico e checagem)
-│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o que vai para a conta e o que chega dela, quem está logado, o tema, o som, o tamanho do texto, o layout do teclado e a posição das mãos
+│     └─ stores/        Estado compartilhado (Pinia): o progresso do aluno, o que vai para a conta e o que chega dela, quem está logado, o tema, o som, o tamanho do texto, o layout do teclado, a posição das mãos e como a pessoa gosta de treinar
 ├─ backend/             API REST em Java 21 + Spring Boot 4.2 (contas, curso, sessões)
 │  ├─ src/main/java/br/com/squadtech_founders/treinatecla/
 │  │  ├─ curso/         Módulo "curso": catálogo de módulos e vocabulário
@@ -69,7 +69,7 @@ TreinaTecla/
 │  │  ├─ treino/        Módulo "treino": o progresso guardado na conta
 │  │  └─ compartilhado/ O que vale para todos os módulos: quem pode abrir cada endereço, o formato dos erros, o envio de e-mail e o que roda depois da resposta
 │  ├─ src/main/resources/email/          O desenho dos e-mails (modelo.html), claro e escuro
-│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, R__vocabulario gerada)
+│  └─ src/main/resources/db/migration/   Migrações do Flyway (V1 estrutura, V2 dados iniciais, V3 contas, V4 pedido de senha, V5 cadastro pendente, V6 progresso na conta, V7 recomeço, V8 treino de uma tecla, V9 meta do dia, V10 jogos, V11 formato do treino, R__vocabulario gerada)
 ├─ ferramentas/
 │  └─ vocabulario/      Importador do vocabulário, em Python: gera o R__vocabulario.sql (só quem atualiza as palavras roda)
 ├─ .github/workflows/   ci.yml: o CI (build e testes do frontend, do backend e das ferramentas a cada PR)
@@ -483,7 +483,8 @@ consequência.
 - **Cartões:** precisão, velocidade e tempo seguem o período (7 dias, 30 dias ou Tudo). O embalo é o
   de hoje, com o maior que a pessoa já teve (DEC-308).
 - **O que entra na precisão e na velocidade (DEC-309):** treino, teste, revisão e recuperação. A prática
-  da aula, o treino de uma tecla só e os jogos contam no tempo treinado, mas ficam fora desses dois.
+  da aula, o treino de uma tecla só, os jogos e dois formatos de treino (Memória dos dedos e Dedo mestre)
+  contam no tempo treinado, mas ficam fora desses dois.
 - **Um ponto por dia treinado (DEC-310):** dia sem treino não abre buraco no gráfico. Ele aparece no
   quadro **Dias treinados**, que mostra as últimas 4 semanas.
 - **M1, M2... (DEC-311):** uma linha em pé no primeiro dia de cada módulo. Chegam teclas novas, e é
@@ -825,6 +826,56 @@ teclado ──► useCapturaTeclas ──► digitacao.ts ──► AreaTreino �
   fechada no meio não conta. O selo "Rodada" mostra as rodadas de hoje no módulo, contando a
   atual (o dia vira às 4h).
 
+### Os 6 formatos de treino
+
+O treino não aparece sempre do mesmo jeito (P03): o conteúdo sai do mesmo gerador, e o formato muda a cada
+rodada. **O mesmo formato nunca vem duas vezes seguidas** (critério da H27).
+
+| Formato | Como é | Treina | Quando abre |
+|---|---|---|---|
+| Linha corrida | O texto em linha, com o cursor andando | Fluidez | Sempre |
+| Palavra em foco | Uma palavra gigante por vez, com as próximas embaixo | Precisão | Sempre |
+| Ritmo | Metrônomo: uma tecla por batida | Regularidade | Sempre |
+| Dedo mestre | Só as teclas de um par de dedos ou de uma mão | Independência dos dedos | Módulo 2 |
+| Memória dos dedos | A sequência aparece por 3 segundos, some, e a pessoa digita | Lembrar sem olhar | 85% de precisão no módulo |
+| Teclado invisível | Sem teclado, sem mãos e sem dica | Independência | 85% de precisão no módulo |
+
+- **Quem escolhe:** o app sorteia, e **Trocar formato** muda até a primeira tecla. Quem marca **Quero
+  escolher o formato em toda rodada** vê os cartões antes de cada uma.
+- **O sorteio:** entre os formatos abertos, ele usa a metade que não sai há mais tempo
+  (`FORMATO_FRACAO_DO_SORTEIO`). Assim nenhum some, e a ordem não vira rotina. A primeira rodada de todas
+  é a linha corrida.
+- **A regra vale em qualquer computador:** o formato fica salvo em cada sessão (coluna `formato`, da V11).
+- **Quem reprovou ou não passou na revisão:** a rodada que libera a próxima tentativa não pode ser Memória
+  nem Dedo mestre, porque eles podem deixar de fora justo a tecla que faltou.
+- **Memória dos dedos:** 12 sequências de 5 letras, com as mais fracas saindo mais. O primeiro erro não
+  conta qual era a letra; o segundo mostra. Só a precisão entra na média das teclas: o tempo ali é de lembrar.
+- **Dedo mestre:** abre no par da tecla mais fraca.
+- **Ritmo:** o metrônomo começa no ritmo do próprio aluno e muda de 5 em 5. A batida aparece na tela, e o
+  som é opcional. As travadas aparecem durante a rodada e no fim.
+- **Teste, revisão, recuperação e treino de uma tecla só** continuam em linha corrida.
+
+| Arquivo | O que faz |
+|---|---|
+| `src/curso/formatosDeTreino.ts` | As regras: quais dá para fazer, qual o app sorteia e o texto de cada um |
+| `src/components/treino/` | `LinhaCorrida`, `PalavraEmFoco` e `MemoriaDosDedos` (o desenho do texto), `EscolhaFormato`, `EscolhaAlvo` (os dedos) e `MetronomoDoRitmo` |
+| `src/composables/` | `useSequenciaNaTela` (os 3 segundos da Memória) e `useMetronomo` |
+| `src/stores/treino.ts` | Quem escolhe o formato, e o metrônomo ligado, com ou sem som |
+
+#### Conferir à mão (critério da H27)
+
+1. Numa **janela anônima**, use o [atalho da H12b](#conferir-à-mão-critério-da-h12b) com `indice = 4` e
+   recarregue. Abra http://localhost:5173/treino?modulo=2: a primeira rodada é linha corrida.
+2. Termine a rodada e clique em **Mais uma rodada**: o formato é outro. Faça mais duas: nunca repete.
+3. Clique em **Trocar formato** antes de digitar. O que você acabou de fazer está travado, com o motivo.
+4. **Memória dos dedos:** espere sumir e erre duas vezes a mesma letra. Ela aparece na caixinha.
+5. **Ritmo:** mude o andamento e ligue o som. **Pausar** para o metrônomo.
+6. **Dedo mestre:** troque de dedo. Só as teclas dele aparecem no texto.
+7. Em **Trocar formato**, marque **Quero escolher o formato em toda rodada** e termine a rodada: a próxima
+   já abre nos cartões.
+8. Numa janela anônima nova, comece do zero: no Módulo 1, a Memória, o Teclado invisível e o Dedo mestre
+   dizem quando abrem.
+
 ### Ajuda visual (teclado, mãos e dica)
 
 Aparece dentro da área de treino e **vai sumindo** conforme o aluno acerta. Quem decide o
@@ -968,7 +1019,7 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
 
   ```json
   {
-    "versao": 7,
+    "versao": 11,
     "comeco": { "papoRetoVisto": true, "modulo0Concluido": true },
     "aulas": { "asdf": { "partesFeitas": 9, "concluida": true } },
     "aluno": { "etapaAtual": 0, "unidades": { "f": { "tentativas": 120, "...": "..." } }, "etapas": {} },
@@ -994,7 +1045,7 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   papo reto e ao concluir o Módulo 0. Rodada fechada no meio não conta.
 - **O que fica de fora:** o tema, o tamanho do texto, os sons, o layout do teclado e a posição das
   mãos têm chaves próprias (`treinatecla.tema`, `.texto`, `.som`, `.teclado` e `.maos`), porque são
-  do computador, não do aluno.
+  do computador, não do aluno. Quem escolhe o formato do treino e o metrônomo também (`.treino`).
 - **Versão do formato:** cada mudança no formato, até um campo ou um valor novo, sobe a
   `versao`, e o app ganha a conversão da versão anterior para a nova. Um app mais velho que
   encontra uma versão mais nova (outra aba com o app já atualizado) não grava por cima e pede
@@ -1003,7 +1054,8 @@ computador [chega dela](#o-mesmo-progresso-em-outro-computador-get-apiprogresso)
   `revisao`, a 5 (H16), a sessão do tipo `recuperacao` e o `teclaFraca` (se sobrou tecla fraca no
   fim da sessão, sem dizer qual), a 6 (H19), o que o envio para a conta precisa, a 7 (H34), o
   `recomecos`, a 8 (H21), a sessão do tipo `foco`, a 9 (H36), a sessão do tipo `aula` e o `metaMin`
-  (a meta do dia de cada sessão), e a 10 (H23), a sessão do tipo `jogo`, com o jogo e os pontos.
+  (a meta do dia de cada sessão), a 10 (H23), a sessão do tipo `jogo`, com o jogo e os pontos, e a 11
+  (H27), o `formato` de cada treino (os antigos eram todos em linha corrida).
 - **Quem usou o app antes da H17:** as chaves soltas `treinatecla.papo-reto` e
   `treinatecla.modulo0` viram o formato atual e são apagadas.
 - **Duas abas abertas:** antes de gravar, a store relê o que está salvo, e o evento `storage`
@@ -1725,7 +1777,8 @@ coluna por coluna.
 Na volta, vêm todas as sessões, da mais antiga para a mais nova, com o `porUnidade` (o tecla por tecla de cada uma)
 sempre vazio: o navegador não usa. O `tipo` da sessão é `treino`, `teste`, `revisao`, `recuperacao`, `foco` (o
 treino de uma tecla só), `aula` (a prática da aula) ou `jogo` (uma partida). Só nela, o `jogo` diz qual foi
-(`caca-letras`), e o `pontos`, quanto fez: nas outras, os dois são `null`. O `metaMin` é a meta do dia dela, em minutos, ou `null` nas
+(`caca-letras`), e o `pontos`, quanto fez: nas outras, os dois são `null`. O `formato` diz em
+qual formato foi o `treino` (`ritmo`), e é `null` nas outras. O `metaMin` é a meta do dia dela, em minutos, ou `null` nas
 sessões de antes da H36. Dois dados não vêm porque dá para calcular: o módulo atual (o primeiro que falta
 dominar) e os testes aprovados (saem das sessões).
 
@@ -1848,7 +1901,7 @@ docker compose exec mysql mysql -u treinatecla -p --default-character-set=utf8mb
 
 **Regra das migrações:** migração já aplicada **nunca é editada**. Mudou a
 estrutura ou um dado inicial? Crie uma migração nova em
-`backend/src/main/resources/db/migration` com a próxima versão (`V11__descricao.sql`).
+`backend/src/main/resources/db/migration` com a próxima versão (`V12__descricao.sql`).
 A exceção é o `R__vocabulario.sql`: ele é **gerado** pelo importador e o Flyway roda de novo
 quando ele muda (DEC-148). Nunca edite ele à mão: mude o `ferramentas/vocabulario/` e rode o
 importador.
@@ -1870,7 +1923,7 @@ ORDER BY zipf DESC;
 # Frontend (dentro de frontend/)
 npx vitest run     # testes unitários
 npx vitest run src/motor   # só os testes do motor
-npx vitest run treino      # só os testes da área e da tela de treino
+npx vitest run treino      # só os testes da área, da tela e dos formatos de treino
 npx vitest run progresso   # só os testes do progresso salvo e do que vai para a conta
 npx vitest run envio       # só os testes da conversa com a conta (mandar e buscar)
 npx vitest run conta       # só os testes da conta
@@ -1899,11 +1952,11 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 
 | Onde | Teste | O que confere |
 |---|---|---|
-| Backend | `MigracoesTests` | V1 a V10 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
+| Backend | `MigracoesTests` | V1 a V11 e o vocabulário (repetível) aplicados, teclas, módulos, `c` ≠ `ç`, e-mail comparado letra por letra |
 | Backend | `AutenticacaoControllerTests` | Critério da H18, de ponta a ponta: entrar, renovar e sair; mesma resposta para senha errada e e-mail sem conta; limite de tentativas; duas abas no mesmo instante; código roubado derruba o login |
 | Backend | `CadastroControllerTests` | Critério da H33b, de ponta a ponta: a mesma resposta com ou sem conta; sem o clique, a conta não existe; ler o e-mail, escolher nome e senha e entrar; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; só hash no banco; limite de pedidos; o e-mail de quem desistiu é apagado |
 | Backend | `SenhaControllerTests` | Critério da H33, de ponta a ponta: pedir o link, ler o e-mail, trocar e entrar; mesma resposta sem conta; link vencido, usado, trocado por outro ou usado duas vezes no mesmo instante; todos os logins caem; o cabeçalho `Host` não muda o link; limite de pedidos. E mudar a senha estando logado (H34): pede a atual, limita os chutes, respeita o "Continuar conectado" |
-| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, e a partida de um jogo (H23), com os pontos |
+| Backend | `ProgressoControllerTests` | Critério da H19, de ponta a ponta: o progresso entra no banco coluna por coluna, mandar de novo não duplica, nem com oito abas juntas; nada anda para trás; a sessão de uma pessoa não toca na de outra; sessão impossível fica de fora, pedido estragado não grava nada, conta excluída leva tudo junto. E o da H20: o que um computador mandou volta igual no outro, a soma dos dois, cada um só com o seu, nunca pela metade. E o da H34: apagar leva tudo, a cópia antiga é recusada, e nenhum treino que chegava no mesmo instante sobrevive. O treino de uma tecla só (H21) volta com o tipo dele, a prática da aula (H36), com a meta do dia, a partida de um jogo (H23), com os pontos, e o treino (H27), com o formato |
 | Backend | `CadastroServiceTests`, `SenhaServiceTests`, `EmailsDaContaTests` | A resposta sai antes de olhar o banco; servidor de e-mail fora do ar; os e-mails claro, escuro e em texto puro; sem banco |
 | Backend | `ContaControllerTests` | Um aluno não vê a conta de outro (DEC-205): token mexido, sem assinatura, de outra chave, vencido, id de outra pessoa no pedido. E mudar o nome, só o próprio |
 | Backend | `PortasFechadasTests` | Todos os endereços da API, um por um: só os da lista abrem sem login, e nenhum recebe o id do aluno |
@@ -1951,6 +2004,8 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Treino | `AreaTreino.spec.ts` | Eventos no formato do motor (critério da H06), cursor, recado do erro, maiúscula/minúscula, acento, foco e pausa |
 | Treino | `useCapturaTeclas.spec.ts` | Caractere e tempo de cada tecla, acentos em três sequências de eventos (Windows, Linux, Firefox), acento esperando a letra, tecla segurada, nada capturado sem foco |
 | Treino | `TreinoView.spec.ts` | Rodada de 30 itens com as palavras reais que o módulo 1 libera, números ao vivo, resumo, nova rodada, API e vocabulário fora do ar; fechar e abrir mantém a rodada e a ajuda (critério da H17), rodada pela metade não conta |
+| Treino | `FormatosDeTreino.spec.ts` | Critério da H27: em 12 rodadas seguidas e depois de reabrir, o formato nunca se repete; trocar, escolher sempre e o motivo de cada trava; os 6 formatos pela tela |
+| Treino | `formatosDeTreino.spec.ts` (`curso/`), `useMetronomo.spec.ts`, `treino.spec.ts` (store) | O sorteio em 50 sementes, também para quem reprovou e no comecinho do módulo 1; nenhum formato some; só tecla ensinada (RN01); o Dedo mestre; o andamento; o metrônomo que não atrasa; as escolhas salvas |
 | Progresso | `progresso.spec.ts` (store) | Fechar e abrir mantém o progresso (critério da H17), o dia que vira às 4h e as rodadas de hoje, as chaves antigas, progresso estragado, versão mais nova, navegador bloqueando, sem espaço, duas abas; o caminho de volta pro teste (H16); uma gaveta por conta, levar e recusar o que foi feito sem conta (H19); sair sem deixar cópia, receber o que a conta tem (H20) |
 | Progresso | `envio.spec.ts` (store), `progresso.spec.ts` (`api/`) | Critério da H19 no navegador: terminou, subiu; sem internet, espera e tenta cada vez com mais calma; a resposta que se perde não duplica; token e login vencidos; nunca na conta de outra pessoa. E o da H20: dois computadores na mesma conta, indo e voltando, com e sem internet, em 10 sorteios, terminam iguais; quando busca e quando espera. E o da H34: apagou num computador, o outro não traz nada de volta, nem com treino ou busca no caminho, em 6 sorteios |
 | Progresso | `juntar.spec.ts`, `envio.spec.ts`, `chegada.spec.ts` (`progresso/`) | Juntar dois progressos sem nada andar para trás, em qualquer ordem e mesmo repetindo; o pedido igual ao contrato do backend, em lotes; o caminho de volta, do contrato para o navegador |

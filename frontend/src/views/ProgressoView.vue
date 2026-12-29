@@ -71,7 +71,7 @@ const TEXTOS = {
   semTreino: 'Aparece aqui depois do primeiro treino.',
   semTreinoNoPeriodo: 'Nenhum treino nesse período.',
   oQueEntra:
-    'M1, M2... marcam o dia em que cada módulo começou. É normal cair um pouco ali, porque chegam teclas novas. A prática da aula, o treino de uma tecla só e os jogos contam no tempo, mas ficam fora da precisão e da velocidade.',
+    'M1, M2... marcam o dia em que cada módulo começou. É normal cair um pouco ali, porque chegam teclas novas. A prática da aula, o treino de uma tecla só, a Memória dos dedos, o Dedo mestre e os jogos contam no tempo, mas ficam fora da precisão e da velocidade.',
 }
 
 const progresso = useProgressoStore()

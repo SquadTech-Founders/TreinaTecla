@@ -23,11 +23,18 @@ import {
 /** Antes disso o PPM ainda pula demais para dizer alguma coisa. */
 const MIN_CARACTERES_PPM = 10
 
-/** "14 PPM · 96% · 1:42", atualizado a cada tecla. */
-export function numerosAoVivo(ctx: ContextoMotor, eventos: readonly Evento[]): string {
+/**
+ * "14 PPM · 96% · 1:42", atualizado a cada tecla.
+ * @param semPpm na Memória dos dedos, a velocidade não diz nada: o tempo é de lembrar
+ */
+export function numerosAoVivo(
+  ctx: ContextoMotor,
+  eventos: readonly Evento[],
+  semPpm = false,
+): string {
   const dados = analisarSessao(ctx, eventos)
   return [
-    dados.caracteres >= MIN_CARACTERES_PPM ? formatarPpm(dados.ppm) : '— PPM',
+    ...(semPpm ? [] : [dados.caracteres >= MIN_CARACTERES_PPM ? formatarPpm(dados.ppm) : '— PPM']),
     eventos.length > 0 ? formatarPrecisao(dados.precisao) : '—%',
     formatarTempo(dados.duracaoMs),
   ].join(' · ')

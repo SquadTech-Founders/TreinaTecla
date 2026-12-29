@@ -495,6 +495,23 @@ describe('store do progresso: o caminho de volta pro teste (H16)', () => {
     },
   )
 
+  it.each(['memoria-dos-dedos', 'dedo-mestre'])(
+    'o treino em %s (H27) é uma rodada do dia, mas não é passo do caminho',
+    (formato) => {
+      const progresso = comSFraco([REPROVADO_COM_FRACA])
+      progresso.salvarSessao(CTX, digitar(SEM_S), {
+        tipo: 'treino',
+        nivelAjuda: 1,
+        indice: 0,
+        formato,
+      })
+      expect(progressoSalvo()?.sessoes[1]).toMatchObject({ tipo: 'treino', formato })
+      expect(progresso.formatosFeitos).toEqual([formato]) // o teste não entra na lista
+      expect(progresso.caminhoDeVolta(CTX, 0)).toEqual(['treino', 'recuperacao'])
+      expect(progresso.treinosNoDia('asdf', diaDoAluno(CTX))).toBe(1)
+    },
+  )
+
   /** Uma partida de letras soltas, uma por segundo. */
   const jogar = (progresso: ReturnType<typeof useProgressoStore>, pontos: number) =>
     progresso.salvarSessao(CTX, digitar('fsafds', 1000), {

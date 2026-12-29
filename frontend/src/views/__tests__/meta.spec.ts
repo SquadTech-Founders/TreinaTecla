@@ -14,7 +14,7 @@ import {
   salvarProgresso,
   TESTE_REPROVADO,
 } from '@/__tests__/progresso'
-import { teclar } from '@/__tests__/teclado'
+import { digitarRodada, trocarParaSimples } from '@/__tests__/treino'
 import { estadoTreinado } from '@/motor/__tests__/dados'
 import type { SessaoSalva } from '@/progresso/formato'
 import { CHAVE_TECLADO } from '@/stores/teclado'
@@ -60,9 +60,7 @@ async function abrir(tela: Component, endereco: string) {
   const { wrapper } = await montarNaRota(tela, endereco, { naPagina: true })
   await flushPromises()
   async function digitarTudo(intervalo = 300) {
-    const campo = wrapper.get('textarea').element
-    const texto = wrapper.get('.texto').element.textContent ?? ''
-    ;[...texto].forEach((letra, i) => teclar(campo, letra, { t: i * intervalo }))
+    await digitarRodada(wrapper, intervalo)
     await flushPromises()
   }
   return { wrapper, digitarTudo }
@@ -140,6 +138,7 @@ describe('Meta de hoje batida: a festa', () => {
 
     await wrapper.get('.resumo button').trigger('click') // mais uma rodada
     await flushPromises()
+    await trocarParaSimples(wrapper)
     await digitarTudo()
     expect(wrapper.find('.resumo').exists()).toBe(true)
     expect(festa(wrapper).exists()).toBe(false)
