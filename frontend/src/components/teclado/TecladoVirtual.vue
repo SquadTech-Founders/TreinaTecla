@@ -205,14 +205,22 @@ const linhas = computed(() =>
   color: color-mix(in srgb, currentColor var(--tecla-rotulo), var(--texto));
 }
 
-/* Ainda não ensinada: tudo a 35% (opacity na tecla inteira apagaria o dedo também) */
+/* Ainda não ensinada: tudo mais fraco (opacity na tecla inteira apagaria o dedo também) */
 .apagada {
-  border-color: color-mix(in srgb, currentColor calc(var(--tecla-borda) * 0.35), transparent);
-  background: color-mix(in srgb, currentColor calc(var(--tecla-fundo) * 0.35), transparent);
+  border-color: color-mix(
+    in srgb,
+    currentColor calc(var(--tecla-borda) * var(--tecla-apagada)),
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    currentColor calc(var(--tecla-fundo) * var(--tecla-apagada)),
+    transparent
+  );
 }
 
 .apagada .rotulo {
-  opacity: 0.35;
+  opacity: var(--tecla-apagada);
 }
 
 .destaque {
@@ -309,7 +317,7 @@ const linhas = computed(() =>
 
 .dedo.aceso {
   background: currentColor;
-  opacity: 0.6;
+  opacity: var(--dedo-aceso);
 }
 
 /* Os dedos abrem em leque: a ponta fica na tecla e a base vai para a palma */

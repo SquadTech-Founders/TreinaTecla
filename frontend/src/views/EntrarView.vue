@@ -232,7 +232,7 @@ li svg {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .cartao {
@@ -269,7 +269,7 @@ li svg {
 .abas button[aria-selected='true'] {
   border-color: var(--roxo-borda);
   background: var(--painel);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .sem-conta,

@@ -200,6 +200,24 @@ describe('ProgressoView', () => {
     expect(wrapper.get('ol .atual').text()).toBe('M5: em andamento')
   })
 
+  it('os números de cada gráfico também estão numa tabela, do dia mais novo ao mais antigo', async () => {
+    comSessoes([sessao(4, { acertos: 90, erros: 10 }), sessao(1, { acertos: 97, erros: 3 })])
+    const { wrapper, grafico } = await abrir()
+    const tabelas = wrapper.findAll('figure details')
+    expect(tabelas).toHaveLength(2)
+    expect(tabelas[0]!.attributes('open')).toBeUndefined() // começa fechada
+    expect(tabelas[0]!.get('summary').text()).toBe('Ver os números em tabela')
+    const [antes, depois] = grafico(0).rotulos
+    const linhas = tabelas[0]!
+      .findAll('tbody tr')
+      .map((l) => l.findAll('th, td').map((c) => c.text()))
+    expect(linhas).toEqual([
+      [depois, '97%'],
+      [antes, '90%'],
+    ])
+    expect(tabelas[1]!.get('caption').text()).toBe(wrapper.findAll('figure h2')[1]!.text())
+  })
+
   it('trocar o tema desenha de novo, com as cores novas', async () => {
     comSessoes([sessao(0)])
     await abrir()

@@ -90,7 +90,7 @@ li {
 }
 
 .passos .atual {
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
 }
 

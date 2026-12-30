@@ -38,7 +38,9 @@ const cheia = computed(() => Math.min(1, (mare.value ?? 0) / props.ctx.config.CH
     >
       <span v-if="daVez" class="so-leitor">{{ TEXTOS.daVez }}</span>
       <span class="feito">{{ feito }}</span
-      >{{ resto }}<span v-if="daVez && resto === ''" class="espaco">{{ TEXTOS.espaco }}</span>
+      ><span v-if="daVez && resto !== ''" class="letra-da-vez">{{ resto.slice(0, 1) }}</span
+      >{{ daVez ? resto.slice(1) : resto
+      }}<span v-if="daVez && resto === ''" class="espaco">{{ TEXTOS.espaco }}</span>
     </span>
     <!-- Caiu mais uma: o Vue recria o chão, e ele pisca -->
     <span :key="quedas" class="chao" :class="{ agua: mare !== null, caiu: quedas > 0 }">
@@ -92,7 +94,13 @@ const cheia = computed(() => Math.min(1, (mare.value ?? 0) / props.ctx.config.CH
 }
 
 .feito {
-  color: var(--roxo);
+  color: var(--roxo-texto);
+}
+
+.letra-da-vez {
+  display: inline-block;
+  line-height: 1; /* o risco fica colado na letra, longe da borda */
+  border-bottom: var(--risco-atual) solid currentColor;
 }
 
 .errada,
@@ -122,7 +130,7 @@ const cheia = computed(() => Math.min(1, (mare.value ?? 0) / props.ctx.config.CH
   padding-top: 0.45em;
   border-top: 2px solid var(--roxo);
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-family: var(--fonte-texto);
 }
 
@@ -146,17 +154,6 @@ const cheia = computed(() => Math.min(1, (mare.value ?? 0) / props.ctx.config.CH
     border-color: var(--erro);
     background: var(--erro);
     color: var(--texto-no-roxo);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gota,
-  .agua {
-    transition: none;
-  }
-
-  .caiu {
-    animation: none;
   }
 }
 

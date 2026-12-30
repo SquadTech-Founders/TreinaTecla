@@ -232,7 +232,7 @@ function terminar(todos: readonly Evento[]) {
 }
 
 .partes .atual {
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
 }
 

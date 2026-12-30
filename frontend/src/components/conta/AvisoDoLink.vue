@@ -23,7 +23,7 @@ const TEXTOS = {
 
 <template>
   <div class="aviso">
-    <AvisoApi v-if="situacao === 'sem-resposta'" @tentar="emit('tentar')" />
+    <AvisoApi v-if="situacao === 'sem-resposta'" tag-titulo="h1" @tentar="emit('tentar')" />
     <CaixaAviso v-else :titulo="TEXTOS.naoVale" tag-titulo="h1" role="alert">
       <template #icone>
         <!-- Relógio -->

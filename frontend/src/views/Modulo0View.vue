@@ -463,7 +463,7 @@ p {
   flex-shrink: 0;
   width: 24px;
   height: 24px;
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .item p {

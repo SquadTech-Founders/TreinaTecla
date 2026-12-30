@@ -5,6 +5,7 @@ import { esperarRota, montarNaRota } from '@/__tests__/montar'
 import { progressoSalvo, salvarProgresso, TESTE_REPROVADO } from '@/__tests__/progresso'
 import { CHAVE_PROGRESSO } from '@/progresso/formato'
 import { tocar } from '@/som/sintetizador'
+import { useAcessibilidadeStore } from '@/stores/acessibilidade'
 import { CHAVE_CONTA, useContaStore } from '@/stores/conta'
 import { useMaosStore } from '@/stores/maos'
 import { CHAVE_DONO, useProgressoStore } from '@/stores/progresso'
@@ -111,6 +112,33 @@ describe('ConfiguracoesView: aparência, som e teclado', () => {
     expect(wrapper.get('.layout').text().replace(/\s+/g, ' ')).toBe(`Layout: ${frase}`)
     expect(wrapper.get('.checagem').text()).toBe(link)
     expect(wrapper.get('.checagem').attributes('href')).toBe('/checar-teclado?depois=configuracoes')
+  })
+})
+
+describe('ConfiguracoesView: acessibilidade (H30)', () => {
+  const OPCOES = ['menosAnimacao', 'contrasteAlto', 'roxoLegivel', 'sublinhar']
+
+  it('começa como o app sempre foi, muda na hora, e continua lá ao abrir de novo', async () => {
+    const { wrapper, campo } = await montar()
+    const marcadas = (tela: typeof campo) => OPCOES.filter((nome) => tela(nome).element.checked)
+    expect(marcadas(campo)).toEqual(['sublinhar'])
+
+    await campo('contrasteAlto').setValue(true)
+    await campo('sublinhar').setValue(false)
+    expect(document.documentElement.dataset).toMatchObject({ contraste: 'alto', sublinhar: 'nao' })
+    wrapper.unmount()
+
+    const deNovo = await montar()
+    expect(marcadas(deNovo.campo)).toEqual(['contrasteAlto'])
+    expect(useAcessibilidadeStore().ligadas.contrasteAlto).toBe(true)
+  })
+
+  it('cada caixinha tem a dica ligada a ela', async () => {
+    const { wrapper, campo } = await montar()
+    for (const nome of OPCOES) {
+      const dica = campo(nome).attributes('aria-describedby')!
+      expect(wrapper.get(`[id="${dica}"]`).text()).not.toBe('')
+    }
   })
 })
 

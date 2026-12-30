@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Confete caindo, uma vez só, por cima do cartão em que está. O cartão precisa de position: relative
-// e overflow: hidden. Quem pediu menos movimento no sistema não vê.
+// e overflow: hidden. Quem pediu menos animação, no app ou no sistema, não vê.
 </script>
 
 <template>
@@ -44,9 +44,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .confete {
-    display: none;
-  }
+[data-animacoes='menos'] .confete {
+  display: none;
 }
 </style>

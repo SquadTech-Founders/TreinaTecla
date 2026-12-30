@@ -150,7 +150,7 @@ async function sair() {
   border: 1px solid transparent;
   border-radius: 50%;
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-family: var(--fonte-titulo);
   font-size: 18px;
   font-weight: 700;

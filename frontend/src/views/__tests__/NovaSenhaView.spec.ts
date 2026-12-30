@@ -164,6 +164,7 @@ describe('NovaSenhaView: o link não vale', () => {
       'senha/conferir': () => (++vez === 1 ? semInternet() : vale()),
     })
     expect(wrapper.text()).not.toContain('não vale mais')
+    expect(wrapper.find('h1').exists()).toBe(true) // o aviso é a tela inteira
     await wrapper.get('.acoes button').trigger('click')
     await flushPromises()
     expect(wrapper.find('form').exists()).toBe(true)

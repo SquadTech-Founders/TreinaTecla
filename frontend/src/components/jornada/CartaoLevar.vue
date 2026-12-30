@@ -93,7 +93,7 @@ p {
 }
 
 .chamada {
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;

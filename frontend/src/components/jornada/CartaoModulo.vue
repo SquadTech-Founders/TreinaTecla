@@ -257,7 +257,7 @@ const teclas = computed(() =>
 }
 
 .atual .selo {
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
 }
 

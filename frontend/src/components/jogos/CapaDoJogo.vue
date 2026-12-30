@@ -100,7 +100,7 @@ const ANDARES = [150, 130, 112, 96]
   top: 78px;
   left: 42%;
   border-color: var(--roxo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .falsa i {

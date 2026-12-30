@@ -175,7 +175,7 @@ const DEDOS = [
   padding: 6px 12px;
   border-radius: 20px;
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-size: 13px;
   font-weight: 700;
 }
@@ -294,7 +294,7 @@ h1 {
 .cartao svg {
   width: 28px;
   height: 28px;
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .cartao h2 {

@@ -96,7 +96,7 @@ h2 {
 
 /* De quem é a vez: olhar ou digitar */
 .vez h2 {
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 p {

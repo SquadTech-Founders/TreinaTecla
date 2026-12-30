@@ -170,7 +170,7 @@ function terminarRodada(todos: readonly Evento[]) {
 
 .selo.destaque {
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .ao-vivo {

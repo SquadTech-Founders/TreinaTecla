@@ -23,12 +23,12 @@ h3 {
 }
 
 a {
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 /* Contorno de foco visível em tudo o que dá para usar pelo teclado (Tab) */
 :focus-visible {
-  outline: 2px solid var(--roxo);
+  outline: var(--foco) solid var(--roxo);
   outline-offset: 2px;
 }
 
@@ -40,4 +40,13 @@ a {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* "Reduzir animações", ou o sistema pedindo menos movimento (stores/acessibilidade.ts). Vale para
+   tudo de uma vez: animação nova já nasce obedecendo */
+[data-animacoes='menos'] *,
+[data-animacoes='menos'] *::before,
+[data-animacoes='menos'] *::after {
+  animation: none !important;
+  transition: none !important;
 }

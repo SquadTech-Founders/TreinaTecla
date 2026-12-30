@@ -147,7 +147,7 @@ h2:focus {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font: inherit;
   font-weight: 700;
   text-decoration: underline;

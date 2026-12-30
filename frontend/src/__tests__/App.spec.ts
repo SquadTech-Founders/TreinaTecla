@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { esperarRota, montarNaRota } from './montar'
 import App from '../App.vue'
 import { CHAVE_TECLADO } from '../stores/teclado'
@@ -7,6 +8,8 @@ import { CHAVE_TECLADO } from '../stores/teclado'
 // Este teste confere a moldura (cabeçalho, tela da rota e rodapé). As telas que chamam a
 // API têm os testes delas: aqui, a API nunca responde e a de treino vira um dublê (stub).
 const stubs = { TreinoView: true }
+
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -55,5 +58,37 @@ describe('App', () => {
     // A tela nova é baixada sob demanda: espera a navegação terminar
     await esperarRota(router, 'missoes')
     expect(wrapper.get('main h1').text()).toBe('Missões fora do app')
+  })
+})
+
+describe('App sem o mouse (H30)', () => {
+  it('o primeiro link da página pula o menu e leva ao conteúdo', async () => {
+    const { wrapper } = await montarNaRota(App, '/jornada', { stubs, naPagina: true })
+    const primeiro = wrapper.get<HTMLAnchorElement>('a, button')
+    expect(primeiro.text()).toBe('Pular pro conteúdo')
+    await primeiro.trigger('click')
+    expect(document.activeElement).toBe(wrapper.get('main').element)
+  })
+
+  it('trocou de tela: o foco vai para o conteúdo, e o leitor de tela diz o nome dela', async () => {
+    const { wrapper, router } = await montarNaRota(App, '/jornada', { stubs, naPagina: true })
+    const anuncio = wrapper.get('[aria-live="polite"].so-leitor')
+    expect(anuncio.text()).toBe('') // na primeira tela, o título da aba já basta
+    expect(document.activeElement).toBe(document.body)
+
+    const item = wrapper.get<HTMLAnchorElement>('nav a[href="/missoes"]')
+    item.element.focus()
+    await item.trigger('click')
+    await esperarRota(router, 'missoes')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('main').element)
+    expect(anuncio.text()).toBe('Missões')
+  })
+
+  it('a tela que escolhe onde pôr o foco fica com ele', async () => {
+    const { wrapper, router } = await montarNaRota(App, '/jornada', { stubs, naPagina: true })
+    await router.push('/checar-teclado')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('main .caixa').element)
   })
 })
