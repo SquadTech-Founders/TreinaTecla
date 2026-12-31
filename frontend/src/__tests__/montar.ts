@@ -1,9 +1,9 @@
 // Ajudante dos testes: monta um componente já dentro de uma rota, com o Vue
 // Router (histórico em memória, sem mexer na barra de endereço) e o Pinia.
-import { expect, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 
 import { mount, type ComponentMountingOptions } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import type { Component } from 'vue'
 import { createMemoryHistory, type Router } from 'vue-router'
 
@@ -24,6 +24,15 @@ export async function esperarRota(router: Router, esperada: string) {
   })
 }
 
+/**
+ * As stores de um teste não podem continuar vivas no próximo. A do envio tenta de novo 5 s depois
+ * de uma falha: num PC mais lento, ela acordava no meio de outro teste e virava a store em uso.
+ */
+const usados: Pinia[] = []
+afterEach(() => {
+  for (const pinia of usados.splice(0)) disposePinia(pinia)
+})
+
 export async function montarNaRota(
   componente: Component,
   caminho: string,
@@ -37,6 +46,7 @@ export async function montarNaRota(
 ) {
   // Como no main.ts, o Pinia vem antes: o router consulta a store do teclado
   const pinia = createPinia()
+  usados.push(pinia)
   setActivePinia(pinia)
   const router = criarRouter(createMemoryHistory())
   await router.push(caminho)

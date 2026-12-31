@@ -563,7 +563,8 @@ describe('gerarFoco (o treino de uma tecla só, H21)', () => {
       for (const alvo of teclas.filter((tecla) => tecla !== ' ')) {
         for (let semente = 1; semente <= 20; semente++) {
           const { itens, texto } = gerarFoco(CTX, { alvo, teclas, rng: comSemente(semente) })
-          for (const letra of texto) expect(teclas).toContain(letra)
+          // Um expect por rodada, e não por letra: são milhares de letras, e cada expect custa caro
+          expect([...texto].filter((letra) => !teclas.includes(letra))).toEqual([])
           for (const item of itens) {
             expect(item.tipo).toBe('motor')
             expect(item.texto).toContain(alvo)
