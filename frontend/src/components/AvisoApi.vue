@@ -4,6 +4,10 @@
 import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import CaixaAviso from '@/components/base/CaixaAviso.vue'
 
+defineProps<{
+  /** "h1" quando o aviso é a tela inteira. */
+  tagTitulo?: 'h1'
+}>()
 const emit = defineEmits<{ tentar: [] }>()
 
 // Emoji escrito como código (\u...), para o arquivo ter só caracteres comuns
@@ -17,7 +21,7 @@ const TEXTOS = {
 </script>
 
 <template>
-  <CaixaAviso :titulo="TEXTOS.titulo" role="alert">
+  <CaixaAviso :titulo="TEXTOS.titulo" :tag-titulo="tagTitulo" role="alert">
     <template #icone>
       <!-- Tomada desligada, cortada por um risco -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">

@@ -16,7 +16,7 @@
 }
 
 .atual {
-  border-bottom: 4px solid var(--roxo);
+  border-bottom: var(--risco-atual) solid var(--roxo);
   background: var(--roxo-fundo);
   color: var(--texto);
 }
@@ -37,12 +37,5 @@
   }
   50% {
     left: 4px;
-  }
-}
-
-/* Quem desliga animações no sistema fica com a cor e a frase */
-@media (prefers-reduced-motion: reduce) {
-  .atual.errada {
-    animation: none;
   }
 }

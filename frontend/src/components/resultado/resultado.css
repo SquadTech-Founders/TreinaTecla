@@ -189,7 +189,7 @@ dd {
 
 .chamada {
   margin: 0;
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -209,7 +209,7 @@ dd {
 }
 
 .passo h3 {
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-family: var(--fonte-texto);
   font-size: 13px;
   letter-spacing: 0.5px;

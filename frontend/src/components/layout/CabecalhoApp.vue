@@ -191,7 +191,7 @@ const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo
 .item[aria-current='page'] {
   border-color: var(--roxo-borda);
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-weight: 700;
 }
 
@@ -221,7 +221,7 @@ const passo = computed(() => (progresso.papoRetoVisto ? null : (route.meta.passo
   height: 44px;
   border-radius: 50%;
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .perfil svg {

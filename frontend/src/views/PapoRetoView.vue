@@ -183,7 +183,7 @@ p {
   height: 34px;
   border-radius: 10px;
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-weight: 700;
 }
 

@@ -18,8 +18,17 @@
         if (temaSalvo === 'escuro' || temaSalvo === 'claro') {
           document.documentElement.dataset.tema = temaSalvo
         }
+        // O mesmo para as opções de Acessibilidade (store src/stores/acessibilidade.ts)
+        var opcoes = JSON.parse(localStorage.getItem('treinatecla.acessibilidade')) || {}
+        var menos = typeof opcoes.menosAnimacao === 'boolean'
+          ? opcoes.menosAnimacao
+          : matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (menos) document.documentElement.dataset.animacoes = 'menos'
+        if (opcoes.contrasteAlto === true) document.documentElement.dataset.contraste = 'alto'
+        if (opcoes.roxoLegivel === true) document.documentElement.dataset.roxo = 'legivel'
+        if (opcoes.sublinhar === false) document.documentElement.dataset.sublinhar = 'nao'
       } catch (erro) {
-        // localStorage bloqueado: segue no tema padrão
+        // localStorage bloqueado ou mexido na mão: segue no padrão, e a store acerta depois
       }
     </script>
   </head>

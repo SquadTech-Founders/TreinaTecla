@@ -1,10 +1,8 @@
 <script setup lang="ts">
 // Configurações e perfil (tela 14 dos mockups). Tudo vale na hora do clique, sem "Salvar".
 //
-// Tema, tamanho do texto, sons, mãos e layout do teclado são do computador: ficam neste navegador e
-// não vão para a conta. A pessoa pode querer claro no trabalho e escuro em casa.
-//
-// A caixa de Acessibilidade do mockup chega na H30.
+// Tema, tamanho do texto, sons, acessibilidade, mãos e layout do teclado são do computador: ficam
+// neste navegador e não vão para a conta. A pessoa pode querer claro no trabalho e escuro em casa.
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -12,6 +10,7 @@ import BotaoAcao from '@/components/base/BotaoAcao.vue'
 import GrupoOpcoes from '@/components/base/GrupoOpcoes.vue'
 import ApagarProgresso from '@/components/configuracoes/ApagarProgresso.vue'
 import CartaoConfig from '@/components/configuracoes/CartaoConfig.vue'
+import EscolhaAcessibilidade from '@/components/configuracoes/EscolhaAcessibilidade.vue'
 import EscolhaSom from '@/components/configuracoes/EscolhaSom.vue'
 import ExcluirConta from '@/components/configuracoes/ExcluirConta.vue'
 import PerfilConta from '@/components/configuracoes/PerfilConta.vue'
@@ -28,6 +27,7 @@ const TEXTOS = {
   tamanho: 'Tamanho do texto no treino',
   amostra: 'asa fada sala falsa',
   som: 'Som no treino',
+  acessibilidade: 'Acessibilidade',
   teclado: 'Teclado e mãos',
   layout: 'Layout:',
   refazer: 'Refazer a checagem do teclado',
@@ -81,29 +81,33 @@ const layout = computed(() => LAYOUTS[teclado.layout ?? 'nenhum'])
         <EscolhaSom />
       </CartaoConfig>
 
-      <CartaoConfig :titulo="TEXTOS.teclado">
-        <p class="layout">
-          {{ TEXTOS.layout }} <strong>{{ `${layout.nome} ` }}</strong>
-          <span v-if="layout.selo" class="selo" :class="{ certo: layout.certo }">{{
-            layout.selo
-          }}</span>
-        </p>
-        <!-- O "depois" traz a pessoa de volta para cá -->
-        <BotaoAcao
-          class="checagem"
-          variante="secundario"
-          :to="{ name: 'checar-teclado', query: { depois: 'configuracoes' } }"
-        >
-          {{ teclado.layout ? TEXTOS.refazer : TEXTOS.fazer }}
-        </BotaoAcao>
-        <GrupoOpcoes
-          :titulo="TEXTOS.maos"
-          :opcoes="OPCOES_MAOS"
-          :model-value="maos.posicao"
-          @update:model-value="maos.escolher"
-        />
+      <CartaoConfig :titulo="TEXTOS.acessibilidade">
+        <EscolhaAcessibilidade />
       </CartaoConfig>
     </div>
+
+    <CartaoConfig :titulo="TEXTOS.teclado">
+      <p class="layout">
+        {{ TEXTOS.layout }} <strong>{{ `${layout.nome} ` }}</strong>
+        <span v-if="layout.selo" class="selo" :class="{ certo: layout.certo }">{{
+          layout.selo
+        }}</span>
+      </p>
+      <!-- O "depois" traz a pessoa de volta para cá -->
+      <BotaoAcao
+        class="checagem"
+        variante="secundario"
+        :to="{ name: 'checar-teclado', query: { depois: 'configuracoes' } }"
+      >
+        {{ teclado.layout ? TEXTOS.refazer : TEXTOS.fazer }}
+      </BotaoAcao>
+      <GrupoOpcoes
+        :titulo="TEXTOS.maos"
+        :opcoes="OPCOES_MAOS"
+        :model-value="maos.posicao"
+        @update:model-value="maos.escolher"
+      />
+    </CartaoConfig>
 
     <CartaoConfig :titulo="TEXTOS.dados">
       <p class="textos">

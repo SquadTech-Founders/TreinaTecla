@@ -12,6 +12,11 @@
  * O tema vem do atributo data-tema da tag <html> ("escuro" ou "claro"), que a
  * store src/stores/tema.ts liga e desliga. Sem atributo, vale o escuro.
  *
+ * As opções de Acessibilidade (src/stores/acessibilidade.ts) são outros atributos
+ * da <html>: data-contraste="alto", data-roxo="legivel", data-sublinhar="nao" e
+ * data-animacoes="menos" (este fica no base.css). Sem eles, as cores são as dos
+ * temas, sem mudança nenhuma.
+ *
  * Origem: mockups aprovados (DEC-026 cores, DEC-028 dedos, DEC-029 fontes).
  * Logos: o do TreinaTecla é desenhado com estas cores
  * (components/layout/LogoTreinaTecla.vue); o da SquadTech é a imagem
@@ -42,6 +47,12 @@
 
   /* Texto e desenhos em cima do roxo (botão principal, logo) */
   --texto-no-roxo: #fff;
+
+  /* Medidas que as opções de Acessibilidade mudam */
+  --foco: 2px; /* contorno de quem usa o Tab */
+  --risco-atual: 4px; /* o risco embaixo da letra da vez */
+  --tecla-apagada: 0.35; /* tecla ainda não ensinada */
+  --dedo-aceso: 0.6; /* o dedo da vez, por cima da tecla */
 }
 
 /* ---------------------------------------------------------------------------
@@ -61,7 +72,9 @@
   --borda2: #1a1a22;
 
   /* Marca */
-  --roxo: #b829f7;
+  --roxo: #b829f7; /* logo, bordas, barras e desenhos */
+  --roxo-texto: #b829f7; /* texto e ícone roxo */
+  --roxo-botao: #b829f7; /* fundo roxo com texto em cima */
   --roxo-hover: #a020e0; /* botão roxo com o mouse em cima */
   --roxo-sombra: #7a16ad; /* lado de baixo da tecla do logo (efeito 3D) */
   --roxo-fundo: rgba(184, 41, 247, 0.14); /* item do menu ativo, selos */
@@ -107,6 +120,8 @@
 
   /* Marca */
   --roxo: #8520bd;
+  --roxo-texto: #8520bd;
+  --roxo-botao: #8520bd;
   --roxo-hover: #6c1a9a;
   --roxo-sombra: #58157d;
   --roxo-fundo: #f1e6f9;
@@ -133,4 +148,101 @@
   --tecla-fundo: 13%;
   --tecla-borda: 75%;
   --tecla-rotulo: 0%; /* a letra sai na cor do texto: lê melhor no fundo claro */
+}
+
+/* ---------------------------------------------------------------------------
+ * Acessibilidade: só para quem liga nas Configurações (H30)
+ * ------------------------------------------------------------------------ */
+
+/* Sublinhar o caractere atual: vem ligado. Desligou, fica só o fundo roxo */
+[data-sublinhar='nao'] {
+  --risco-atual: 0px;
+}
+
+/* Roxo mais legível: pelo menos 4,5 de contraste. O tema claro já tem isso */
+:root:not([data-tema='claro'])[data-roxo='legivel'] {
+  --roxo-texto: #ca66fa;
+  --roxo-botao: #b022ee;
+}
+
+/* Contraste alto: texto com pelo menos 7 de contraste, e borda com pelo menos 3 */
+[data-contraste='alto'] {
+  --foco: 3px;
+  --tecla-apagada: 0.8;
+  --dedo-aceso: 0.35;
+}
+
+:root:not([data-tema='claro'])[data-contraste='alto'] {
+  --texto-no-roxo: #000;
+
+  /* Base */
+  --painel: #000;
+  --painel2: #16161d;
+  --texto2: #e5e7eb;
+  --borda: #a1a1aa;
+  --borda2: #71717a;
+
+  /* Marca */
+  --roxo: #dd9dfc;
+  --roxo-texto: #dd9dfc;
+  --roxo-botao: #dd9dfc;
+  --roxo-hover: #edcdfe;
+  --roxo-sombra: #a45fc7;
+  --roxo-fundo: #2b1236;
+  --roxo-borda: #dd9dfc;
+
+  /* Situações */
+  --erro: #fca5a5;
+  --erro-fundo: #2a0c0c;
+  --sucesso: #86efac;
+  --sucesso-fundo: #08240f;
+  --aviso: #fde047;
+  --aviso-fundo: #231d02;
+  --info: #93d3ff;
+  --laranja: #fdba74;
+
+  /* Dedos */
+  --dedo-mindinho: #fdba74;
+  --dedo-anelar: #93d3ff;
+  --dedo-medio: #6ee7b7;
+  --dedo-indicador: #fef08a;
+  --dedo-polegar: #d4d4d8;
+
+  /* Teclas coloridas */
+  --tecla-borda: 100%;
+  --tecla-rotulo: 0%; /* a letra sai branca */
+}
+
+[data-tema='claro'][data-contraste='alto'] {
+  /* Base */
+  --fundo: #fff;
+  --texto: #000;
+  --texto2: #3a3544;
+  --borda: #5c5566;
+  --borda2: #777080;
+
+  /* Marca */
+  --roxo: #5f1489;
+  --roxo-texto: #5f1489;
+  --roxo-botao: #5f1489;
+  --roxo-hover: #440d63;
+  --roxo-sombra: #3b0a57;
+  --roxo-borda: #5f1489;
+
+  /* Situações */
+  --erro: #8c1020;
+  --sucesso: #0b4f26;
+  --aviso: #5c3c00;
+  --info: #034a73;
+  --laranja: #7c2d12;
+
+  /* Dedos */
+  --dedo-mindinho: #7c2d12;
+  --dedo-anelar: #034a73;
+  --dedo-medio: #03543d;
+  --dedo-indicador: #5f3c02;
+  --dedo-polegar: #3a3544;
+
+  /* Teclas coloridas */
+  --tecla-borda: 100%;
 }

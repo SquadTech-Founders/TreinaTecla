@@ -314,7 +314,7 @@ p {
 .periodo button[aria-pressed='true'] {
   border-color: var(--roxo-borda);
   background: var(--painel);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .numeros {

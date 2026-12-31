@@ -536,7 +536,7 @@ h1:focus {
   width: 44px;
   height: 44px;
   border-radius: var(--raio-m);
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
   font-family: var(--fonte-titulo);
   font-size: 18px;

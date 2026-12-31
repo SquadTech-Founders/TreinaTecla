@@ -51,6 +51,6 @@ button:hover {
 
 button[aria-pressed='true'] {
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 </style>

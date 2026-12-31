@@ -166,17 +166,6 @@ circle {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .letra,
-  .letra.errada {
-    animation: none;
-  }
-
-  .resta {
-    transition: none;
-  }
-}
-
 ul {
   display: flex;
   flex-wrap: wrap;

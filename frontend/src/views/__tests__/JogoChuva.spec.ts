@@ -106,9 +106,11 @@ describe('JogoView com a Chuva de palavras', () => {
     const [palavra, proxima] = palavras()
     await apertar(palavra![0]!)
     expect(wrapper.get('.da-vez .feito').text()).toBe(palavra![0])
+    expect(wrapper.findAll('.letra-da-vez').map((l) => l.text())).toEqual([palavra![1]])
     expect(wrapper.findAll('.da-vez')).toHaveLength(1)
     for (const letra of palavra!.slice(1)) await apertar(letra)
     expect(wrapper.get('.da-vez').text()).toContain('espaço')
+    expect(wrapper.find('.letra-da-vez').exists()).toBe(false) // falta só o espaço
     await apertar('j')
     expect(wrapper.findAll('.gota.errada')).toHaveLength(1)
     expect(wrapper.get('.da-vez').classes()).toContain('errada')

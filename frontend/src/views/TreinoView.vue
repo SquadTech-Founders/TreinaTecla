@@ -375,7 +375,7 @@ function terminarRodada(todos: readonly Evento[]) {
 
 .selo.destaque {
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .selo.sem-ajuda {
@@ -389,7 +389,7 @@ function terminarRodada(todos: readonly Evento[]) {
   border: 1px solid var(--roxo-borda);
   border-radius: 20px;
   background: transparent;
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font: inherit;
   font-weight: 700;
   cursor: pointer;

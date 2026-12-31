@@ -176,7 +176,7 @@ p {
   justify-content: center;
   border: 2px dashed var(--roxo);
   background: none;
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-weight: 700;
   opacity: 1;
 }
@@ -246,7 +246,7 @@ p {
 }
 
 .atual {
-  border-bottom: 4px solid var(--roxo);
+  border-bottom: var(--risco-atual) solid var(--roxo);
   background: var(--roxo-fundo);
   color: var(--texto);
 }
@@ -263,7 +263,7 @@ p {
   padding: 2px 10px;
   border: 1px solid var(--roxo);
   border-radius: var(--raio-p);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-family: var(--fonte-texto);
   font-size: 13px;
   letter-spacing: 0;
@@ -297,13 +297,6 @@ p {
 
 .legenda {
   font-size: 13px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .predio,
-  .andar {
-    transition: none;
-  }
 }
 
 @media (max-height: 840px) {

@@ -53,7 +53,7 @@ button:hover:enabled {
 button[aria-pressed='true'] {
   border-color: var(--roxo);
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 button:disabled {

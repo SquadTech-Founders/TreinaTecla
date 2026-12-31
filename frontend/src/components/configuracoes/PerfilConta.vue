@@ -151,7 +151,7 @@ async function fechar(texto = '') {
   height: 64px;
   border-radius: 50%;
   background: var(--roxo-fundo);
-  color: var(--roxo);
+  color: var(--roxo-texto);
   font-family: var(--fonte-titulo);
   font-size: 28px;
   font-weight: 700;

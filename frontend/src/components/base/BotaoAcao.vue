@@ -53,7 +53,7 @@ withDefaults(
 }
 
 .primario {
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
 }
 
@@ -74,7 +74,7 @@ withDefaults(
 .contorno {
   border-color: var(--roxo-borda);
   background: transparent;
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .contorno:hover {

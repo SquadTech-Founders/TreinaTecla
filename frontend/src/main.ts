@@ -7,6 +7,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { useAcessibilidadeStore } from './stores/acessibilidade'
 import { useContaStore } from './stores/conta'
 import { useEnvioStore } from './stores/envio'
 import { useTemaStore } from './stores/tema'
@@ -17,8 +18,9 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 
-// Liga o tema salvo (ou o padrão) antes de a tela aparecer
+// Liga o tema e as opções de Acessibilidade salvos (ou o padrão) antes de a tela aparecer
 useTemaStore(pinia)
+useAcessibilidadeStore(pinia)
 
 // Quem já tinha entrado continua logado. Não espera a resposta: o app abre na hora
 void useContaStore(pinia).continuar()

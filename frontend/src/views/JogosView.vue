@@ -153,7 +153,7 @@ p {
   flex-shrink: 0;
   width: 26px;
   height: 26px;
-  color: var(--roxo);
+  color: var(--roxo-texto);
 }
 
 .trancado p,

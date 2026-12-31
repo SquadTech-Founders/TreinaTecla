@@ -235,7 +235,7 @@ onMounted(() => cabeca.value?.focus())
 
 .pratica .icone,
 .ja-feita .icone {
-  background: var(--roxo);
+  background: var(--roxo-botao);
   color: var(--texto-no-roxo);
 }
 </style>

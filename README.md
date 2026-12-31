@@ -31,8 +31,8 @@ computador) e a **H34** (configurações e perfil, com apagar o progresso).
 completo: 8 modos, o anel de tempo e a sugestão de hoje), a **H25** (Chuva de palavras, com 10 modos), a
 **H26** (Torre de precisão, com 12 modos), a **H27** (os 6 formatos de treino que se revezam) e a **H28**
 (missões fora do app).
-**M6 — Beta:** em andamento. Prontas a **H29** (política de privacidade, termos de uso e excluir a conta) e a
-**H37** (página Sobre, com os créditos).
+**M6 — Beta:** em andamento. Prontas a **H29** (política de privacidade, termos de uso e excluir a conta), a
+**H37** (página Sobre, com os créditos) e a **H30** (acessibilidade).
 
 ---
 
@@ -1286,11 +1286,12 @@ Tudo vale na hora do clique, sem botão de salvar (H34). A tela também funciona
 | Tema | `treinatecla.tema` | Escuro, claro ou igual ao sistema. "Igual ao sistema" troca junto com o Windows, sem recarregar |
 | Tamanho do texto no treino | `treinatecla.texto` | Menor (80%), normal ou maior (125%). Só o texto que a pessoa digita; para a página inteira, o zoom do navegador resolve |
 | Sons do treino | `treinatecla.som` | Barulhinho de tecla e som quando erra. Os dois começam desligados |
+| Acessibilidade | `treinatecla.acessibilidade` | As quatro opções da H30: veja [Acessibilidade](#acessibilidade) |
 | Mãos | `treinatecla.maos` | O mesmo do seletor da tela de treino |
 | Layout do teclado | `treinatecla.teclado` | Mostra o que a checagem descobriu, e refaz |
 | Nome e senha | Conta | Só para quem está logado |
 
-- **Do computador, e não da conta:** as cinco primeiras ficam no `localStorage` e não sobem. A pessoa pode querer
+- **Do computador, e não da conta:** as seis primeiras ficam no `localStorage` e não sobem. A pessoa pode querer
   claro no trabalho e escuro em casa.
 - **O som é feito na hora** (Web Audio), sem arquivo para baixar nem licença para cuidar. Se errar com os dois
   ligados, toca só o do erro. Navegador sem áudio fica mudo, e o treino segue.
@@ -1320,8 +1321,8 @@ trabalho  busca ──► recomeço 1, diferente do seu ──► joga a cópia 
 | Arquivo | O que faz |
 |---|---|
 | `frontend/src/views/ConfiguracoesView.vue` | A tela |
-| `frontend/src/components/configuracoes/` | O perfil, os formulários de nome e senha, os sons e o apagar |
-| `frontend/src/stores/tema.ts`, `texto.ts`, `som.ts`, `maos.ts` | Cada escolha, salva neste navegador |
+| `frontend/src/components/configuracoes/` | O perfil, os formulários de nome e senha, os sons, a acessibilidade e o apagar |
+| `frontend/src/stores/tema.ts`, `texto.ts`, `som.ts`, `acessibilidade.ts`, `maos.ts` | Cada escolha, salva neste navegador |
 | `frontend/src/som/sintetizador.ts` | A receita dos dois sons |
 | `frontend/src/stores/envio.ts` | `apagarTudo`: primeiro na conta, depois aqui |
 | `frontend/src/progresso/juntar.ts` | `ehDeOutroRecomeco`: quando a cópia daqui não vale mais |
@@ -1348,6 +1349,49 @@ O Chrome normal faz o papel de "casa", e uma **janela anônima**, o de "trabalho
    SELECT u.email, c.recomecos, (SELECT COUNT(*) FROM sessao s WHERE s.usuario_id = u.id) AS sessoes
    FROM usuario u JOIN comeco_curso c ON c.usuario_id = u.id;
    ```
+
+### Acessibilidade
+
+Fora do treino, dá para usar o app inteiro só com o teclado (critério da H30), e quatro opções nas **Configurações**
+mudam a tela para quem precisa. Tudo começa como o app sempre foi: quem não mexer não vê diferença.
+
+| Opção | Começa | O que muda | Atributo na `<html>` |
+|---|---|---|---|
+| Reduzir animações | Igual ao sistema | Sem tremida, confete nem deslize. Na Chuva, as palavras continuam caindo | `data-animacoes="menos"` |
+| Contraste alto | Desligado | Outras cores, uma versão para cada tema: texto com pelo menos 7 de contraste, e borda com pelo menos 3 | `data-contraste="alto"` |
+| Roxo mais fácil de ler | Desligado | No tema escuro, texto roxo e botão roxo passam de 4,5 (o mínimo da WCAG, nível AA) | `data-roxo="legivel"` |
+| Sublinhar o caractere atual | Ligado | O risco embaixo da letra da vez no treino, na Chuva de palavras e na Torre de precisão | `data-sublinhar="nao"` |
+
+- **Quem muda a tela é o CSS.** A store só marca os atributos, e o `identidade.css` troca as variáveis. Nenhum componente
+  sabe que as opções existem. O script do `index.html` marca antes de a página aparecer, para não piscar.
+- **Animação nova já nasce obedecendo:** a regra está no `base.css` e vale para a página toda.
+- **Sem as opções, o roxo do tema escuro fica um pouco abaixo do mínimo:** 4,47 no botão, 4,42 no link e 4,00 no menu, de
+  4,5. É escolha do projeto (a cor da marca). O tema claro já passa.
+- **Três roxos no `identidade.css`:** `--roxo` (logo, bordas, barras), `--roxo-texto` (texto e ícone) e `--roxo-botao`
+  (fundo com texto em cima). O teste falha se trocar um pelo outro.
+- **Sem o mouse:** o primeiro Tab de cada tela é **Pular pro conteúdo**. Na troca de tela, o foco vai para o conteúdo
+  novo, e o leitor de tela diz o nome dela.
+- **Os gráficos têm tabela:** "Ver os números em tabela", embaixo de cada um, na tela Progresso.
+
+| Arquivo | O que faz |
+|---|---|
+| `frontend/src/stores/acessibilidade.ts` | Guarda as escolhas e marca os atributos |
+| `frontend/src/components/configuracoes/EscolhaAcessibilidade.vue` | As quatro caixinhas |
+| `frontend/src/assets/identidade.css`, `base.css` | As cores e medidas de cada opção, e a regra das animações |
+| `frontend/src/App.vue` | O "Pular pro conteúdo" e o foco na troca de tela |
+
+#### Conferir à mão (critério da H30)
+
+1. **Largue o mouse.** Na Jornada, recarregue com F5 e aperte Tab: aparece **Pular pro conteúdo**. Enter, e o próximo
+   Tab já cai no conteúdo.
+2. Volte com Shift+Tab até o menu e entre em cada tela com Enter. Em todas, o contorno mostra onde você está, e dá
+   para chegar em todo botão. Em **Progresso**, abra **Ver os números em tabela** com Enter.
+3. Em **Configurações**, chegue na caixa **Acessibilidade** com o Tab e ligue **Contraste alto** com a barra de espaço.
+   A cor muda na hora. Recarregue: continua, sem piscar. Troque o tema e veja o outro.
+4. Desligue o contraste e ligue **Roxo mais fácil de ler**, no tema escuro: mudam os textos roxos e os botões. O logo não.
+5. Ligue **Reduzir animações** e erre uma tecla no treino: a letra fica vermelha, sem tremer.
+6. Desligue **Sublinhar o caractere atual**: no treino, sobra só o fundo roxo na letra da vez. Ligue de novo e abra a
+   Chuva de palavras: a próxima letra tem o risco.
 
 ### Privacidade, termos e excluir a conta (`/privacidade` e `/termos`)
 
@@ -1843,6 +1887,8 @@ dedos, fontes e raios de borda) fica em **um arquivo só**:
   também dá para seguir o sistema) fica salvo no `localStorage` do navegador (chave
   `treinatecla.tema`) e vira o atributo `data-tema` da tag `<html>`. Na primeira
   visita, vale o escuro.
+- As opções de [Acessibilidade](#acessibilidade) são outros atributos da mesma tag, e as cores delas também ficam no
+  `identidade.css`.
 
 ## API
 
@@ -2126,8 +2172,9 @@ O CI roda tudo isso sozinho em cada PR: veja [Branch, PR e CI](#branch-pr-e-ci).
 | Backend | `VocabularioMapperTests` | Versão do vocabulário: igual para o mesmo conteúdo, outra para qualquer mudança; sem banco |
 | Ferramentas | `test_regras.py` | Teclas de cada caractere (acento e Shift), máscara, formato, leitura da V2 e do bloqueio, ordem da seleção, SQL gerado |
 | Frontend | `vocabulario.spec.ts` (`curso/`) | Bit de cada tecla igual ao da tabela `tecla`; RN01 pela máscara igual à conferência letra por letra no vocabulário inteiro, em cada módulo |
-| Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu |
-| Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03) |
+| Frontend | `App.spec.ts` | Moldura (cabeçalho, tela, rodapé) e navegação pelo menu; o "Pular pro conteúdo" e o foco na troca de tela (H30) |
+| Frontend | `identidade.spec.ts` | Nenhuma cor ou fonte fora do `identidade.css` (critério da H03). O contraste de cada par de cores nas opções de Acessibilidade, e nenhum clique que o Tab não alcance (critério da H30) |
+| Frontend | `acessibilidade.spec.ts` | As quatro opções: o padrão, a volta depois, o sistema pedindo menos animação, e o script do `index.html` marcando o mesmo que a store |
 | Frontend | `rotas.spec.ts` | Uma rota por tela, título da aba, página não encontrada, os dois passos do onboarding; em celular, a checagem, o Módulo 0 e o treino não abrem (critério da H09) |
 | Frontend | `tema.spec.ts` | Tema padrão, tema salvo, troca, igual ao sistema, navegador sem `localStorage`, e o script do `index.html` dando o mesmo tema que a store |
 | Frontend | `ConfiguracoesView.spec.ts` | Critério da H34: cada escolha vale na hora e volta depois; mudar nome e senha, com os erros no campo; apagar só depois de escrever a palavra, primeiro na conta e depois aqui. Critério da H29 na tela: excluir a conta com a palavra e a senha; tirar a conta deste navegador |
